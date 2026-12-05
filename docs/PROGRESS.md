@@ -25,5 +25,8 @@
   - `flask --app run.py init-db` and `python -m database.init_db`: both initialized 12 tables idempotently (`exit code 0`).
   - SQL inspection: 12 InnoDB tables (`utf8mb4_unicode_ci`), 17 foreign keys, 22 check constraints, 9 unique constraints, 0 leftover test rows.
   - `.\venv\Scripts\python.exe -m unittest -v tests.test_day3_database`: `Ran 6 tests in 12.890s - OK` (DB connection, all 12 tables, PK/FK/unique/CHECK quantity constraints, role enum & hashed passwords, multi-batch product ingredients, transaction rollback, repeatable init, Flask `/` `200`, and `/health` `200 OK`).
-- **Pending Issues:** None for Day 3. (`MySQL80` on `3306` untouched.)
+- **GitHub Integration (Day 3 Checkpoint):**
+  - Connected local Git repository (`origin` -> `https://github.com/krithikraj199-eng/AURATRACE-.git`, primary branch `main`).
+  - Hardened `.gitignore` and documented permanent GitHub push workflow, conventional commits, and safety rules in `AGENTS.md`.
+- **Pending Issues:** None. (`MySQL80` on `3306` untouched.)
 - **Next Milestone:** Day 4 — Smart contract design (`AuraTraceRegistry.sol`), compilation, unit tests, and local deployment script (awaiting user approval).

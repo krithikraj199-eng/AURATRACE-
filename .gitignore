@@ -9,24 +9,44 @@ __pycache__/
 
 # Environment & Secrets
 .env
+.env.*
+!.env.example
 *.pem
 *.key
 
 # Temporary troubleshooting scripts
 fix_mysql.py
 
+# Logs & local database dumps / backups (keep database/schema.sql & migrations tracked)
+*.log
+logs/
+*.dump
+*.sql.gz
+*_dump.sql
+dump.sql
+backup_*.sql
+*.sqlite
+*.db
+
 # Node.js & Hardhat
+node_modules/
 blockchain/node_modules/
 blockchain/cache/
 blockchain/artifacts/
 blockchain/ignition/deployments/
 blockchain/typechain-types/
+*.tsbuildinfo
 
-# Generated QR codes & uploads
+# Generated QR codes & user uploads
 app/static/qrcodes/*.png
+app/static/uploads/
+uploads/
 
-# OS & Editors
+# OS, Build & IDE caches
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+.cache/
+dist/
+build/
