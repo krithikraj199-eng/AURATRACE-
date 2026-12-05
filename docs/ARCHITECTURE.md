@@ -5,18 +5,18 @@
 1. **Presentation Layer (Jinja2 + Bootstrap + Leaflet.js):**
    - Server-rendered HTML5/CSS3/JS pages served by Flask.
    - Interactive harvest & supply chain maps rendered with Leaflet.js and OpenStreetMap tiles.
-   - Consumer verification view accessed via QR code URLs.
+   - Consumer verification view accessed via QR code URLs without mandatory login.
 
 2. **Application Layer (Flask + Python 3.11):**
-   - Modular Blueprints in `app/routes/` and business logic in `app/services/`.
-   - `app/db.py` manages parameterized MySQL 8.4 queries (`127.0.0.1:3307`).
-   - `app/blockchain.py` communicates with the local Hardhat JSON-RPC node (`127.0.0.1:8545`) using `Web3.py`.
+   - Modular Blueprints in `app/routes/` and data-access modules in `app/models/`.
+   - `app/db.py` manages transactional, parameterized MySQL 8.4 queries (`127.0.0.1:3307`).
+   - `app/blockchain.py` loads `app/contracts/AuraTraceRegistry.abi.json`, detects stale contract addresses via `w3.eth.get_code()`, and communicates with the local Hardhat JSON-RPC node (`127.0.0.1:8545`) via `Web3.py`.
    - `qrcode` generates scannable PNG verification codes stored under `app/static/qrcodes/`.
 
 3. **Persistence Layer (MySQL 8.4 LTS):**
-   - Stores rich relational records: users, herb batches, GPS coordinates, lab reports, supply chain transfers, manufacturing batches, and QR metadata.
-   - Keeps large metadata off-chain while anchoring cryptographic hashes and state transitions on-chain.
+   - Normalized 12-table InnoDB schema (`auratrace` on `127.0.0.1:3307`) storing users, herbs, raw batches, GPS harvest records, custody transfers, processing logs, quality reports, multi-batch products, pending/confirmed blockchain tx logs, QR codes, and audit logs.
 
 4. **Blockchain Layer (Solidity + Hardhat 3):**
-   - Smart contract deployed on the local Hardhat Ethereum network.
-   - Records immutable batch IDs, SHA-256 data hashes, stage transitions, and timestamps for tamper verification.
+   - `blockchain/contracts/AuraTraceRegistry.sol` compiled with `solc 0.8.39` and deployed on local Hardhat (`chainId: 31337`).
+   - Enforces role-based authorization, custody checks, quality-approval gating for manufacturing, multi-batch product provenance, append-only corrections, and `bytes32` SHA-256 fingerprint verification.
+   - See [BLOCKCHAIN_ARCHITECTURE.md](BLOCKCHAIN_ARCHITECTURE.md) for detailed contract design.

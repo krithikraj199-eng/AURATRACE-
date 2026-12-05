@@ -7,7 +7,7 @@ Blockchain-based botanical traceability web application for Ayurvedic herbs with
 - **Backend:** Python 3.11, Flask, Web3.py, Python `qrcode`
 - **Frontend:** HTML5, CSS3, JavaScript, Bootstrap 5, Jinja2, Leaflet.js + OpenStreetMap
 - **Database:** MySQL 8.4 LTS (port `3307`, database `auratrace`)
-- **Blockchain:** Solidity, Hardhat 3, Node.js (`v24.x`), npm
+- **Blockchain:** Solidity (`0.8.39`), Hardhat 3 (`3.24.0`), Node.js (`v24.13.0`), npm
 - **Version Control:** Git & GitHub
 
 ## Project Structure
@@ -19,25 +19,32 @@ D:\PROJECTS\AURA TRACE
 │   ├── config.py
 │   ├── db.py
 │   ├── blockchain.py
+│   ├── contracts/
+│   │   └── AuraTraceRegistry.abi.json
+│   ├── models/
 │   ├── routes/
 │   ├── services/
 │   ├── templates/
 │   └── static/
-│       ├── css/
-│       ├── js/
-│       ├── images/
-│       └── qrcodes/
 ├── blockchain/
 │   ├── contracts/
+│   │   └── AuraTraceRegistry.sol
 │   ├── scripts/
-│   └── test/
+│   │   └── deploy.ts
+│   ├── test/
+│   │   └── AuraTraceRegistry.ts
+│   └── hardhat.config.ts
 ├── database/
+│   ├── migrations/
+│   ├── init_db.py
 │   └── schema.sql
 ├── docs/
-│   ├── PROJECT_PLAN_25_DAYS.md
 │   ├── ARCHITECTURE.md
+│   ├── BLOCKCHAIN_ARCHITECTURE.md
 │   ├── DATABASE_SCHEMA.md
-│   └── PROGRESS.md
+│   ├── PROGRESS.md
+│   └── PROJECT_PLAN_25_DAYS.md
+├── tests/
 ├── .env.example
 ├── .gitignore
 ├── AGENTS.md
@@ -46,18 +53,28 @@ D:\PROJECTS\AURA TRACE
 └── run.py
 ```
 
-## Setup Overview
+## Setup & Commands
 
-1. Activate the Python 3.11 virtual environment:
+1. Activate Python 3.11 virtual environment:
    ```powershell
    .\venv\Scripts\Activate.ps1
    ```
-2. Configure `.env` from `.env.example` with your local MySQL 8.4 (`port 3307`) credentials and Flask secret key.
-3. Start the local Hardhat Ethereum node inside `blockchain/`:
+2. Initialize the MySQL 8.4 schema (`port 3307`, `auratrace`):
    ```powershell
-   npx hardhat node
+   .\venv\Scripts\flask.exe --app run.py init-db
    ```
-4. Run the Flask server:
+3. Compile and test Solidity smart contracts (from `blockchain/`):
    ```powershell
-   python run.py
+   npx hardhat compile
+   npx hardhat test
+   ```
+4. Start the local Hardhat Ethereum node and deploy `AuraTraceRegistry`:
+   ```powershell
+   npx hardhat node --port 8545
+   npx hardhat run scripts/deploy.ts --network localhost
+   ```
+   Update `CONTRACT_ADDRESS` in `.env` with the deployed address if the local node is restarted.
+5. Run the Flask server:
+   ```powershell
+   .\venv\Scripts\python.exe run.py
    ```
