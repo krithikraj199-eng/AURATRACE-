@@ -1,0 +1,32 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Environment & Secrets
+.env
+*.pem
+*.key
+
+# Temporary troubleshooting scripts
+fix_mysql.py
+
+# Node.js & Hardhat
+blockchain/node_modules/
+blockchain/cache/
+blockchain/artifacts/
+blockchain/ignition/deployments/
+blockchain/typechain-types/
+
+# Generated QR codes & uploads
+app/static/qrcodes/*.png
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

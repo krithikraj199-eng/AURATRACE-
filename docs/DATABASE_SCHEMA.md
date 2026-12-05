@@ -1,0 +1,196 @@
+# AURA TRACE — Database Schema Documentation
+
+- **Engine:** MySQL 8.4 LTS (`MySQL84` service on `127.0.0.1:3307`)
+- **Database Name:** `auratrace`
+- **Character Set / Collation:** `utf8mb4` / `utf8mb4_unicode_ci`
+- **Storage Engine:** `InnoDB`
+- **Migration & Schema Files:**
+  - [database/schema.sql](../database/schema.sql) — Full standalone idempotent DDL
+  - [database/migrations/001_initial_schema.sql](../database/migrations/001_initial_schema.sql) — Initial 12-table migration
+  - [database/init_db.py](../database/init_db.py) — Repeatable Python initialization runner
+
+---
+
+## Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    users ||--o{ herb_batches : "collects / holds custody"
+    herbs ||--o{ herb_batches : "classifies"
+    herb_batches ||--o{ collection_records : "geo-tagged harvest"
+    users ||--o{ collection_records : "records"
+    herb_batches ||--o{ custody_transfers : "transfers custody"
+    users ||--o{ custody_transfers : "from / to stakeholder"
+    herb_batches ||--o{ processing_records : "processed in"
+    users ||--o{ processing_records : "processes"
+    herb_batches ||--o{ quality_reports : "tested in"
+    users ||--o{ quality_reports : "inspects"
+    users ||--o{ products : "manufactures"
+    products ||--o{ product_ingredients : "contains"
+    herb_batches ||--o{ product_ingredients : "supplies"
+    products ||--o{ qr_codes : "generates"
+    users ||--o{ audit_logs : "acts (nullable)"
+```
+
+---
+
+## Tables & Columns
+
+### 1. `users`
+Stores authenticated supply-chain actors and administrators (consumers verify products publicly via QR without registration).
+- **Primary Key:** `user_id` (`BIGINT UNSIGNED AUTO_INCREMENT`)
+- **Unique Key:** `uq_users_email` (`email`)
+- **Indexes:** `idx_users_role` (`role`), `idx_users_active` (`is_active`)
+
+Column | Data Type | Constraints
+---|---|---
+`user_id` | `BIGINT UNSIGNED` | `NOT NULL`, `AUTO_INCREMENT`, `PRIMARY KEY`
+`full_name` | `VARCHAR(120)` | `NOT NULL`
+`email` | `VARCHAR(160)` | `NOT NULL`, `UNIQUE`
+`phone` | `VARCHAR(20)` | `NULL`
+`role` | `ENUM('administrator','farmer_collector','transporter','processor','quality_inspector','manufacturer')` | `NOT NULL`
+`organization_name` | `VARCHAR(160)` | `NULL`
+`license_number` | `VARCHAR(80)` | `NULL`
+`wallet_address` | `VARCHAR(42)` | `NULL`
+`password_hash` | `VARCHAR(255)` | `NOT NULL`
+`is_active` | `TINYINT(1)` | `NOT NULL`, `DEFAULT 1`
+`created_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT CURRENT_TIMESTAMP`
+`updated_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
+
+### 2. `herbs`
+Master botanical catalog separating static herb species metadata from batch records.
+- **Primary Key:** `herb_id` (`BIGINT UNSIGNED AUTO_INCREMENT`)
+- **Unique Key:** `uq_herbs_botanical_name` (`botanical_name`)
+- **Index:** `idx_herbs_name` (`herb_name`)
+
+Column | Data Type | Constraints
+---|---|---
+`herb_id` | `BIGINT UNSIGNED` | `NOT NULL`, `AUTO_INCREMENT`, `PRIMARY KEY`
+`herb_name` | `VARCHAR(120)` | `NOT NULL`
+`botanical_name` | `VARCHAR(160)` | `NOT NULL`, `UNIQUE`
+`ayurvedic_part` | `VARCHAR(80)` | `NOT NULL`
+`description` | `TEXT` | `NULL`
+`standard_unit` | `ENUM('kg','g','ton')` | `NOT NULL`, `DEFAULT 'kg'`
+`is_active` | `TINYINT(1)` | `NOT NULL`, `DEFAULT 1`
+`created_at` / `updated_at` | `TIMESTAMP` | `NOT NULL`, auto-managed
+
+### 3. `herb_batches`
+Tracks each raw herb batch's unique code, current custodian, status, original quantity, processed quantity, and remaining stock.
+- **Primary Key:** `batch_id` (`BIGINT UNSIGNED AUTO_INCREMENT`)
+- **Unique Key:** `uq_herb_batches_code` (`batch_code`)
+- **Foreign Keys:** `herb_id -> herbs(herb_id)`, `collector_id -> users(user_id)`, `current_custodian_id -> users(user_id)` (`ON DELETE RESTRICT`)
+- **Checks:** `original_quantity > 0`, `processed_quantity >= 0`, `remaining_quantity >= 0`, `processed_quantity <= original_quantity AND remaining_quantity <= original_quantity`
+
+Column | Data Type | Constraints
+---|---|---
+`batch_id` | `BIGINT UNSIGNED` | `NOT NULL`, `AUTO_INCREMENT`, `PRIMARY KEY`
+`batch_code` | `VARCHAR(64)` | `NOT NULL`, `UNIQUE`
+`herb_id` | `BIGINT UNSIGNED` | `NOT NULL`, `FK`
+`collector_id` | `BIGINT UNSIGNED` | `NOT NULL`, `FK`
+`current_custodian_id` | `BIGINT UNSIGNED` | `NOT NULL`, `FK`
+`original_quantity` | `DECIMAL(12,3)` | `NOT NULL`, `CHECK > 0`
+`processed_quantity` | `DECIMAL(12,3)` | `NOT NULL`, `DEFAULT 0.000`
+`remaining_quantity` | `DECIMAL(12,3)` | `NOT NULL`, `CHECK >= 0`
+`unit` | `ENUM('kg','g','ton')` | `NOT NULL`, `DEFAULT 'kg'`
+`batch_status` | `ENUM('collected','in_transit','processing','qa_pending','qa_passed','qa_failed','manufactured','recalled')` | `NOT NULL`, `DEFAULT 'collected'`
+`created_at` / `updated_at` | `TIMESTAMP` | `NOT NULL`, auto-managed
+
+### 4. `collection_records`
+Immutable geo-tagged harvest/wild-collection record distinguishing `gps` vs `manual` coordinates.
+- **Primary Key:** `collection_id`
+- **Foreign Keys:** `batch_id -> herb_batches(batch_id)`, `collector_id -> users(user_id)`
+- **Checks:** `collection_quantity > 0`, `latitude BETWEEN -90 AND 90`, `longitude BETWEEN -180 AND 180`, `location_accuracy_m IS NULL OR >= 0`
+
+Column | Data Type | Constraints
+---|---|---
+`collection_id` | `BIGINT UNSIGNED` | `NOT NULL`, `AUTO_INCREMENT`, `PRIMARY KEY`
+`batch_id` | `BIGINT UNSIGNED` | `NOT NULL`, `FK`
+`collector_id` | `BIGINT UNSIGNED` | `NOT NULL`, `FK`
+`collection_type` | `ENUM('cultivated','wild_harvested')` | `NOT NULL`
+`collection_date` | `DATETIME` | `NOT NULL`
+`collection_quantity` | `DECIMAL(12,3)` | `NOT NULL`
+`unit` | `ENUM('kg','g','ton')` | `NOT NULL`, `DEFAULT 'kg'`
+`latitude` | `DECIMAL(10,7)` | `NOT NULL`
+`longitude` | `DECIMAL(10,7)` | `NOT NULL`
+`location_accuracy_m` | `DECIMAL(10,2)` | `NULL`
+`location_capture_method` | `ENUM('gps','manual')` | `NOT NULL`
+`collection_region` | `VARCHAR(160)` | `NOT NULL`
+`photo_path` | `VARCHAR(255)` | `NULL`
+`notes` | `TEXT` | `NULL`
+`record_hash` | `CHAR(64)` | `NULL`
+`created_at` / `updated_at` | `TIMESTAMP` | `NOT NULL`, auto-managed
+
+### 5. `custody_transfers`
+Append-only supply-chain handoff log between distinct stakeholders.
+- **Primary Key:** `transfer_id`
+- **Foreign Keys:** `batch_id -> herb_batches(batch_id)`, `from_user_id -> users(user_id)` (`ON UPDATE RESTRICT`), `to_user_id -> users(user_id)` (`ON UPDATE RESTRICT`)
+- **Checks:** `from_user_id <> to_user_id`, `transferred_quantity > 0`, valid lat/lng bounds
+
+Columns: `transfer_id`, `batch_id`, `from_user_id`, `to_user_id`, `transfer_stage` (`ENUM`), `transferred_quantity` (`DECIMAL(12,3)`), `unit`, `transfer_latitude` (`DECIMAL(10,7)`), `transfer_longitude` (`DECIMAL(10,7)`), `location_capture_method` (`ENUM('gps','manual')`), `transport_vehicle`, `dispatch_time`, `received_time`, `transfer_status` (`ENUM`), `remarks`, `record_hash`, `created_at`, `updated_at`.
+
+### 6. `processing_records`
+Records cleaning, drying, grading, powdering, extraction, and packaging operations.
+- **Primary Key:** `processing_id`
+- **Foreign Keys:** `batch_id -> herb_batches(batch_id)`, `processor_id -> users(user_id)`
+- **Checks:** `input_quantity > 0`, `output_quantity > 0 AND output_quantity <= input_quantity`, `moisture_after_pct` in `[0, 100]`
+
+Columns: `processing_id`, `batch_id`, `processor_id`, `process_type` (`ENUM`), `input_quantity` (`DECIMAL(12,3)`), `output_quantity` (`DECIMAL(12,3)`), `unit`, `moisture_after_pct` (`DECIMAL(5,2)`), `facility_location`, `processed_at`, `notes`, `record_hash`, `created_at`, `updated_at`.
+
+### 7. `quality_reports`
+Laboratory inspection and contaminant test records.
+- **Primary Key:** `report_id`
+- **Unique Key:** `uq_quality_report_code` (`report_code`)
+- **Foreign Keys:** `batch_id -> herb_batches(batch_id)`, `inspector_id -> users(user_id)`
+- **Checks:** `moisture_pct` & `ash_content_pct` in `[0, 100]`, `heavy_metals_ppm >= 0`
+
+Columns: `report_id`, `batch_id`, `inspector_id`, `report_code`, `moisture_pct`, `ash_content_pct`, `heavy_metals_ppm`, `pesticide_residue_pass`, `microbial_pass`, `overall_status`, `certificate_path`, `tested_at`, `remarks`, `record_hash`, `created_at`, `updated_at`.
+
+### 8. `products`
+Finished Ayurvedic product batches produced by manufacturers.
+- **Primary Key:** `product_id`
+- **Unique Key:** `uq_products_code` (`product_code`)
+- **Foreign Key:** `manufacturer_id -> users(user_id)`
+- **Checks:** `batch_size > 0`, `expiry_date > manufacture_date`
+
+Columns: `product_id`, `product_code`, `product_name`, `formulation_type`, `manufacturer_id`, `batch_size` (`DECIMAL(12,3)`), `batch_unit`, `manufacture_date`, `expiry_date`, `product_status`, `formulation_notes`, `record_hash`, `created_at`, `updated_at`.
+
+### 9. `product_ingredients`
+Many-to-many bridge linking multiple source `herb_batches` to each finished `product`.
+- **Primary Key:** `ingredient_id`
+- **Unique Key:** `uq_product_ingredient_pair` (`product_id`, `batch_id`)
+- **Foreign Keys:** `product_id -> products(product_id)`, `batch_id -> herb_batches(batch_id)`
+- **Checks:** `quantity_used > 0`, `percentage_share` in `(0, 100]`
+
+Columns: `ingredient_id`, `product_id`, `batch_id`, `quantity_used` (`DECIMAL(12,3)`), `unit`, `percentage_share` (`DECIMAL(5,2)`), `created_at`, `updated_at`.
+
+### 10. `blockchain_transactions`
+On-chain anchor tracking for future Solidity smart contract events (`pending`, `confirmed`, `failed` states; `tx_hash`, `block_number`, `contract_address`, `confirmed_at` remain `NULL` until genuinely submitted and confirmed).
+- **Primary Key:** `tx_record_id`
+- **Unique Keys:** `uq_btx_event_uuid` (`event_uuid`), `uq_btx_tx_hash` (`tx_hash`)
+
+Columns: `tx_record_id`, `event_uuid` (`CHAR(36)`), `entity_type`, `entity_id`, `batch_code`, `event_type`, `data_hash` (`CHAR(64)`), `tx_hash` (`CHAR(66)`), `block_number`, `contract_address`, `tx_status`, `confirmed_at`, `error_message`, `created_at`, `updated_at`.
+
+### 11. `qr_codes`
+Generated consumer verification QR tokens, verification URLs, PNG paths, and scan counters.
+- **Primary Key:** `qr_id`
+- **Unique Key:** `uq_qr_token` (`qr_token`)
+- **Foreign Key:** `product_id -> products(product_id)`
+
+### 12. `audit_logs`
+Append-only audit log for stakeholder actions and anonymous public QR scans (`actor_user_id` nullable with `ON DELETE SET NULL`).
+- **Primary Key:** `audit_id`
+- **Foreign Key:** `actor_user_id -> users(user_id)`
+
+---
+
+## Safe Database Initialization Instructions
+
+Run either repeatable, non-destructive command from `D:\PROJECTS\AURA TRACE` (targets only `auratrace` on MySQL 8.4 port `3307`):
+
+```powershell
+.\venv\Scripts\flask.exe --app run.py init-db
+```
+or:
+```powershell
+.\venv\Scripts\python.exe -m database.init_db
+```

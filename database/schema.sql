@@ -1,0 +1,363 @@
+-- AURA TRACE — Normalized Relational Database Schema (MySQL 8.4 LTS, Port 3307)
+-- Safe & repeatable: uses IF NOT EXISTS only; no DROP DATABASE or destructive statements.
+
+CREATE DATABASE IF NOT EXISTS `auratrace`
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE `auratrace`;
+
+-- 1. users: Supply-chain stakeholders & system administrators (consumers do not require accounts)
+CREATE TABLE IF NOT EXISTS `users` (
+  `user_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `full_name` VARCHAR(120) NOT NULL,
+  `email` VARCHAR(160) NOT NULL,
+  `phone` VARCHAR(20) NULL,
+  `role` ENUM(
+    'administrator',
+    'farmer_collector',
+    'transporter',
+    'processor',
+    'quality_inspector',
+    'manufacturer'
+  ) NOT NULL,
+  `organization_name` VARCHAR(160) NULL,
+  `license_number` VARCHAR(80) NULL,
+  `wallet_address` VARCHAR(42) NULL,
+  `password_hash` VARCHAR(255) NOT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uq_users_email` (`email`),
+  KEY `idx_users_role` (`role`),
+  KEY `idx_users_active` (`is_active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 2. herbs: Botanical species master catalog
+CREATE TABLE IF NOT EXISTS `herbs` (
+  `herb_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `herb_name` VARCHAR(120) NOT NULL,
+  `botanical_name` VARCHAR(160) NOT NULL,
+  `ayurvedic_part` VARCHAR(80) NOT NULL,
+  `description` TEXT NULL,
+  `standard_unit` ENUM('kg', 'g', 'ton') NOT NULL DEFAULT 'kg',
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`herb_id`),
+  UNIQUE KEY `uq_herbs_botanical_name` (`botanical_name`),
+  KEY `idx_herbs_name` (`herb_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3. herb_batches: Traceable raw herb batches with original, processed, and remaining stock
+CREATE TABLE IF NOT EXISTS `herb_batches` (
+  `batch_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `batch_code` VARCHAR(64) NOT NULL,
+  `herb_id` BIGINT UNSIGNED NOT NULL,
+  `collector_id` BIGINT UNSIGNED NOT NULL,
+  `current_custodian_id` BIGINT UNSIGNED NOT NULL,
+  `original_quantity` DECIMAL(12, 3) NOT NULL,
+  `processed_quantity` DECIMAL(12, 3) NOT NULL DEFAULT 0.000,
+  `remaining_quantity` DECIMAL(12, 3) NOT NULL,
+  `unit` ENUM('kg', 'g', 'ton') NOT NULL DEFAULT 'kg',
+  `batch_status` ENUM(
+    'collected',
+    'in_transit',
+    'processing',
+    'qa_pending',
+    'qa_passed',
+    'qa_failed',
+    'manufactured',
+    'recalled'
+  ) NOT NULL DEFAULT 'collected',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`batch_id`),
+  UNIQUE KEY `uq_herb_batches_code` (`batch_code`),
+  KEY `idx_herb_batches_herb` (`herb_id`),
+  KEY `idx_herb_batches_collector` (`collector_id`),
+  KEY `idx_herb_batches_custodian` (`current_custodian_id`),
+  KEY `idx_herb_batches_status` (`batch_status`),
+  CONSTRAINT `fk_herb_batches_herb`
+    FOREIGN KEY (`herb_id`) REFERENCES `herbs` (`herb_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_herb_batches_collector`
+    FOREIGN KEY (`collector_id`) REFERENCES `users` (`user_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_herb_batches_custodian`
+    FOREIGN KEY (`current_custodian_id`) REFERENCES `users` (`user_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `chk_herb_batches_original_pos` CHECK (`original_quantity` > 0),
+  CONSTRAINT `chk_herb_batches_processed_nonneg` CHECK (`processed_quantity` >= 0),
+  CONSTRAINT `chk_herb_batches_remaining_nonneg` CHECK (`remaining_quantity` >= 0),
+  CONSTRAINT `chk_herb_batches_stock_bounds` CHECK (`processed_quantity` <= `original_quantity` AND `remaining_quantity` <= `original_quantity`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 4. collection_records: Geo-tagged harvest / wild-collection events
+CREATE TABLE IF NOT EXISTS `collection_records` (
+  `collection_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `batch_id` BIGINT UNSIGNED NOT NULL,
+  `collector_id` BIGINT UNSIGNED NOT NULL,
+  `collection_type` ENUM('cultivated', 'wild_harvested') NOT NULL,
+  `collection_date` DATETIME NOT NULL,
+  `collection_quantity` DECIMAL(12, 3) NOT NULL,
+  `unit` ENUM('kg', 'g', 'ton') NOT NULL DEFAULT 'kg',
+  `latitude` DECIMAL(10, 7) NOT NULL,
+  `longitude` DECIMAL(10, 7) NOT NULL,
+  `location_accuracy_m` DECIMAL(10, 2) NULL,
+  `location_capture_method` ENUM('gps', 'manual') NOT NULL,
+  `collection_region` VARCHAR(160) NOT NULL,
+  `photo_path` VARCHAR(255) NULL,
+  `notes` TEXT NULL,
+  `record_hash` CHAR(64) NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`collection_id`),
+  KEY `idx_collection_batch` (`batch_id`),
+  KEY `idx_collection_collector` (`collector_id`),
+  KEY `idx_collection_method` (`location_capture_method`),
+  KEY `idx_collection_date` (`collection_date`),
+  CONSTRAINT `fk_collection_batch`
+    FOREIGN KEY (`batch_id`) REFERENCES `herb_batches` (`batch_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_collection_collector`
+    FOREIGN KEY (`collector_id`) REFERENCES `users` (`user_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `chk_collection_qty_pos` CHECK (`collection_quantity` > 0),
+  CONSTRAINT `chk_collection_lat` CHECK (`latitude` BETWEEN -90.0000000 AND 90.0000000),
+  CONSTRAINT `chk_collection_lng` CHECK (`longitude` BETWEEN -180.0000000 AND 180.0000000),
+  CONSTRAINT `chk_collection_accuracy` CHECK (`location_accuracy_m` IS NULL OR `location_accuracy_m` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 5. custody_transfers: Append-only supply chain custody transfer history
+CREATE TABLE IF NOT EXISTS `custody_transfers` (
+  `transfer_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `batch_id` BIGINT UNSIGNED NOT NULL,
+  `from_user_id` BIGINT UNSIGNED NOT NULL,
+  `to_user_id` BIGINT UNSIGNED NOT NULL,
+  `transfer_stage` ENUM(
+    'collection_to_transport',
+    'transport_to_processor',
+    'processor_to_qa',
+    'qa_to_manufacturer',
+    'storage_handoff'
+  ) NOT NULL,
+  `transferred_quantity` DECIMAL(12, 3) NOT NULL,
+  `unit` ENUM('kg', 'g', 'ton') NOT NULL DEFAULT 'kg',
+  `transfer_latitude` DECIMAL(10, 7) NULL,
+  `transfer_longitude` DECIMAL(10, 7) NULL,
+  `location_capture_method` ENUM('gps', 'manual') NOT NULL DEFAULT 'manual',
+  `transport_vehicle` VARCHAR(80) NULL,
+  `dispatch_time` DATETIME NOT NULL,
+  `received_time` DATETIME NULL,
+  `transfer_status` ENUM('initiated', 'in_transit', 'received', 'disputed') NOT NULL DEFAULT 'initiated',
+  `remarks` TEXT NULL,
+  `record_hash` CHAR(64) NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`transfer_id`),
+  KEY `idx_transfer_batch` (`batch_id`),
+  KEY `idx_transfer_from` (`from_user_id`),
+  KEY `idx_transfer_to` (`to_user_id`),
+  KEY `idx_transfer_status` (`transfer_status`),
+  CONSTRAINT `fk_transfer_batch`
+    FOREIGN KEY (`batch_id`) REFERENCES `herb_batches` (`batch_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_transfer_from_user`
+    FOREIGN KEY (`from_user_id`) REFERENCES `users` (`user_id`)
+    ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT `fk_transfer_to_user`
+    FOREIGN KEY (`to_user_id`) REFERENCES `users` (`user_id`)
+    ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT `chk_transfer_distinct_actors` CHECK (`from_user_id` <> `to_user_id`),
+  CONSTRAINT `chk_transfer_qty_pos` CHECK (`transferred_quantity` > 0),
+  CONSTRAINT `chk_transfer_lat` CHECK (`transfer_latitude` IS NULL OR `transfer_latitude` BETWEEN -90.0000000 AND 90.0000000),
+  CONSTRAINT `chk_transfer_lng` CHECK (`transfer_longitude` IS NULL OR `transfer_longitude` BETWEEN -180.0000000 AND 180.0000000)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 6. processing_records: Cleaning, drying, grinding, and extraction logs
+CREATE TABLE IF NOT EXISTS `processing_records` (
+  `processing_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `batch_id` BIGINT UNSIGNED NOT NULL,
+  `processor_id` BIGINT UNSIGNED NOT NULL,
+  `process_type` ENUM('cleaning', 'drying', 'grading', 'powdering', 'extraction', 'packaging') NOT NULL,
+  `input_quantity` DECIMAL(12, 3) NOT NULL,
+  `output_quantity` DECIMAL(12, 3) NOT NULL,
+  `unit` ENUM('kg', 'g', 'ton') NOT NULL DEFAULT 'kg',
+  `moisture_after_pct` DECIMAL(5, 2) NULL,
+  `facility_location` VARCHAR(160) NOT NULL,
+  `processed_at` DATETIME NOT NULL,
+  `notes` TEXT NULL,
+  `record_hash` CHAR(64) NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`processing_id`),
+  KEY `idx_processing_batch` (`batch_id`),
+  KEY `idx_processing_processor` (`processor_id`),
+  KEY `idx_processing_date` (`processed_at`),
+  CONSTRAINT `fk_processing_batch`
+    FOREIGN KEY (`batch_id`) REFERENCES `herb_batches` (`batch_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_processing_processor`
+    FOREIGN KEY (`processor_id`) REFERENCES `users` (`user_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `chk_processing_input_pos` CHECK (`input_quantity` > 0),
+  CONSTRAINT `chk_processing_output_bounds` CHECK (`output_quantity` > 0 AND `output_quantity` <= `input_quantity`),
+  CONSTRAINT `chk_processing_moisture` CHECK (`moisture_after_pct` IS NULL OR (`moisture_after_pct` >= 0 AND `moisture_after_pct` <= 100))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 7. quality_reports: Laboratory QA inspection & purity test results
+CREATE TABLE IF NOT EXISTS `quality_reports` (
+  `report_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `batch_id` BIGINT UNSIGNED NOT NULL,
+  `inspector_id` BIGINT UNSIGNED NOT NULL,
+  `report_code` VARCHAR(64) NOT NULL,
+  `moisture_pct` DECIMAL(5, 2) NULL,
+  `ash_content_pct` DECIMAL(5, 2) NULL,
+  `heavy_metals_ppm` DECIMAL(8, 3) NULL,
+  `pesticide_residue_pass` TINYINT(1) NOT NULL DEFAULT 1,
+  `microbial_pass` TINYINT(1) NOT NULL DEFAULT 1,
+  `overall_status` ENUM('pending', 'passed', 'failed', 'conditional') NOT NULL DEFAULT 'pending',
+  `certificate_path` VARCHAR(255) NULL,
+  `tested_at` DATETIME NOT NULL,
+  `remarks` TEXT NULL,
+  `record_hash` CHAR(64) NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`report_id`),
+  UNIQUE KEY `uq_quality_report_code` (`report_code`),
+  KEY `idx_quality_batch` (`batch_id`),
+  KEY `idx_quality_inspector` (`inspector_id`),
+  KEY `idx_quality_status` (`overall_status`),
+  CONSTRAINT `fk_quality_batch`
+    FOREIGN KEY (`batch_id`) REFERENCES `herb_batches` (`batch_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_quality_inspector`
+    FOREIGN KEY (`inspector_id`) REFERENCES `users` (`user_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `chk_quality_moisture` CHECK (`moisture_pct` IS NULL OR (`moisture_pct` >= 0 AND `moisture_pct` <= 100)),
+  CONSTRAINT `chk_quality_ash` CHECK (`ash_content_pct` IS NULL OR (`ash_content_pct` >= 0 AND `ash_content_pct` <= 100)),
+  CONSTRAINT `chk_quality_metals` CHECK (`heavy_metals_ppm` IS NULL OR `heavy_metals_ppm` >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 8. products: Final Ayurvedic formulations created by manufacturers
+CREATE TABLE IF NOT EXISTS `products` (
+  `product_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_code` VARCHAR(64) NOT NULL,
+  `product_name` VARCHAR(160) NOT NULL,
+  `formulation_type` VARCHAR(80) NOT NULL,
+  `manufacturer_id` BIGINT UNSIGNED NOT NULL,
+  `batch_size` DECIMAL(12, 3) NOT NULL,
+  `batch_unit` ENUM('kg', 'g', 'units', 'bottles') NOT NULL DEFAULT 'units',
+  `manufacture_date` DATE NOT NULL,
+  `expiry_date` DATE NOT NULL,
+  `product_status` ENUM('draft', 'manufactured', 'qa_approved', 'released', 'recalled') NOT NULL DEFAULT 'manufactured',
+  `formulation_notes` TEXT NULL,
+  `record_hash` CHAR(64) NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`product_id`),
+  UNIQUE KEY `uq_products_code` (`product_code`),
+  KEY `idx_products_manufacturer` (`manufacturer_id`),
+  KEY `idx_products_status` (`product_status`),
+  CONSTRAINT `fk_products_manufacturer`
+    FOREIGN KEY (`manufacturer_id`) REFERENCES `users` (`user_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `chk_products_batch_size_pos` CHECK (`batch_size` > 0),
+  CONSTRAINT `chk_products_expiry_after_mfg` CHECK (`expiry_date` > `manufacture_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 9. product_ingredients: Many-to-many linkage supporting multiple herb batches per formulation
+CREATE TABLE IF NOT EXISTS `product_ingredients` (
+  `ingredient_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_id` BIGINT UNSIGNED NOT NULL,
+  `batch_id` BIGINT UNSIGNED NOT NULL,
+  `quantity_used` DECIMAL(12, 3) NOT NULL,
+  `unit` ENUM('kg', 'g', 'ton') NOT NULL DEFAULT 'kg',
+  `percentage_share` DECIMAL(5, 2) NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`ingredient_id`),
+  UNIQUE KEY `uq_product_ingredient_pair` (`product_id`, `batch_id`),
+  KEY `idx_ingredient_batch` (`batch_id`),
+  CONSTRAINT `fk_ingredient_product`
+    FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_ingredient_batch`
+    FOREIGN KEY (`batch_id`) REFERENCES `herb_batches` (`batch_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `chk_ingredient_qty_pos` CHECK (`quantity_used` > 0),
+  CONSTRAINT `chk_ingredient_share` CHECK (`percentage_share` IS NULL OR (`percentage_share` > 0 AND `percentage_share` <= 100))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 10. blockchain_transactions: On-chain transaction & hash registry (nullable tx_hash until confirmed)
+CREATE TABLE IF NOT EXISTS `blockchain_transactions` (
+  `tx_record_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `event_uuid` CHAR(36) NOT NULL,
+  `entity_type` ENUM(
+    'herb_batch',
+    'collection_record',
+    'custody_transfer',
+    'processing_record',
+    'quality_report',
+    'product'
+  ) NOT NULL,
+  `entity_id` BIGINT UNSIGNED NOT NULL,
+  `batch_code` VARCHAR(64) NULL,
+  `event_type` VARCHAR(80) NOT NULL,
+  `data_hash` CHAR(64) NOT NULL,
+  `tx_hash` CHAR(66) NULL,
+  `block_number` BIGINT UNSIGNED NULL,
+  `contract_address` VARCHAR(42) NULL,
+  `tx_status` ENUM('pending', 'confirmed', 'failed') NOT NULL DEFAULT 'pending',
+  `confirmed_at` DATETIME NULL,
+  `error_message` TEXT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`tx_record_id`),
+  UNIQUE KEY `uq_btx_event_uuid` (`event_uuid`),
+  UNIQUE KEY `uq_btx_tx_hash` (`tx_hash`),
+  KEY `idx_btx_entity` (`entity_type`, `entity_id`),
+  KEY `idx_btx_batch_code` (`batch_code`),
+  KEY `idx_btx_status` (`tx_status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 11. qr_codes: Consumer-facing verification QR tokens & image paths
+CREATE TABLE IF NOT EXISTS `qr_codes` (
+  `qr_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `product_id` BIGINT UNSIGNED NOT NULL,
+  `qr_token` VARCHAR(64) NOT NULL,
+  `verification_url` VARCHAR(255) NOT NULL,
+  `qr_image_path` VARCHAR(255) NOT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `scan_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `last_scanned_at` DATETIME NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`qr_id`),
+  UNIQUE KEY `uq_qr_token` (`qr_token`),
+  KEY `idx_qr_product` (`product_id`),
+  CONSTRAINT `fk_qr_product`
+    FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12. audit_logs: Immutable system & verification activity log
+CREATE TABLE IF NOT EXISTS `audit_logs` (
+  `audit_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `actor_user_id` BIGINT UNSIGNED NULL,
+  `action` VARCHAR(100) NOT NULL,
+  `entity_type` VARCHAR(64) NOT NULL,
+  `entity_id` BIGINT UNSIGNED NULL,
+  `details_json` JSON NULL,
+  `ip_address` VARCHAR(45) NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`audit_id`),
+  KEY `idx_audit_actor` (`actor_user_id`),
+  KEY `idx_audit_entity` (`entity_type`, `entity_id`),
+  KEY `idx_audit_created` (`created_at`),
+  CONSTRAINT `fk_audit_actor_user`
+    FOREIGN KEY (`actor_user_id`) REFERENCES `users` (`user_id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

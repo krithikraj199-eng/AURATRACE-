@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+
+{% block title %}AURA TRACE — Initialization Status{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-12">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h1 class="h4 mb-1">AURA TRACE — Environment Initialized</h1>
+        <p class="text-muted mb-0">
+          Blockchain-based Ayurvedic herb traceability skeleton (Flask + MySQL 8.4 + Hardhat + Web3.py).
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">MySQL 8.4 Database Status</div>
+      <div class="card-body">
+        {% if db_status.connected %}
+          <span class="badge bg-success mb-2">Connected</span>
+          <ul class="list-unstyled mb-0 small">
+            <li><strong>Database:</strong> {{ db_status.database }}</li>
+            <li><strong>Version:</strong> {{ db_status.version }}</li>
+            <li><strong>Port:</strong> {{ db_status.port }}</li>
+          </ul>
+        {% else %}
+          <span class="badge bg-danger mb-2">Disconnected</span>
+          <p class="small text-danger mb-0">{{ db_status.error }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header fw-semibold">Ethereum / Hardhat RPC Status</div>
+      <div class="card-body">
+        {% if chain_status.connected %}
+          <span class="badge bg-success mb-2">Connected</span>
+          <ul class="list-unstyled mb-0 small">
+            <li><strong>RPC URL:</strong> {{ chain_status.rpc_url }}</li>
+            <li><strong>Chain ID:</strong> {{ chain_status.chain_id }}</li>
+            <li><strong>Latest Block:</strong> {{ chain_status.block_number }}</li>
+          </ul>
+        {% else %}
+          <span class="badge bg-warning text-dark mb-2">Not Connected</span>
+          <p class="small text-muted mb-0">{{ chain_status.error }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

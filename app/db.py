@@ -1,0 +1,162 @@
+"""MySQL 8.4 database connection, transaction, and schema helpers for AURA TRACE."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+import mysql.connector
+from flask import current_app
+from mysql.connector import Error
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "001_initial_schema.sql"
+
+
+class DatabaseError(Exception):
+    """Domain wrapper for database failures without leaking credentials."""
+
+
+def get_db_connection(autocommit: bool = False):
+    """Create and return a MySQL 8.4 connection using app configuration."""
+    return mysql.connector.connect(
+        host=current_app.config["MYSQL_HOST"],
+        port=current_app.config["MYSQL_PORT"],
+        database=current_app.config["MYSQL_DATABASE"],
+        user=current_app.config["MYSQL_USER"],
+        password=current_app.config["MYSQL_PASSWORD"],
+        autocommit=autocommit,
+        connection_timeout=5,
+    )
+
+
+@contextmanager
+def db_transaction(dictionary: bool = True):
+    """Yield (conn, cursor) inside an atomic transaction with automatic rollback."""
+    conn = None
+    cursor = None
+    try:
+        conn = get_db_connection(autocommit=False)
+        cursor = conn.cursor(dictionary=dictionary)
+        yield conn, cursor
+        conn.commit()
+    except Error as exc:
+        if conn is not None and conn.is_connected():
+            conn.rollback()
+        raise DatabaseError(str(exc)) from exc
+    except Exception:
+        if conn is not None and conn.is_connected():
+            conn.rollback()
+        raise
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conn is not None and conn.is_connected():
+            conn.close()
+
+
+def fetch_one(query: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
+    """Execute a parameterized SELECT query and return a single row dict or None."""
+    conn = None
+    cursor = None
+    try:
+        conn = get_db_connection(autocommit=True)
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(query, params)
+        return cursor.fetchone()
+    except Error as exc:
+        raise DatabaseError(str(exc)) from exc
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conn is not None and conn.is_connected():
+            conn.close()
+
+
+def fetch_all(query: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+    """Execute a parameterized SELECT query and return all matching row dicts."""
+    conn = None
+    cursor = None
+    try:
+        conn = get_db_connection(autocommit=True)
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(query, params)
+        return cursor.fetchall()
+    except Error as exc:
+        raise DatabaseError(str(exc)) from exc
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if conn is not None and conn.is_connected():
+            conn.close()
+
+
+def execute_statement(query: str, params: tuple[Any, ...] = ()) -> int:
+    """Execute a single parameterized DML statement inside a transaction and return lastrowid."""
+    with db_transaction(dictionary=False) as (_, cursor):
+        cursor.execute(query, params)
+        return cursor.lastrowid
+
+
+def _split_sql_statements(sql_text: str) -> list[str]:
+    """Split a SQL script into non-empty statements, stripping '--' line comments."""
+    cleaned_lines = [
+        line for line in sql_text.splitlines() if not line.lstrip().startswith("--")
+    ]
+    raw_sql = "\n".join(cleaned_lines)
+    return [stmt.strip() for stmt in raw_sql.split(";") if stmt.strip()]
+
+
+def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
+    """Safely apply idempotent schema DDL only to `auratrace` on MySQL 8.4 port 3307."""
+    target_path = sql_file_path or DEFAULT_MIGRATION_PATH
+    if not target_path.exists():
+        raise DatabaseError(f"Migration SQL file not found: {target_path}")
+
+    statements = _split_sql_statements(target_path.read_text(encoding="utf-8"))
+    for stmt in statements:
+        upper = stmt.upper()
+        if "DROP DATABASE" in upper or "DROP TABLE" in upper or "TRUNCATE " in upper:
+            raise DatabaseError("Refusing destructive SQL statement during schema initialization.")
+
+    with db_transaction(dictionary=False) as (_, cursor):
+        cursor.execute("SELECT DATABASE(), VERSION(), @@port")
+        db_name, version, port = cursor.fetchone()
+        if db_name != "auratrace" or int(port) != 3307 or not str(version).startswith("8.4"):
+            raise DatabaseError(
+                f"Target verification failed: db={db_name}, version={version}, port={port}"
+            )
+
+        for stmt in statements:
+            cursor.execute(stmt)
+
+        cursor.execute("SHOW TABLES")
+        tables = sorted(row[0] for row in cursor.fetchall())
+    return tables
+
+
+def check_db_health():
+    """Verify MySQL connectivity and return status metadata without exposing secrets."""
+    conn = None
+    try:
+        conn = get_db_connection(autocommit=True)
+        cursor = conn.cursor()
+        cursor.execute("SELECT VERSION(), DATABASE()")
+        version, db_name = cursor.fetchone()
+        cursor.close()
+        return {
+            "connected": True,
+            "version": version,
+            "database": db_name,
+            "port": current_app.config["MYSQL_PORT"],
+        }
+    except Error as exc:
+        return {
+            "connected": False,
+            "error": str(exc),
+            "port": current_app.config["MYSQL_PORT"],
+        }
+    finally:
+        if conn is not None and conn.is_connected():
+            conn.close()
