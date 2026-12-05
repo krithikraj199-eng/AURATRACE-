@@ -27,8 +27,12 @@
       <div class="col-6 col-md-4 col-lg-2">
         <h2 class="mb-3">Stakeholders</h2>
         <ul class="list-unstyled small d-grid gap-2 mb-0">
-          <li><a href="{{ url_for('main.login') }}">Login</a></li>
-          <li><a href="{{ url_for('main.register') }}">Register</a></li>
+          {% if current_user %}
+            <li><a href="{{ url_for('dashboard.index') }}">Dashboard</a></li>
+          {% else %}
+            <li><a href="{{ url_for('auth.login') }}">Login</a></li>
+            <li><a href="{{ url_for('auth.register') }}">Register</a></li>
+          {% endif %}
           <li><a href="{{ url_for('main.help_page') }}">Help &amp; FAQ</a></li>
         </ul>
       </div>

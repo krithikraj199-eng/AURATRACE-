@@ -37,10 +37,11 @@ erDiagram
 ## Tables & Columns
 
 ### 1. `users`
-Stores authenticated supply-chain actors and administrators (consumers verify products publicly via QR without registration).
+Stores authenticated supply-chain actors and administrators (consumers verify products publicly via QR without registration). Updated via [002_user_approval_status.sql](../database/migrations/002_user_approval_status.sql) with stakeholder approval tracking (`approval_status`, `approved_by`, `approved_at`).
 - **Primary Key:** `user_id` (`BIGINT UNSIGNED AUTO_INCREMENT`)
 - **Unique Key:** `uq_users_email` (`email`)
-- **Indexes:** `idx_users_role` (`role`), `idx_users_active` (`is_active`)
+- **Foreign Key:** `approved_by -> users(user_id)` (`ON DELETE SET NULL`)
+- **Indexes:** `idx_users_role` (`role`), `idx_users_active` (`is_active`), `idx_users_approval_status` (`approval_status`)
 
 Column | Data Type | Constraints
 ---|---|---
@@ -54,6 +55,9 @@ Column | Data Type | Constraints
 `wallet_address` | `VARCHAR(42)` | `NULL`
 `password_hash` | `VARCHAR(255)` | `NOT NULL`
 `is_active` | `TINYINT(1)` | `NOT NULL`, `DEFAULT 1`
+`approval_status` | `ENUM('pending','approved','rejected')` | `NOT NULL`, `DEFAULT 'pending'`
+`approved_by` | `BIGINT UNSIGNED` | `NULL`, `FK -> users(user_id)`
+`approved_at` | `DATETIME` | `NULL`
 `created_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT CURRENT_TIMESTAMP`
 `updated_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
 

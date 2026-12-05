@@ -12,6 +12,7 @@ from mysql.connector import Error
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "001_initial_schema.sql"
+MIGRATION_002_PATH = BASE_DIR / "database" / "migrations" / "002_user_approval_status.sql"
 
 
 class DatabaseError(Exception):
@@ -130,6 +131,27 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
 
         for stmt in statements:
             cursor.execute(stmt)
+
+        # Apply versioned Migration 002 safely if `approval_status` column is not yet present
+        if sql_file_path is None and MIGRATION_002_PATH.exists():
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = 'auratrace'
+                  AND TABLE_NAME = 'users'
+                  AND COLUMN_NAME = 'approval_status'
+                """
+            )
+            has_approval_col = cursor.fetchone()[0] > 0
+            if not has_approval_col:
+                for mig_stmt in _split_sql_statements(
+                    MIGRATION_002_PATH.read_text(encoding="utf-8")
+                ):
+                    upper_mig = mig_stmt.upper()
+                    if "DROP DATABASE" in upper_mig or "DROP TABLE" in upper_mig or "TRUNCATE " in upper_mig:
+                        raise DatabaseError("Refusing destructive SQL statement in migration 002.")
+                    cursor.execute(mig_stmt)
 
         cursor.execute("SHOW TABLES")
         tables = sorted(row[0] for row in cursor.fetchall())

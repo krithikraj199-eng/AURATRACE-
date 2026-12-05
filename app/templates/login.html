@@ -7,7 +7,7 @@
 {{ page_header(
   'Stakeholder Portal',
   'Sign In to AURA TRACE',
-  'Role-protected access for registered farmers, transporters, processors, quality inspectors, manufacturers, and administrators.'
+  'Role-protected access for approved farmers, transporters, processors, quality inspectors, manufacturers, and administrators.'
 ) }}
 
 <section class="aura-section">
@@ -17,14 +17,19 @@
         <div class="aura-card p-4 p-sm-5">
           <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="h4 fw-bold mb-0">Account Sign In</h2>
-            {{ status_badge('UI Preview (Day 6 Auth)', 'warning') }}
+            {{ status_badge('CSRF & scrypt Protected', 'success') }}
           </div>
 
-          <div class="aura-notice small mb-4">
-            <strong>Authentication Pending (Day 6):</strong> Full session login and role-based redirects will be activated on Day 6. No credentials are transmitted or stored from this preview page.
-          </div>
+          <p class="small text-muted mb-4">
+            New stakeholder accounts remain pending until approved by an administrator. Public consumers can verify products without signing in.
+          </p>
 
-          <form data-preview-form data-preview-notice="loginPreviewNotice" novalidate>
+          <form method="POST" action="{{ url_for('auth.login') }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if next_url %}
+              <input type="hidden" name="next" value="{{ next_url }}">
+            {% endif %}
+
             <div class="mb-3">
               <label for="loginEmail" class="form-label aura-form-label">Email Address</label>
               <input
@@ -32,13 +37,14 @@
                 class="form-control aura-input"
                 id="loginEmail"
                 name="email"
+                value="{{ email or '' }}"
                 placeholder="name@organization.org"
                 autocomplete="email"
                 required
               >
             </div>
 
-            <div class="mb-3">
+            <div class="mb-4">
               <label for="loginPassword" class="form-label aura-form-label">Password</label>
               <div class="input-group">
                 <input
@@ -62,26 +68,13 @@
               </div>
             </div>
 
-            <div class="d-flex justify-content-between align-items-center mb-4">
-              <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="rememberSession" disabled>
-                <label class="form-check-label small text-muted" for="rememberSession">
-                  Remember session (planned for Day 6)
-                </label>
-              </div>
-            </div>
-
             <button type="submit" class="btn btn-aura-primary w-100 mb-3">
-              Sign In (Preview)
+              Sign In
             </button>
-
-            <div id="loginPreviewNotice" class="alert alert-info small d-none mb-3" tabindex="-1" role="status">
-              Login submission is intentionally disabled until Day 6 secure authentication is implemented.
-            </div>
 
             <p class="small text-center text-muted mb-0">
               Need a stakeholder account?
-              <a href="{{ url_for('main.register') }}" class="fw-semibold">Register here</a>.
+              <a href="{{ url_for('auth.register') }}" class="fw-semibold">Register here</a>.
               Consumers do not need an account to <a href="{{ url_for('main.verify_product') }}" class="fw-semibold">verify a product</a>.
             </p>
           </form>

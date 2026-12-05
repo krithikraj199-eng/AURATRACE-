@@ -8,7 +8,8 @@
    - Consumer verification view accessed via QR code URLs without mandatory login.
 
 2. **Application Layer (Flask + Python 3.11):**
-   - Modular Blueprints in `app/routes/` and data-access modules in `app/models/`.
+   - Modular Blueprints in `app/routes/` (`main.py`, `auth.py`, `dashboard.py`), authentication guards in `app/auth/`, and data-access modules in `app/models/`.
+   - Security controls: `Flask-WTF` CSRF protection, `scrypt` password hashing, HttpOnly/SameSite session cookies re-validated against MySQL on every request, sliding-window login rate limiting, and role-based access control decorators (`@login_required`, `@role_required`, `@admin_required`). See [AUTHENTICATION.md](AUTHENTICATION.md).
    - `app/db.py` manages transactional, parameterized MySQL 8.4 queries (`127.0.0.1:3307`).
    - `app/blockchain.py` loads `app/contracts/AuraTraceRegistry.abi.json`, detects stale contract addresses via `w3.eth.get_code()`, and communicates with the local Hardhat JSON-RPC node (`127.0.0.1:8545`) via `Web3.py`.
    - `qrcode` generates scannable PNG verification codes stored under `app/static/qrcodes/`.

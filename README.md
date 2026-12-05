@@ -59,9 +59,13 @@ D:\PROJECTS\AURA TRACE
    ```powershell
    .\venv\Scripts\Activate.ps1
    ```
-2. Initialize the MySQL 8.4 schema (`port 3307`, `auratrace`):
+2. Initialize the MySQL 8.4 schema and migrations (`port 3307`, `auratrace`):
    ```powershell
    .\venv\Scripts\flask.exe --app run.py init-db
+   ```
+   Optionally provision the initial administrator account interactively:
+   ```powershell
+   .\venv\Scripts\flask.exe --app run.py create-admin
    ```
 3. Compile and test Solidity smart contracts (from `blockchain/`):
    ```powershell

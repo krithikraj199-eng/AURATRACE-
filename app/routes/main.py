@@ -25,21 +25,9 @@ def how_it_works():
     return render_template("how_it_works.html")
 
 
-@main_bp.route("/login")
-def login():
-    """Render the stakeholder login preview page (Day 6 auth pending)."""
-    return render_template("login.html")
-
-
-@main_bp.route("/register")
-def register():
-    """Render the stakeholder registration preview page (Day 6 auth pending)."""
-    return render_template("register.html")
-
-
 @main_bp.route("/verify")
 def verify_product():
-    """Render the consumer QR/batch verification interface."""
+    """Render the public consumer QR/batch verification interface (no login required)."""
     return render_template("verify.html")
 
 
@@ -51,10 +39,15 @@ def help_page():
 
 @main_bp.route("/status")
 def system_status():
-    """Render local development diagnostics (restricted to dev/loopback until Day 6 admin RBAC)."""
+    """Render diagnostics only in local dev/testing or for authenticated admins."""
+    from flask import g
+
+    user = g.get("current_user")
+    is_admin = user is not None and user.get("role") == "administrator"
     is_local = request.remote_addr in ("127.0.0.1", "::1", None)
-    if not ((current_app.debug or current_app.testing) and is_local):
+    if not (is_admin or ((current_app.debug or current_app.testing) and is_local)):
         abort(403)
+
     db_status = check_db_health()
     chain_status = check_blockchain_health()
     return render_template(
@@ -66,10 +59,20 @@ def system_status():
 
 @main_bp.route("/health")
 def health():
-    """Return JSON health status for Flask, MySQL 8.4, and Web3 RPC."""
+    """Return JSON health status; redact infrastructure details outside local dev/testing."""
     db_status = check_db_health()
     chain_status = check_blockchain_health()
     overall_ok = db_status.get("connected", False) and chain_status.get("connected", False)
+    status_code = 200 if overall_ok else 503
+
+    if not (current_app.debug or current_app.testing):
+        return jsonify(
+            {
+                "app": "AURA TRACE",
+                "status": "ok" if overall_ok else "degraded",
+            }
+        ), status_code
+
     return jsonify(
         {
             "app": "AURA TRACE",
@@ -77,4 +80,4 @@ def health():
             "mysql": db_status,
             "blockchain": chain_status,
         }
-    ), (200 if overall_ok else 503)
+    ), status_code

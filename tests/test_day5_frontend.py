@@ -67,10 +67,10 @@ class Day5FrontendTests(unittest.TestCase):
         self.assertIn(b'value="farmer_collector"', resp.data)
         self.assertIn(b'value="manufacturer"', resp.data)
 
-    def test_04_login_and_verify_are_honest_previews(self) -> None:
+    def test_04_login_and_verify_pages_security_markers(self) -> None:
         login_resp = self.client.get("/login")
         self.assertIn(b"data-toggle-password", login_resp.data)
-        self.assertIn(b"Authentication Pending (Day 6)", login_resp.data)
+        self.assertIn(b'name="csrf_token"', login_resp.data)
 
         verify_resp = self.client.get("/verify")
         self.assertIn(b"Illustrative Example Only", verify_resp.data)

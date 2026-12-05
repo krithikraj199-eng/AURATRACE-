@@ -26,12 +26,19 @@ CREATE TABLE IF NOT EXISTS `users` (
   `wallet_address` VARCHAR(42) NULL,
   `password_hash` VARCHAR(255) NOT NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `approval_status` ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+  `approved_by` BIGINT UNSIGNED NULL,
+  `approved_at` DATETIME NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`user_id`),
   UNIQUE KEY `uq_users_email` (`email`),
   KEY `idx_users_role` (`role`),
-  KEY `idx_users_active` (`is_active`)
+  KEY `idx_users_active` (`is_active`),
+  KEY `idx_users_approval_status` (`approval_status`),
+  CONSTRAINT `fk_users_approved_by`
+    FOREIGN KEY (`approved_by`) REFERENCES `users` (`user_id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. herbs: Botanical species master catalog

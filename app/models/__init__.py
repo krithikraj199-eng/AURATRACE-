@@ -1,11 +1,16 @@
 """Database access layer for AURA TRACE."""
 
 from app.models.users import (
+    PUBLIC_REGISTRATION_ROLES,
+    VALID_APPROVAL_STATUSES,
     VALID_ROLES,
+    count_administrators,
     create_user,
     get_user_by_email,
     get_user_by_id,
     list_users_by_role,
+    set_user_active_status,
+    set_user_approval_status,
     verify_user_password,
 )
 from app.models.herbs import (
@@ -35,11 +40,16 @@ from app.models.blockchain_records import (
 )
 
 __all__ = [
+    "PUBLIC_REGISTRATION_ROLES",
+    "VALID_APPROVAL_STATUSES",
     "VALID_ROLES",
+    "count_administrators",
     "create_user",
     "get_user_by_email",
     "get_user_by_id",
     "list_users_by_role",
+    "set_user_active_status",
+    "set_user_approval_status",
     "verify_user_password",
     "create_herb",
     "get_herb_by_id",

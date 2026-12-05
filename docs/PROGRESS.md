@@ -22,16 +22,23 @@
 - Built and tested `AuraTraceRegistry.sol` (`25 passing (3 solidity, 22 mocha)` including 20 AURA TRACE tests), deployed to `0x5FbDB2315678afecb367f032d93F642f64180aa3` (`chainId: 31337`), verified with `Web3.py` (`3/3` tests) and Day 3 regression tests (`6/6`), and pushed `cde69e6` to GitHub.
 
 ## Day 5 — Cinematic Botanical Website & Visual Verification (Completed)
-- **Design System & Visual Enhancements:**
-  - Refined `app/static/css/auratrace.css` and `app/templates/index.html` with Deep Forest Green (`#0B2D1C`), Herbal Green (`#245C35`), Soft Sage (`#C1D7B7`), Warm Ivory (`#F7F7E9`), Muted Gold (`#BFA36A`), Charcoal (`#202820`), `Space Grotesk` + `Playfair Display` + `Inter`, dedicated mobile hero capsule framing (`.aura-hero-mobile-visual`), cohesive emerald inline `<code>` pills, and improved ivory text contrast.
-  - Restricted `/status` diagnostics strictly to local development/loopback mode (`403` when `DEBUG=False` & `TESTING=False`) and removed diagnostic links from public `partials/footer.html` and `errors/500.html`.
-- **Browser Visual Verification & Screenshots (`docs/screenshots/day5/`):**
-  - Chrome DevTools MCP verified all internal routes (`200 OK`), zero JS/network console errors (including clean SVG favicon), zero broken links, full image/font/SVG rendering, mobile hamburger drawer, and **zero horizontal overflow** across `1920x1080`, `1440x900`, `1024x768`, `768x1024`, and `390x844`.
-  - Saved verified screenshots under `docs/screenshots/day5/` (`01-home-desktop.png`, `02-home-full.png`, `03-home-mobile-viewport.png`, `03-home-mobile-full.png`, `04-about.png`, `05-how-it-works.png`, `06-login.png`, `07-register.png`, `08-verify-product.png`).
-- **Automated & Regression Test Results:**
-  - `tests.test_day5_frontend`: `6/6` passed (`200` routes, local assets, no admin self-signup, honest previews, custom `404`, and `403` diagnostics restriction outside dev mode).
+- Built the cinematic botanical frontend (`Space Grotesk`, `Playfair Display`, `Inter`, Deep Forest `#0B2D1C`, Warm Ivory `#F7F7E9`), 3-zone navbar, capsule hero, 5 herb catalog cards, and supporting pages (`docs/screenshots/day5/`).
+- Restricted `/status` to local dev/loopback mode (`403` otherwise) and pushed Day 5 (`26ddd5a`).
+
+## Day 6 — Secure Stakeholder Registration & Role-Based Authentication (Completed)
+- **Database Migration (`002_user_approval_status.sql`):** Safely added `approval_status` (`ENUM('pending','approved','rejected') DEFAULT 'pending'`), `approved_by`, and `approved_at` to `users` without destroying existing data.
+- **Authentication, CSRF & Session Security:**
+  - Installed `Flask-WTF==1.3.0` (`WTForms==3.3.2`) and enabled global `CSRFProtect` across `/register`, `/login`, and `POST /logout`.
+  - Configured salted `scrypt` password hashing (`werkzeug.security`), timing-safe generic login errors, HttpOnly/SameSite session cookies, per-request DB re-verification in `load_logged_in_user()`, sliding-window login rate limiting (`app/auth/rate_limit.py`), and safe redirect validation (`app/auth/validators.py`).
+  - Added RBAC decorators (`@login_required`, `@role_required`, `@admin_required` in `app/auth/decorators.py`), interactive `flask --app run.py create-admin` CLI command, authenticated navbar, role dashboard foundation stubs (`app/routes/dashboard.py`), custom `403` page (`errors/403.html`), and `/health` production redaction.
+  - Resolved mobile `.row.g-5` negative margin bleed (`g-4 g-lg-5` + `html { overflow-x: clip }`), verified exact `391<=391` (`390x844`) and `360<=360` (`360x800`) zero overflow in Chrome DevTools.
+- **Automated & Regression Results:**
+  - `tests.test_day6_auth`: `22/22` passed (registration, invalid/dup emails, weak/long passwords, scrypt hash, admin signup rejection, invalid role rejection, pending/rejected/disabled login blocks, generic wrong/nonexistent errors, session cookie flags, POST-only logout, unauthenticated redirect, RBAC `403`, CSRF rejection, `create-admin` CLI, rate limiting, unsafe redirect rejection, mid-session disablement revocation, `/health` redaction).
   - `tests.test_day3_database`: `6/6` passed.
-  - `tests.test_day4_web3`: `3/3` passed (`11075` bytes bytecode on `31337`).
+  - `tests.test_day4_web3`: `3/3` passed.
+  - `tests.test_day5_frontend`: `6/6` passed.
   - `npx hardhat test`: `25 passing (3 solidity, 22 mocha)`.
-- **Known Limitations:** Login, registration, and QR verification forms remain Day 5 UI previews pending Day 6+ backend auth and integration.
-- **Next Milestone:** Day 6 — Secure stakeholder registration, password hashing, login/logout sessions, CSRF protection, and role-based access control (awaiting user approval).
+- **Browser Testing & Screenshots (`docs/screenshots/day6/`):**
+  - Verified live `/register` validation, pending flash, pending `/login` warning, approved `/dashboard/farmer` redirect, authenticated navbar, `/dashboard/manufacturer` `403`, `360x800`/`390x844` mobile drawer & overflow, and `POST /logout` (`0` unexpected console errors; all password inputs masked in screenshots).
+- **Known Limitations:** Role dashboards are Day 6 foundation stubs; full dashboards begin Day 7 and admin approval UI on Day 8.
+- **Next Milestone:** Day 7 — Role-based operational dashboards and herb batch workflows (awaiting user approval).

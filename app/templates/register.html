@@ -17,46 +17,82 @@
         <div class="aura-card p-4 p-sm-5">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h2 class="h4 fw-bold mb-0">Register Stakeholder Profile</h2>
-            {{ status_badge('UI Preview (Day 6 Auth)', 'warning') }}
+            {{ status_badge('Admin Approval Required', 'warning') }}
           </div>
 
           <div class="aura-notice small mb-4">
-            <strong>Registration Pending (Day 6):</strong> Account creation, password hashing, and database persistence will be enabled on Day 6. Do not enter real production passwords here.
+            <strong>Approval Workflow:</strong> Submitted accounts are saved securely with salted <code>scrypt</code> password hashing in <code>pending</code> state and must be approved by an administrator before login.
           </div>
 
-          <form data-preview-form data-preview-notice="registerPreviewNotice" novalidate>
+          <form method="POST" action="{{ url_for('auth.register') }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
             <div class="row g-3">
               <div class="col-md-6">
                 <label for="regFullName" class="form-label aura-form-label">Full Name</label>
-                <input type="text" class="form-control aura-input" id="regFullName" name="full_name" placeholder="e.g. Aarav Nair" required>
+                <input
+                  type="text"
+                  class="form-control aura-input"
+                  id="regFullName"
+                  name="full_name"
+                  value="{{ form_data.full_name if form_data else '' }}"
+                  placeholder="e.g. Aarav Nair"
+                  autocomplete="name"
+                  required
+                >
               </div>
 
               <div class="col-md-6">
                 <label for="regEmail" class="form-label aura-form-label">Email Address</label>
-                <input type="email" class="form-control aura-input" id="regEmail" name="email" placeholder="name@organization.org" required>
+                <input
+                  type="email"
+                  class="form-control aura-input"
+                  id="regEmail"
+                  name="email"
+                  value="{{ form_data.email if form_data else '' }}"
+                  placeholder="name@organization.org"
+                  autocomplete="username"
+                  required
+                >
               </div>
 
               <div class="col-md-6">
                 <label for="regRole" class="form-label aura-form-label">Stakeholder Role</label>
                 <select class="form-select aura-input" id="regRole" name="role" required>
-                  <option value="" selected disabled>Select your supply-chain role</option>
-                  <option value="farmer_collector">Farmer / Wild Collector</option>
-                  <option value="transporter">Transporter</option>
-                  <option value="processor">Processor</option>
-                  <option value="quality_inspector">Quality Inspector</option>
-                  <option value="manufacturer">Manufacturer</option>
+                  <option value="" {% if not form_data or not form_data.role %}selected{% endif %} disabled>Select your supply-chain role</option>
+                  {% for r_key in allowed_roles %}
+                    <option value="{{ r_key }}" {% if form_data and form_data.role == r_key %}selected{% endif %}>
+                      {{ role_labels[r_key] }}
+                    </option>
+                  {% endfor %}
                 </select>
               </div>
 
               <div class="col-md-6">
                 <label for="regOrg" class="form-label aura-form-label">Organization / Cooperative Name</label>
-                <input type="text" class="form-control aura-input" id="regOrg" name="organization_name" placeholder="Optional cooperative or lab name">
+                <input
+                  type="text"
+                  class="form-control aura-input"
+                  id="regOrg"
+                  name="organization_name"
+                  value="{{ form_data.organization_name if form_data else '' }}"
+                  placeholder="Optional cooperative or lab name"
+                  autocomplete="organization"
+                >
               </div>
 
               <div class="col-md-6">
                 <label for="regPassword" class="form-label aura-form-label">Password</label>
                 <div class="input-group">
-                  <input type="password" class="form-control aura-input" id="regPassword" name="password" placeholder="Minimum 8 characters" autocomplete="new-password" required>
+                  <input
+                    type="password"
+                    class="form-control aura-input"
+                    id="regPassword"
+                    name="password"
+                    placeholder="Min 8 chars, mixed case + symbol"
+                    autocomplete="new-password"
+                    required
+                  >
                   <button class="btn btn-outline-secondary" type="button" data-toggle-password="regPassword" aria-pressed="false" aria-label="Show password">
                     <span data-toggle-label>Show</span>
                   </button>
@@ -66,7 +102,15 @@
               <div class="col-md-6">
                 <label for="regConfirmPassword" class="form-label aura-form-label">Confirm Password</label>
                 <div class="input-group">
-                  <input type="password" class="form-control aura-input" id="regConfirmPassword" name="confirm_password" placeholder="Re-enter password" autocomplete="new-password" required>
+                  <input
+                    type="password"
+                    class="form-control aura-input"
+                    id="regConfirmPassword"
+                    name="confirm_password"
+                    placeholder="Re-enter password"
+                    autocomplete="new-password"
+                    required
+                  >
                   <button class="btn btn-outline-secondary" type="button" data-toggle-password="regConfirmPassword" aria-pressed="false" aria-label="Show confirm password">
                     <span data-toggle-label>Show</span>
                   </button>
@@ -75,15 +119,11 @@
             </div>
 
             <button type="submit" class="btn btn-aura-primary w-100 mt-4 mb-3">
-              Submit Registration (Preview)
+              Submit Stakeholder Registration
             </button>
 
-            <div id="registerPreviewNotice" class="alert alert-info small d-none mb-3" tabindex="-1" role="status">
-              Registration preview only — no password was stored. Full database registration activates on Day 6.
-            </div>
-
             <p class="small text-center text-muted mb-0">
-              Already registered? <a href="{{ url_for('main.login') }}" class="fw-semibold">Sign in here</a>.
+              Already approved? <a href="{{ url_for('auth.login') }}" class="fw-semibold">Sign in here</a>.
             </p>
           </form>
         </div>
@@ -91,19 +131,19 @@
 
       <div class="col-lg-5">
         <div class="aura-card p-4 h-100">
-          <h3 class="h5 fw-bold mb-3">Registration Guidance</h3>
+          <h3 class="h5 fw-bold mb-3">Registration &amp; Security Policy</h3>
           <ul class="small text-muted d-grid gap-3 mb-0 ps-3">
             <li>
-              <strong>No Public Admin Sign-Up:</strong> Administrator accounts cannot be self-registered through this public form for security.
+              <strong>Password Strength:</strong> 8&ndash;128 characters with uppercase, lowercase, digit, and special character. Passwords are hashed using Werkzeug <code>scrypt</code>.
+            </li>
+            <li>
+              <strong>No Public Admin Sign-Up:</strong> Administrator accounts are provisioned strictly via CLI and blocked from public registration.
             </li>
             <li>
               <strong>Consumers Do Not Register:</strong> Public QR product verification requires zero account creation.
             </li>
             <li>
-              <strong>Password Security (Day 6):</strong> Passwords will be hashed with salted PBKDF2/Werkzeug hashing and never stored in plain text.
-            </li>
-            <li>
-              <strong>Role Mapping:</strong> Your selected role aligns directly with the MySQL <code>users</code> schema and <code>AuraTraceRegistry.sol</code> permissions.
+              <strong>Blockchain Identity Readiness:</strong> Approved stakeholders can later be associated with an authorized Ethereum wallet address by an administrator.
             </li>
           </ul>
         </div>
