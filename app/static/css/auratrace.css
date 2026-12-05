@@ -474,6 +474,25 @@ code {
   position: relative;
 }
 
+.aura-hero-mobile-visual {
+  display: none;
+  border-radius: var(--aura-radius-md);
+  overflow: hidden;
+  border: 1px solid rgba(191, 163, 106, 0.48);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.34);
+}
+
+.aura-hero-mobile-visual img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+}
+
+.aura-text-ivory-soft {
+  color: rgba(247, 247, 233, 0.86);
+}
+
 .aura-geo-pin {
   display: inline-flex;
   align-items: center;
@@ -564,10 +583,27 @@ code {
 }
 
 @media (max-width: 991.98px) {
+  .aura-hero-frame {
+    background: linear-gradient(180deg, #0B2D1C 0%, #133E28 55%, #0B2D1C 100%);
+    min-height: auto;
+    padding: 1.5rem 1.15rem 1.75rem;
+  }
+
+  .aura-hero-backdrop,
+  .aura-hero-scrim,
+  .aura-hero-network {
+    opacity: 0.14;
+  }
+
+  .aura-hero-mobile-visual {
+    display: block;
+  }
+
   .aura-hero-stage {
     grid-template-columns: 1fr;
     text-align: left;
-    gap: 1.25rem;
+    gap: 1.15rem;
+    margin: 1rem 0 1.35rem;
   }
 
   .aura-hero-word-right {
@@ -575,8 +611,8 @@ code {
   }
 
   .aura-hero-capsule-spacer {
-    min-height: 165px;
-    align-items: flex-start;
+    min-height: auto;
+    align-items: stretch;
   }
 
   .aura-float-cards {

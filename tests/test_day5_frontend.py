@@ -83,6 +83,14 @@ class Day5FrontendTests(unittest.TestCase):
         self.assertIn(b"Page Not Found", resp.data)
         self.assertIn(b"auratrace.css", resp.data)
 
+    def test_06_status_restricted_outside_dev_mode(self) -> None:
+        prod_app = create_app()
+        prod_app.config["DEBUG"] = False
+        prod_app.config["TESTING"] = False
+        prod_client = prod_app.test_client()
+        resp = prod_client.get("/status")
+        self.assertEqual(resp.status_code, 403)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

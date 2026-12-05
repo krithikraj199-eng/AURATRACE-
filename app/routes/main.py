@@ -1,6 +1,6 @@
 """Public website and health-check routes for AURA TRACE."""
 
-from flask import Blueprint, jsonify, render_template
+from flask import Blueprint, abort, current_app, jsonify, render_template, request
 from app.blockchain import check_blockchain_health
 from app.db import check_db_health
 
@@ -51,7 +51,10 @@ def help_page():
 
 @main_bp.route("/status")
 def system_status():
-    """Render the live MySQL 8.4 and Ethereum RPC diagnostic page."""
+    """Render local development diagnostics (restricted to dev/loopback until Day 6 admin RBAC)."""
+    is_local = request.remote_addr in ("127.0.0.1", "::1", None)
+    if not ((current_app.debug or current_app.testing) and is_local):
+        abort(403)
     db_status = check_db_health()
     chain_status = check_blockchain_health()
     return render_template(
