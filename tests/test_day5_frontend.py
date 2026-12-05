@@ -17,7 +17,7 @@ class Day5FrontendTests(unittest.TestCase):
 
     def test_01_public_routes_return_200(self) -> None:
         routes = [
-            ("/", b"From Roots to Remedies"),
+            ("/", b"NATURE."),
             ("/about", b"Restoring Verifiable Provenance"),
             ("/how-it-works", b"How AURA TRACE Works"),
             ("/verify", b"Verify an Ayurvedic Product"),
@@ -39,8 +39,14 @@ class Day5FrontendTests(unittest.TestCase):
             "/static/css/auratrace.css",
             "/static/js/auratrace.js",
             "/static/images/logo-mark.svg",
+            "/static/images/hero-capsule.jpg",
             "/static/images/hero-botanical.jpg",
             "/static/images/about-herbs.jpg",
+            "/static/images/herb-ashwagandha.jpg",
+            "/static/images/herb-tulsi.jpg",
+            "/static/images/herb-neem.jpg",
+            "/static/images/herb-turmeric.jpg",
+            "/static/images/herb-amla.jpg",
             "/static/vendor/bootstrap/bootstrap.min.css",
             "/static/vendor/bootstrap/bootstrap.bundle.min.js",
             "/static/vendor/lucide/lucide.min.js",

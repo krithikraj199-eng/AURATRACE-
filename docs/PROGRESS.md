@@ -21,20 +21,17 @@
 - Updated roadmap (`docs/PROJECT_PLAN_25_DAYS.md`) to place blockchain foundation on Day 4 and frontend/auth on Days 5–6.
 - Built and tested `AuraTraceRegistry.sol` (`25 passing (3 solidity, 22 mocha)` including 20 AURA TRACE tests), deployed to `0x5FbDB2315678afecb367f032d93F642f64180aa3` (`chainId: 31337`), verified with `Web3.py` (`3/3` tests) and Day 3 regression tests (`6/6`), and pushed `cde69e6` to GitHub.
 
-## Day 5 — Premium Website & Frontend Development (Completed; Browser Visual Check Pending Remote Debugging)
-- **Design System & Local Offline Assets:**
-  - Created custom design system (`app/static/css/auratrace.css`) using Forest Green (`#12372A`), Sage Green (`#739072`), Ivory (`#F8F5EC`), Gold (`#C5A059`), Charcoal (`#202820`), White (`#FFFFFF`), Montserrat headings, and Inter body font with local fallbacks.
-  - Vendored Bootstrap `5.3.3` and Lucide `0.469.0` locally under `app/static/vendor/` and added custom SVG brand mark (`app/static/images/logo-mark.svg`) plus locally stored generated botanical imagery (`hero-botanical.jpg`, `about-herbs.jpg`).
-- **Reusable Jinja2 Components & Pages:**
-  - Created `partials/navbar.html`, `partials/footer.html`, `partials/flash_messages.html`, `components/macros.html`, and `base.html`.
-  - Built Home (`/`), About (`/about`), How It Works (`/how-it-works`), Login Preview (`/login`), Register Preview (`/register` excluding public administrator self-signup), Verify Product Preview (`/verify`), Help (`/help`), System Status (`/status`), and custom `404`/`500` error pages.
-- **Files Created:** `app/static/css/auratrace.css`, `app/static/js/auratrace.js`, `app/static/images/logo-mark.svg`, `app/static/images/hero-botanical.jpg`, `app/static/images/about-herbs.jpg`, `app/static/vendor/bootstrap/*`, `app/static/vendor/lucide/lucide.min.js`, `app/templates/components/macros.html`, `app/templates/partials/*`, `app/templates/about.html`, `app/templates/how_it_works.html`, `app/templates/login.html`, `app/templates/register.html`, `app/templates/verify.html`, `app/templates/help.html`, `app/templates/status.html`, `app/templates/errors/404.html`, `app/templates/errors/500.html`, `tests/test_day5_frontend.py`.
-- **Files Modified:** `app/__init__.py`, `app/routes/main.py`, `app/templates/base.html`, `app/templates/index.html`, `docs/PROGRESS.md`.
-- **Tests Performed & Actual Results:**
-  - `tests.test_day5_frontend`: `5/5` passed (`/`..`/status` `200`, local static/vendor assets `200`, no admin self-signup, honest preview labels, custom `404`).
-  - `tests.test_day3_database`: `6/6` passed.
-  - `tests.test_day4_web3`: `3/3` passed (`11075` bytes bytecode on `31337`).
-  - `npx hardhat test`: `25 passing (3 solidity, 22 mocha)`.
-  - **Browser Testing:** Blocked — Chrome DevTools MCP could not connect because `DevToolsActivePort` was not found (`chrome://inspect/#remote-debugging` not enabled). No browser test results or screenshots were fabricated.
-- **Known Limitations:** Authentication forms (`/login`, `/register`) and `/verify` lookup are UI previews until Day 6+ backend wiring; visual browser viewport checks (`1440px`, `1024px`, `768px`, `390px`) and screenshots await Chrome remote debugging.
-- **Next Milestone:** Day 6 — Secure stakeholder registration, password hashing, login/logout sessions, and role-based access control (awaiting user approval).
+## Day 5 — Cinematic Botanical Website & Responsive Frontend (Completed)
+- **Design System & Typography:**
+  - Upgraded `app/static/css/auratrace.css` to Deep Forest Green (`#0B2D1C`), Herbal Green (`#245C35`), Soft Sage (`#C1D7B7`), Warm Ivory (`#F7F7E9`), Muted Gold (`#BFA36A`), and Charcoal (`#202820`), pairing `Space Grotesk` oversized `clamp()` display typography, `Playfair Display` brand lockup, and `Inter` body text.
+  - Added smooth scroll-reveal animations (`IntersectionObserver`), subtle floating botanical accents, gentle hero parallax (`requestAnimationFrame`), and `prefers-reduced-motion` support in `app/static/js/auratrace.js`.
+- **Visual Assets & Navigation:**
+  - Created custom SVG mark (`logo-mark.svg`), SVG favicon, and local photorealistic studio assets (`hero-capsule.jpg` showing diagonal dark-green capsule releasing Ashwagandha, Tulsi, Turmeric, Amla, and Neem, plus `herb-ashwagandha.jpg`, `herb-tulsi.jpg`, `herb-neem.jpg`, `herb-turmeric.jpg`, `herb-amla.jpg`, `about-herbs.jpg`).
+  - Built 3-zone editorial navbar (`partials/navbar.html`) with left links (`Home`, `About`, `How It Works`), centered `AURA TRACE` brand + tagline, right controls (`Login`, `Register`, dark-green `Verify Product` pill CTA), and functional responsive mobile menu.
+- **Pages Built:**
+  - Cinematic Home (`/`), About (`/about`), How It Works (`/how-it-works`), Login preview (`/login`), Register preview (`/register` excluding public administrator self-signup), Verify Product preview (`/verify`), Help (`/help`), System Status (`/status`), and custom `404`/`500` error pages.
+- **Browser & Automated Verification:**
+  - Chrome DevTools MCP verified all 9 routes (`200 OK` + custom `404`), 0 unexpected console errors, 100% loaded `<img>` & Lucide SVG icons, `Space Grotesk`/`Playfair Display`/`Inter` fonts, Show/Hide password toggles, preview form notices, and **zero horizontal overflow** across `1920px`, `1440px`, `1024px`, `768px`, and `390px` (mobile menu tested).
+  - Post-edit automated suites: `tests.test_day5_frontend` (`5/5`), `tests.test_day3_database` (`6/6`), `tests.test_day4_web3` (`3/3`), and `npx hardhat test` (`25 passing`).
+- **Known Limitations:** Authentication (`/login`, `/register`) and live QR/batch verification (`/verify`) remain Day 5 UI previews pending Day 6+ backend authentication and integration.
+- **Next Milestone:** Day 6 — Secure stakeholder registration, password hashing, login/logout sessions, CSRF protection, and role-based access control (awaiting user approval).

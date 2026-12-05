@@ -1,21 +1,21 @@
-<footer class="aura-footer mt-auto">
-  <div class="container">
-    <div class="row g-4 pb-4 border-bottom border-secondary border-opacity-25">
+<div class="aura-footer-wrap mt-auto">
+  <footer class="aura-footer container-xxl">
+    <div class="row g-4 pb-4 border-bottom border-light border-opacity-10">
       <div class="col-lg-5">
         <div class="d-flex align-items-center gap-2 mb-3">
           <img src="{{ url_for('static', filename='images/logo-mark.svg') }}" alt="" width="34" height="34">
-          <span class="font-heading fw-bold fs-5 text-white">AURA TRACE</span>
+          <span class="font-brand fw-bold fs-4 text-white">AURA TRACE</span>
         </div>
         <p class="small mb-2" style="max-width: 44ch;">
-          From Roots to Remedies — Every Step, Verified. An individual engineering project building transparent botanical traceability for Ayurvedic herbs using Flask, MySQL 8.4, Leaflet, and Solidity.
+          From Roots to Remedies &mdash; Every Step, Verified. An individual 25-day engineering project building transparent botanical traceability for Ayurvedic herbs using Flask, MySQL 8.4, Leaflet, and Solidity.
         </p>
         <p class="small text-white-50 mb-0">
-          Academic development prototype — not yet deployed for commercial clinical or industrial production.
+          Academic development prototype &mdash; not yet deployed for commercial clinical or industrial production.
         </p>
       </div>
 
       <div class="col-6 col-md-4 col-lg-2">
-        <h2 class="mb-3">Platform</h2>
+        <h2 class="mb-3">Explore</h2>
         <ul class="list-unstyled small d-grid gap-2 mb-0">
           <li><a href="{{ url_for('main.index') }}">Home</a></li>
           <li><a href="{{ url_for('main.about') }}">About</a></li>
@@ -25,26 +25,27 @@
       </div>
 
       <div class="col-6 col-md-4 col-lg-2">
-        <h2 class="mb-3">Access</h2>
+        <h2 class="mb-3">Stakeholders</h2>
         <ul class="list-unstyled small d-grid gap-2 mb-0">
           <li><a href="{{ url_for('main.login') }}">Login</a></li>
-          <li><a href="{{ url_for('main.register') }}">Stakeholder Register</a></li>
+          <li><a href="{{ url_for('main.register') }}">Register</a></li>
           <li><a href="{{ url_for('main.help_page') }}">Help &amp; FAQ</a></li>
         </ul>
       </div>
 
       <div class="col-md-4 col-lg-3">
-        <h2 class="mb-3">Diagnostics</h2>
+        <h2 class="mb-3">System &amp; Stack</h2>
         <ul class="list-unstyled small d-grid gap-2 mb-0">
           <li><a href="{{ url_for('main.system_status') }}">System Connectivity Status</a></li>
           <li><a href="{{ url_for('main.health') }}">Health JSON Endpoint</a></li>
+          <li class="text-white-50">Python 3.11 &bull; MySQL 8.4 &bull; Hardhat 3</li>
         </ul>
       </div>
     </div>
 
     <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 pt-3 small text-white-50">
-      <span>&copy; 2026 AURA TRACE Project. Educational &amp; Engineering Prototype.</span>
-      <span>Built with Python 3.11, Flask, MySQL 8.4 &amp; Hardhat Solidity.</span>
+      <span>&copy; 2026 AURA TRACE Project. Engineering &amp; Research Prototype.</span>
+      <span>Deep Forest (#0B2D1C) &bull; Warm Ivory (#F7F7E9)</span>
     </div>
-  </div>
-</footer>
+  </footer>
+</div>

@@ -1,30 +1,35 @@
 /* ==========================================================================
-   AURA TRACE Design System
-   Botanical Ayurvedic Heritage + Blockchain Traceability
+   AURA TRACE — Cinematic Botanical & Blockchain Design System
+   Palette:
+     Deep Forest Green : #0B2D1C
+     Herbal Green      : #245C35
+     Soft Sage Green   : #C1D7B7
+     Warm Ivory        : #F7F7E9
+     Muted Gold        : #BFA36A
+     Charcoal          : #202820
    ========================================================================== */
 
 :root {
-  --aura-forest: #12372A;
-  --aura-forest-dark: #0B241B;
-  --aura-forest-soft: #1B4D3B;
-  --aura-sage: #739072;
-  --aura-sage-tint: rgba(115, 144, 114, 0.14);
-  --aura-ivory: #F8F5EC;
-  --aura-ivory-alt: #EFE9D8;
-  --aura-gold: #C5A059;
-  --aura-gold-hover: #D3B06B;
+  --aura-forest: #0B2D1C;
+  --aura-herbal: #245C35;
+  --aura-sage: #C1D7B7;
+  --aura-ivory: #F7F7E9;
+  --aura-ivory-deep: #ECECD8;
+  --aura-gold: #BFA36A;
   --aura-charcoal: #202820;
-  --aura-muted: #4C584C;
+  --aura-muted: #4A564A;
   --aura-white: #FFFFFF;
-  --aura-border: rgba(18, 55, 42, 0.12);
-  --aura-shadow-sm: 0 4px 14px rgba(18, 55, 42, 0.06);
-  --aura-shadow-md: 0 12px 32px rgba(18, 55, 42, 0.10);
-  --aura-radius-sm: 0.625rem;
-  --aura-radius-md: 1rem;
-  --aura-radius-lg: 1.375rem;
-  --aura-font-heading: 'Montserrat', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --aura-border: rgba(11, 45, 28, 0.12);
+  --aura-glass: rgba(247, 247, 233, 0.88);
+  --aura-shadow-soft: 0 12px 32px rgba(11, 45, 28, 0.08);
+  --aura-shadow-float: 0 24px 48px rgba(6, 24, 15, 0.24);
+  --aura-radius-sm: 0.75rem;
+  --aura-radius-md: 1.25rem;
+  --aura-radius-lg: 1.75rem;
+  --aura-font-hero: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --aura-font-brand: 'Playfair Display', Georgia, serif;
   --aura-font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --aura-transition: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  --aura-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 *,
@@ -53,19 +58,31 @@ main {
 }
 
 h1, h2, h3, h4, h5, h6,
-.font-heading {
-  font-family: var(--aura-font-heading);
+.font-hero {
+  font-family: var(--aura-font-hero);
   color: var(--aura-forest);
-  letter-spacing: -0.015em;
+  letter-spacing: -0.025em;
+}
+
+.font-brand {
+  font-family: var(--aura-font-brand);
 }
 
 a {
-  color: var(--aura-forest);
-  transition: color var(--aura-transition);
+  color: var(--aura-herbal);
+  transition: color 220ms var(--aura-ease);
 }
 
 a:hover {
-  color: var(--aura-forest-soft);
+  color: var(--aura-forest);
+}
+
+code {
+  color: var(--aura-forest);
+  background-color: rgba(193, 215, 183, 0.32);
+  padding: 0.12rem 0.38rem;
+  border-radius: 0.35rem;
+  font-size: 0.86em;
 }
 
 :focus-visible {
@@ -73,13 +90,13 @@ a:hover {
   outline-offset: 2px;
 }
 
-/* Skip to content link */
+/* Skip Link */
 .aura-skip-link {
   position: absolute;
   left: -9999px;
   top: 0;
   background: var(--aura-forest);
-  color: var(--aura-white);
+  color: var(--aura-ivory);
   padding: 0.65rem 1rem;
   z-index: 2000;
   border-radius: 0 0 var(--aura-radius-sm) 0;
@@ -92,344 +109,627 @@ a:hover {
   top: 0.5rem;
 }
 
-/* Navbar */
+/* ==========================================================================
+   3-Zone Editorial Navigation Bar
+   ========================================================================== */
+
+.aura-nav-wrap {
+  padding: 0.85rem 1rem 0.4rem;
+  background-color: var(--aura-ivory);
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+}
+
 .aura-navbar {
-  background-color: rgba(18, 55, 42, 0.97);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid rgba(197, 160, 89, 0.25);
-  padding-top: 0.75rem;
-  padding-bottom: 0.75rem;
+  background: rgba(247, 247, 233, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(11, 45, 28, 0.12);
+  border-radius: 999px;
+  padding: 0.55rem 1.25rem;
+  box-shadow: 0 8px 24px rgba(11, 45, 28, 0.06);
 }
 
-.aura-brand {
-  display: inline-flex;
+@media (max-width: 991.98px) {
+  .aura-navbar {
+    border-radius: var(--aura-radius-md);
+    padding: 0.7rem 1rem;
+  }
+}
+
+.aura-nav-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 0.65rem;
-  text-decoration: none;
+  width: 100%;
+  gap: 1rem;
 }
 
-.aura-brand-title {
-  font-family: var(--aura-font-heading);
-  font-weight: 800;
-  font-size: 1.15rem;
-  letter-spacing: 0.06em;
-  color: var(--aura-white);
+.aura-nav-left,
+.aura-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.aura-nav-right {
+  justify-content: flex-end;
+}
+
+.aura-brand-center {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  text-decoration: none;
+  text-align: center;
   line-height: 1.1;
 }
 
-.aura-brand-sub {
-  display: block;
-  font-size: 0.68rem;
-  color: var(--aura-gold);
+.aura-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.aura-brand-name {
+  font-family: var(--aura-font-brand);
+  font-weight: 700;
+  font-size: 1.28rem;
+  letter-spacing: 0.08em;
+  color: var(--aura-forest);
+}
+
+.aura-brand-tagline {
+  font-size: 0.64rem;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  font-weight: 600;
+  color: var(--aura-herbal);
+  margin-top: 0.12rem;
 }
 
-.aura-navbar .nav-link {
-  color: rgba(248, 245, 236, 0.88);
+.aura-nav-link {
+  color: var(--aura-charcoal);
   font-weight: 500;
-  font-size: 0.94rem;
-  padding: 0.5rem 0.85rem;
+  font-size: 0.9rem;
+  padding: 0.45rem 0.8rem;
   border-radius: 999px;
-  transition: background-color var(--aura-transition), color var(--aura-transition);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 200ms var(--aura-ease), color 200ms var(--aura-ease);
 }
 
-.aura-navbar .nav-link:hover,
-.aura-navbar .nav-link.active {
-  color: var(--aura-white);
-  background-color: rgba(197, 160, 89, 0.16);
+.aura-nav-link:hover,
+.aura-nav-link.active {
+  background-color: rgba(193, 215, 183, 0.45);
+  color: var(--aura-forest);
 }
 
-.aura-navbar .nav-link.active {
-  box-shadow: inset 0 -2px 0 var(--aura-gold);
+.aura-nav-link.active {
+  font-weight: 600;
 }
 
-.aura-navbar .navbar-toggler {
-  border-color: rgba(197, 160, 89, 0.55);
-  color: var(--aura-ivory);
-  padding: 0.4rem 0.6rem;
-}
-
-/* Buttons */
-.btn-aura-primary {
+/* Premium Dark-Green Pill CTA */
+.btn-aura-pill {
   background-color: var(--aura-forest);
-  border: 1px solid var(--aura-forest);
-  color: var(--aura-white);
-  font-weight: 600;
-  padding: 0.72rem 1.4rem;
-  border-radius: 999px;
-  transition: transform var(--aura-transition), background-color var(--aura-transition), box-shadow var(--aura-transition);
-}
-
-.btn-aura-primary:hover,
-.btn-aura-primary:focus {
-  background-color: var(--aura-forest-soft);
-  border-color: var(--aura-forest-soft);
-  color: var(--aura-white);
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(18, 55, 42, 0.22);
-}
-
-.btn-aura-gold {
-  background-color: var(--aura-gold);
-  border: 1px solid var(--aura-gold);
-  color: var(--aura-forest-dark);
-  font-weight: 700;
-  padding: 0.72rem 1.45rem;
-  border-radius: 999px;
-  transition: transform var(--aura-transition), background-color var(--aura-transition), box-shadow var(--aura-transition);
-}
-
-.btn-aura-gold:hover,
-.btn-aura-gold:focus {
-  background-color: var(--aura-gold-hover);
-  border-color: var(--aura-gold-hover);
-  color: var(--aura-forest-dark);
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px rgba(197, 160, 89, 0.30);
-}
-
-.btn-aura-outline-light {
-  background-color: transparent;
-  border: 1.5px solid rgba(248, 245, 236, 0.72);
   color: var(--aura-ivory);
+  border: 1px solid var(--aura-forest);
   font-weight: 600;
-  padding: 0.72rem 1.4rem;
+  font-size: 0.88rem;
+  padding: 0.56rem 1.2rem;
   border-radius: 999px;
-  transition: background-color var(--aura-transition), color var(--aura-transition);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+  transition: transform 220ms var(--aura-ease), background-color 220ms var(--aura-ease), box-shadow 220ms var(--aura-ease);
 }
 
-.btn-aura-outline-light:hover,
-.btn-aura-outline-light:focus {
-  background-color: rgba(248, 245, 236, 0.14);
+.btn-aura-pill:hover,
+.btn-aura-pill:focus {
+  background-color: var(--aura-herbal);
+  border-color: var(--aura-herbal);
   color: var(--aura-white);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(11, 45, 28, 0.22);
+}
+
+.btn-aura-ivory {
+  background-color: var(--aura-ivory);
+  color: var(--aura-forest);
+  border: 1px solid var(--aura-ivory);
+  font-weight: 700;
+  padding: 0.78rem 1.55rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+  transition: transform 220ms var(--aura-ease), background-color 220ms var(--aura-ease), box-shadow 220ms var(--aura-ease);
+}
+
+.btn-aura-ivory:hover,
+.btn-aura-ivory:focus {
+  background-color: var(--aura-sage);
+  border-color: var(--aura-sage);
+  color: var(--aura-forest);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+}
+
+.btn-aura-ghost {
+  background-color: rgba(247, 247, 233, 0.08);
+  color: var(--aura-ivory);
+  border: 1px solid rgba(193, 215, 183, 0.55);
+  font-weight: 600;
+  padding: 0.78rem 1.5rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+  transition: background-color 220ms var(--aura-ease), border-color 220ms var(--aura-ease), transform 220ms var(--aura-ease);
+}
+
+.btn-aura-ghost:hover,
+.btn-aura-ghost:focus {
+  background-color: rgba(247, 247, 233, 0.18);
+  border-color: var(--aura-ivory);
+  color: var(--aura-white);
+  transform: translateY(-2px);
 }
 
 .btn-aura-outline-dark {
   background-color: transparent;
-  border: 1.5px solid var(--aura-forest);
   color: var(--aura-forest);
+  border: 1.5px solid var(--aura-forest);
   font-weight: 600;
-  padding: 0.72rem 1.4rem;
+  padding: 0.68rem 1.35rem;
   border-radius: 999px;
-  transition: background-color var(--aura-transition), color var(--aura-transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  text-decoration: none;
+  transition: background-color 220ms var(--aura-ease), color 220ms var(--aura-ease);
 }
 
 .btn-aura-outline-dark:hover,
 .btn-aura-outline-dark:focus {
   background-color: var(--aura-forest);
+  color: var(--aura-ivory);
+}
+
+.btn-aura-primary {
+  background-color: var(--aura-forest);
+  color: var(--aura-ivory);
+  border: 1px solid var(--aura-forest);
+  font-weight: 600;
+  padding: 0.72rem 1.45rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  text-decoration: none;
+  transition: transform 220ms var(--aura-ease), background-color 220ms var(--aura-ease), box-shadow 220ms var(--aura-ease);
+}
+
+.btn-aura-primary:hover,
+.btn-aura-primary:focus {
+  background-color: var(--aura-herbal);
+  border-color: var(--aura-herbal);
   color: var(--aura-white);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(11, 45, 28, 0.22);
 }
 
-/* Sections & Surfaces */
-.aura-section {
-  padding: 4.5rem 0;
+.btn-aura-gold {
+  background-color: var(--aura-gold);
+  color: var(--aura-forest);
+  border: 1px solid var(--aura-gold);
+  font-weight: 700;
+  padding: 0.72rem 1.45rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  text-decoration: none;
+  transition: transform 220ms var(--aura-ease), filter 220ms var(--aura-ease), box-shadow 220ms var(--aura-ease);
 }
 
-.aura-section-alt {
-  background-color: var(--aura-ivory-alt);
+.btn-aura-gold:hover,
+.btn-aura-gold:focus {
+  filter: brightness(1.06);
+  color: var(--aura-forest);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(191, 163, 106, 0.30);
+}
+
+/* ==========================================================================
+   Cinematic Rounded Hero Frame
+   ========================================================================== */
+
+.aura-hero-shell {
+  padding: 0.65rem 1rem 2.5rem;
+}
+
+.aura-hero-frame {
+  position: relative;
+  border-radius: var(--aura-radius-lg);
+  overflow: hidden;
+  background-color: var(--aura-forest);
+  min-height: clamp(620px, 84vh, 840px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(2rem, 4vw, 3.5rem) clamp(1.25rem, 4vw, 3.25rem);
+  box-shadow: var(--aura-shadow-float);
+  isolation: isolate;
+}
+
+.aura-hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -3;
+}
+
+.aura-hero-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  display: block;
+}
+
+.aura-hero-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(11, 45, 28, 0.10) 0%, rgba(11, 45, 28, 0.68) 72%),
+    linear-gradient(180deg, rgba(11, 45, 28, 0.72) 0%, rgba(11, 45, 28, 0.18) 46%, rgba(11, 45, 28, 0.86) 100%);
+}
+
+.aura-hero-network {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.42;
+}
+
+.aura-hero-topmeta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
 
 .aura-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   color: var(--aura-forest);
-  background-color: var(--aura-sage-tint);
-  border: 1px solid rgba(115, 144, 114, 0.35);
-  padding: 0.35rem 0.85rem;
+  background-color: rgba(193, 215, 183, 0.55);
+  border: 1px solid rgba(36, 92, 53, 0.22);
+  padding: 0.36rem 0.9rem;
   border-radius: 999px;
 }
 
-.aura-eyebrow-dark {
-  color: var(--aura-gold);
-  background-color: rgba(197, 160, 89, 0.14);
-  border-color: rgba(197, 160, 89, 0.35);
-}
-
-/* Hero Section */
-.aura-hero {
-  background: radial-gradient(circle at 85% 20%, rgba(115, 144, 114, 0.25), transparent 45%),
-              linear-gradient(135deg, var(--aura-forest-dark) 0%, var(--aura-forest) 58%, #184A39 100%);
+.aura-eyebrow-hero {
   color: var(--aura-ivory);
-  padding: 4.75rem 0 4.5rem;
-  position: relative;
-  overflow: hidden;
+  background-color: rgba(11, 45, 28, 0.68);
+  border-color: rgba(191, 163, 106, 0.55);
+  backdrop-filter: blur(8px);
 }
 
-.aura-hero h1 {
-  color: var(--aura-white);
-  font-weight: 800;
-  font-size: clamp(2rem, 3.8vw, 3.25rem);
-  line-height: 1.15;
-}
-
-.aura-hero-lead {
-  color: rgba(248, 245, 236, 0.90);
-  font-size: 1.1rem;
-  max-width: 58ch;
-}
-
-.aura-hero-visual {
-  position: relative;
-  border-radius: var(--aura-radius-lg);
-  overflow: hidden;
-  border: 1px solid rgba(197, 160, 89, 0.38);
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.32);
-  background-color: var(--aura-forest-dark);
-}
-
-.aura-hero-visual img {
-  width: 100%;
-  height: auto;
-  display: block;
-  object-fit: cover;
-  aspect-ratio: 4 / 3;
-}
-
-.aura-hero-caption {
-  background: rgba(11, 36, 27, 0.90);
-  border-top: 1px solid rgba(197, 160, 89, 0.28);
-  padding: 0.85rem 1.15rem;
-  font-size: 0.85rem;
-  color: var(--aura-ivory);
-  display: flex;
+/* Split Oversized Typography + Central Capsule Showcase */
+.aura-hero-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 34%) minmax(0, 1fr);
   align-items: center;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.aura-hero-word {
+  font-family: var(--aura-font-hero);
+  font-weight: 700;
+  font-size: clamp(2.85rem, 6.8vw, 6.5rem);
+  line-height: 0.95;
+  color: var(--aura-ivory);
+  letter-spacing: -0.04em;
+  text-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+  margin: 0;
+}
+
+.aura-hero-word-right {
+  text-align: right;
+}
+
+.aura-hero-subblock {
+  max-width: 34ch;
+  color: rgba(247, 247, 233, 0.92);
+  font-size: clamp(0.95rem, 1.15vw, 1.06rem);
+  margin-top: 1rem;
+}
+
+.aura-hero-capsule-spacer {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.aura-geo-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  background: rgba(11, 45, 28, 0.78);
+  border: 1px solid rgba(191, 163, 106, 0.65);
+  color: var(--aura-ivory);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.28rem 0.68rem;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.aura-geo-pin-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--aura-gold);
+}
+
+/* Bottom Hero Bar: 2 Glass Ivory Cards + 3 Compact Indicators */
+.aura-hero-bottom {
+  display: flex;
   justify-content: space-between;
-  gap: 0.75rem;
+  align-items: flex-end;
+  gap: 1.5rem;
   flex-wrap: wrap;
 }
 
-/* Page Header */
-.aura-page-header {
-  background: linear-gradient(135deg, var(--aura-forest-dark) 0%, var(--aura-forest) 100%);
-  color: var(--aura-ivory);
-  padding: 3.25rem 0;
-  border-bottom: 3px solid var(--aura-gold);
+.aura-float-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(220px, 270px));
+  gap: 1rem;
 }
 
-.aura-page-header h1 {
-  color: var(--aura-white);
-  font-weight: 800;
-  margin-bottom: 0.65rem;
+.aura-glass-card {
+  background: var(--aura-glass);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: var(--aura-radius-md);
+  padding: 1.05rem 1.15rem;
+  box-shadow: 0 16px 36px rgba(6, 24, 15, 0.22);
+  color: var(--aura-charcoal);
+  transition: transform 240ms var(--aura-ease), box-shadow 240ms var(--aura-ease);
 }
 
-.aura-page-header p {
-  color: rgba(248, 245, 236, 0.88);
-  max-width: 65ch;
+.aura-glass-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 42px rgba(6, 24, 15, 0.30);
+}
+
+.aura-glass-card h2,
+.aura-glass-card h3 {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--aura-forest);
+  margin-bottom: 0.3rem;
+}
+
+.aura-glass-card p {
+  font-size: 0.82rem;
+  line-height: 1.48;
+  color: var(--aura-muted);
   margin-bottom: 0;
 }
 
-/* Cards */
+.aura-indicator-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  justify-content: flex-end;
+}
+
+.aura-indicator-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  background: rgba(11, 45, 28, 0.78);
+  border: 1px solid rgba(193, 215, 183, 0.42);
+  color: var(--aura-ivory);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  backdrop-filter: blur(8px);
+}
+
+@media (max-width: 991.98px) {
+  .aura-hero-stage {
+    grid-template-columns: 1fr;
+    text-align: left;
+    gap: 1.25rem;
+  }
+
+  .aura-hero-word-right {
+    text-align: left;
+  }
+
+  .aura-hero-capsule-spacer {
+    min-height: 165px;
+    align-items: flex-start;
+  }
+
+  .aura-float-cards {
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+
+  .aura-indicator-strip {
+    justify-content: flex-start;
+  }
+}
+
+/* ==========================================================================
+   Editorial Sections, Botanical Catalog & Timeline
+   ========================================================================== */
+
+.aura-section {
+  padding: clamp(3.25rem, 6vw, 5.25rem) 0;
+}
+
+.aura-section-sage {
+  background-color: var(--aura-ivory-deep);
+}
+
+.aura-rounded-band {
+  background-color: var(--aura-forest);
+  color: var(--aura-ivory);
+  border-radius: var(--aura-radius-lg);
+  padding: clamp(2.25rem, 5vw, 4rem);
+}
+
+.aura-rounded-band h2,
+.aura-rounded-band h3 {
+  color: var(--aura-ivory);
+}
+
 .aura-card {
   background-color: var(--aura-white);
   border: 1px solid var(--aura-border);
   border-radius: var(--aura-radius-md);
-  box-shadow: var(--aura-shadow-sm);
-  transition: transform var(--aura-transition), box-shadow var(--aura-transition), border-color var(--aura-transition);
+  box-shadow: var(--aura-shadow-soft);
+  transition: transform 240ms var(--aura-ease), box-shadow 240ms var(--aura-ease), border-color 240ms var(--aura-ease);
 }
 
 .aura-card-interactive:hover {
-  transform: translateY(-4px);
-  box-shadow: var(--aura-shadow-md);
-  border-color: rgba(197, 160, 89, 0.55);
+  transform: translateY(-5px);
+  box-shadow: 0 20px 40px rgba(11, 45, 28, 0.12);
+  border-color: rgba(191, 163, 106, 0.65);
 }
 
 .aura-icon-badge {
-  width: 3rem;
-  height: 3rem;
+  width: 2.85rem;
+  height: 2.85rem;
   border-radius: 0.85rem;
-  background-color: var(--aura-sage-tint);
+  background-color: rgba(193, 215, 183, 0.35);
   color: var(--aura-forest);
+  border: 1px solid rgba(36, 92, 53, 0.18);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(18, 55, 42, 0.14);
 }
 
-/* Supply Chain Workflow Steps */
-.aura-workflow-grid {
+/* Journey Timeline */
+.aura-timeline-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 1rem;
 }
 
-.aura-step-card {
-  position: relative;
+.aura-timeline-node {
   background: var(--aura-white);
   border: 1px solid var(--aura-border);
   border-radius: var(--aura-radius-md);
-  padding: 1.25rem 1rem;
-  box-shadow: var(--aura-shadow-sm);
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+  padding: 1.35rem 1.05rem;
+  position: relative;
+  box-shadow: var(--aura-shadow-soft);
+  transition: transform 240ms var(--aura-ease), border-color 240ms var(--aura-ease);
+}
+
+.aura-timeline-node:hover {
+  transform: translateY(-4px);
+  border-color: var(--aura-gold);
 }
 
 .aura-step-num {
-  width: 1.85rem;
-  height: 1.85rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
-  background: var(--aura-forest);
+  background-color: var(--aura-forest);
   color: var(--aura-gold);
-  font-family: var(--aura-font-heading);
+  font-family: var(--aura-font-hero);
   font-weight: 700;
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 @media (max-width: 1199.98px) {
-  .aura-workflow-grid {
+  .aura-timeline-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 767.98px) {
-  .aura-workflow-grid {
-    grid-template-columns: repeat(1, minmax(0, 1fr));
+  .aura-timeline-grid {
+    grid-template-columns: 1fr;
   }
 }
 
-/* Status Badges */
-.aura-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-  padding: 0.3rem 0.75rem;
-  border-radius: 999px;
+/* Botanical Catalog Cards */
+.aura-herb-card img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
 }
 
-.aura-status-success {
-  background: rgba(18, 55, 42, 0.12);
-  color: var(--aura-forest);
-}
-
-.aura-status-warning {
-  background: rgba(197, 160, 89, 0.25);
-  color: #5A410E;
-}
-
-.aura-status-danger {
-  background: rgba(180, 35, 24, 0.12);
-  color: #8A1C14;
-}
-
-.aura-status-info,
-.aura-status-neutral {
-  background: rgba(115, 144, 114, 0.18);
+/* Phone Verification Mockup */
+.aura-phone-mockup {
+  background: var(--aura-ivory);
   color: var(--aura-charcoal);
+  border-radius: 2rem;
+  border: 6px solid rgba(193, 215, 183, 0.45);
+  padding: 1.25rem;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.30);
+  max-width: 340px;
+  margin-inline: auto;
 }
 
-/* Forms */
+/* Page Header (Supporting Pages & Operational Simplicity) */
+.aura-page-header {
+  background: linear-gradient(135deg, var(--aura-forest) 0%, #15442A 100%);
+  color: var(--aura-ivory);
+  border-radius: var(--aura-radius-lg);
+  margin: 0.5rem 1rem 0;
+  padding: clamp(2.25rem, 4.5vw, 3.5rem) clamp(1.25rem, 4vw, 3rem);
+  border-bottom: 3px solid var(--aura-gold);
+}
+
+.aura-page-header h1 {
+  color: var(--aura-ivory);
+  font-weight: 700;
+  margin-bottom: 0.65rem;
+}
+
+.aura-page-header p {
+  color: rgba(247, 247, 233, 0.88);
+  max-width: 62ch;
+  margin-bottom: 0;
+}
+
+/* Forms & Status Pills */
 .aura-form-label {
   font-weight: 600;
   font-size: 0.9rem;
@@ -441,53 +741,78 @@ a:hover {
 .form-control.aura-input,
 .form-select.aura-input {
   border-radius: var(--aura-radius-sm);
-  border: 1.5px solid rgba(18, 55, 42, 0.22);
-  padding: 0.68rem 0.9rem;
+  border: 1.5px solid rgba(11, 45, 28, 0.22);
+  padding: 0.7rem 0.95rem;
   background-color: var(--aura-white);
   color: var(--aura-charcoal);
-  transition: border-color var(--aura-transition), box-shadow var(--aura-transition);
 }
 
 .aura-input:focus {
-  border-color: var(--aura-forest);
-  box-shadow: 0 0 0 0.2rem rgba(197, 160, 89, 0.28);
+  border-color: var(--aura-herbal);
+  box-shadow: 0 0 0 0.2rem rgba(191, 163, 106, 0.28);
 }
 
-/* Notice & Empty States */
+.aura-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.3rem 0.78rem;
+  border-radius: 999px;
+}
+
+.aura-status-success {
+  background: rgba(36, 92, 53, 0.14);
+  color: var(--aura-forest);
+}
+
+.aura-status-warning {
+  background: rgba(191, 163, 106, 0.26);
+  color: #523E13;
+}
+
+.aura-status-danger {
+  background: rgba(180, 35, 24, 0.14);
+  color: #821B13;
+}
+
+.aura-status-info,
+.aura-status-neutral {
+  background: rgba(193, 215, 183, 0.45);
+  color: var(--aura-forest);
+}
+
 .aura-notice {
-  background: rgba(197, 160, 89, 0.16);
-  border: 1px solid rgba(197, 160, 89, 0.55);
+  background: rgba(191, 163, 106, 0.16);
+  border: 1px solid rgba(191, 163, 106, 0.55);
   border-left: 4px solid var(--aura-gold);
   border-radius: var(--aura-radius-sm);
   padding: 0.9rem 1rem;
   color: var(--aura-charcoal);
 }
 
-.aura-empty-state {
-  background: var(--aura-white);
-  border: 1.5px dashed rgba(115, 144, 114, 0.55);
-  border-radius: var(--aura-radius-md);
-  padding: 2.5rem 1.5rem;
-  text-align: center;
-}
-
 /* Footer */
-.aura-footer {
-  background-color: var(--aura-forest-dark);
-  color: rgba(248, 245, 236, 0.85);
-  border-top: 3px solid var(--aura-gold);
-  padding: 3.5rem 0 2rem;
+.aura-footer-wrap {
+  padding: 0 1rem 1rem;
 }
 
-.aura-footer h2,
-.aura-footer h3 {
-  color: var(--aura-white);
-  font-size: 1rem;
+.aura-footer {
+  background-color: var(--aura-forest);
+  color: rgba(247, 247, 233, 0.86);
+  border-radius: var(--aura-radius-lg);
+  padding: 3.25rem 2rem 1.75rem;
+  border-top: 3px solid var(--aura-gold);
+}
+
+.aura-footer h2 {
+  color: var(--aura-ivory);
+  font-size: 0.95rem;
   font-weight: 700;
 }
 
 .aura-footer a {
-  color: rgba(248, 245, 236, 0.82);
+  color: rgba(247, 247, 233, 0.80);
   text-decoration: none;
 }
 
@@ -496,20 +821,38 @@ a:hover {
   text-decoration: underline;
 }
 
-/* Subtle reveal animation honoring prefers-reduced-motion */
+/* ==========================================================================
+   Performance-Friendly Animations (Respecting prefers-reduced-motion)
+   ========================================================================== */
+
 @media (prefers-reduced-motion: no-preference) {
-  .aura-fade-in {
-    animation: auraFadeUp 420ms ease-out both;
+  .aura-float-slow {
+    animation: auraFloatSlow 6s ease-in-out infinite;
   }
 
-  @keyframes auraFadeUp {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+  .aura-leaf-sway {
+    animation: auraLeafSway 5s ease-in-out infinite;
+    transform-origin: center bottom;
+  }
+
+  @keyframes auraFloatSlow {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-7px); }
+  }
+
+  @keyframes auraLeafSway {
+    0%, 100% { transform: rotate(-2deg); }
+    50% { transform: rotate(2.5deg); }
+  }
+
+  .aura-js-ready .aura-reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 520ms var(--aura-ease), transform 520ms var(--aura-ease);
+  }
+
+  .aura-js-ready .aura-reveal.is-visible {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

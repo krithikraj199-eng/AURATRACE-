@@ -1,60 +1,224 @@
 {% extends "base.html" %}
-{% from "components/macros.html" import feature_card, status_badge %}
+{% from "components/macros.html" import status_badge %}
 
-{% block title %}AURA TRACE — From Roots to Remedies, Every Step Verified{% endblock %}
+{% block title %}AURA TRACE — Nature. Verified.{% endblock %}
 
 {% block content %}
-<!-- Hero Section -->
-<section class="aura-hero">
-  <div class="container">
-    <div class="row align-items-center g-5">
-      <div class="col-lg-6 aura-fade-in">
-        <span class="aura-eyebrow aura-eyebrow-dark mb-3">
+<!-- Cinematic Rounded Hero Showcase -->
+<section class="aura-hero-shell">
+  <div class="container-xxl">
+    <div class="aura-hero-frame">
+      <!-- Layered Botanical Capsule & Herbal Hills Backdrop -->
+      <div class="aura-hero-backdrop" data-parallax>
+        <img
+          src="{{ url_for('static', filename='images/hero-capsule.jpg') }}"
+          alt="Dark green herbal capsule opening diagonally in sunlight, releasing Ashwagandha roots, Tulsi leaves, Turmeric, Amla, and Neem above green herbal hills"
+        >
+      </div>
+      <div class="aura-hero-scrim" aria-hidden="true"></div>
+
+      <!-- Subtle Digital Network Mesh Overlay -->
+      <svg class="aura-hero-network" viewBox="0 0 1440 800" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M120 180 L420 260 L720 190 L1060 290 L1320 170" stroke="#C1D7B7" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="5 7"/>
+        <path d="M210 540 L520 440 L900 500 L1240 410" stroke="#BFA36A" stroke-opacity="0.40" stroke-width="1" stroke-dasharray="4 6"/>
+        <circle cx="420" cy="260" r="4" fill="#BFA36A"/>
+        <circle cx="720" cy="190" r="4" fill="#C1D7B7"/>
+        <circle cx="1060" cy="290" r="4" fill="#BFA36A"/>
+        <circle cx="520" cy="440" r="3.5" fill="#C1D7B7"/>
+        <circle cx="900" cy="500" r="3.5" fill="#BFA36A"/>
+      </svg>
+
+      <!-- Top Meta Bar -->
+      <div class="aura-hero-topmeta">
+        <span class="aura-eyebrow aura-eyebrow-hero">
           <i data-lucide="shield-check" width="14" height="14" aria-hidden="true"></i>
-          Ayurvedic Botanical Provenance
+          From Roots to Remedies &mdash; Every Step, Verified
         </span>
-        <h1 class="mb-3">From Roots to Remedies &mdash; Every Step, Verified.</h1>
-        <p class="aura-hero-lead mb-4">
-          A blockchain-powered botanical traceability platform connecting Ayurvedic herbs from their original collection point to the final formulation.
-        </p>
-        <div class="d-flex flex-wrap gap-3 mb-4">
-          <a href="{{ url_for('main.verify_product') }}" class="btn btn-aura-gold d-inline-flex align-items-center gap-2">
-            <i data-lucide="qr-code" width="18" height="18" aria-hidden="true"></i>
-            Verify a Product
-          </a>
-          <a href="{{ url_for('main.how_it_works') }}" class="btn btn-aura-outline-light d-inline-flex align-items-center gap-2">
-            <i data-lucide="git-branch" width="18" height="18" aria-hidden="true"></i>
-            Explore How It Works
-          </a>
-        </div>
-        <div class="d-flex flex-wrap gap-3 small text-white-50">
-          <span class="d-inline-flex align-items-center gap-1">
-            <i data-lucide="map-pin" width="14" height="14" class="text-warning" aria-hidden="true"></i>
-            GPS &amp; Manual Origin Logs
-          </span>
-          <span class="d-inline-flex align-items-center gap-1">
-            <i data-lucide="lock" width="14" height="14" class="text-warning" aria-hidden="true"></i>
-            SHA-256 On-Chain Fingerprints
-          </span>
-          <span class="d-inline-flex align-items-center gap-1">
-            <i data-lucide="flask-conical" width="14" height="14" class="text-warning" aria-hidden="true"></i>
-            QA Lab Verification Gates
+        <div class="d-flex flex-wrap gap-2">
+          <span class="aura-geo-pin aura-float-slow">
+            <span class="aura-geo-pin-dot" aria-hidden="true"></span>
+            11.0168&deg; N, 76.9558&deg; E &bull; Origin Anchor
           </span>
         </div>
       </div>
 
-      <div class="col-lg-6 aura-fade-in">
-        <div class="aura-hero-visual">
+      <!-- Central Oversized Typography + Capsule Stage -->
+      <div class="aura-hero-stage">
+        <div>
+          <h1 class="aura-hero-word">NATURE.</h1>
+          <p class="aura-hero-subblock">
+            Discover the journey behind every Ayurvedic formulation through blockchain-powered botanical traceability.
+          </p>
+          <div class="d-flex flex-wrap gap-2 mt-4">
+            <a href="{{ url_for('main.verify_product') }}" class="btn-aura-ivory">
+              <i data-lucide="qr-code" width="18" height="18" aria-hidden="true"></i>
+              Verify a Product
+            </a>
+            <a href="{{ url_for('main.how_it_works') }}" class="btn-aura-ghost">
+              <i data-lucide="compass" width="18" height="18" aria-hidden="true"></i>
+              Explore Traceability
+            </a>
+          </div>
+        </div>
+
+        <div class="aura-hero-capsule-spacer" aria-hidden="true">
+          <span class="aura-geo-pin aura-float-slow mt-auto">
+            <i data-lucide="leaf" width="13" height="13" class="text-warning"></i>
+            Ashwagandha &bull; Tulsi &bull; Neem &bull; Turmeric &bull; Amla
+          </span>
+        </div>
+
+        <div class="d-flex flex-column align-items-lg-end">
+          <p class="aura-hero-word aura-hero-word-right" aria-hidden="true">VERIFIED.</p>
+          <span class="visually-hidden">Verified.</span>
+          <p class="small text-white-50 text-lg-end mt-3 mb-0" style="max-width: 30ch;">
+            Academic Engineering Prototype &bull; MySQL 8.4 Relational Ledger + Solidity SHA-256 Registry
+          </p>
+        </div>
+      </div>
+
+      <!-- Bottom Floating Glass Ivory Cards + 3 Compact Indicators -->
+      <div class="aura-hero-bottom">
+        <div class="aura-float-cards">
+          <article class="aura-glass-card">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span class="aura-icon-badge" style="width: 2.25rem; height: 2.25rem;" aria-hidden="true">
+                <i data-lucide="sprout" width="16" height="16"></i>
+              </span>
+              <span class="small fw-semibold text-success">01 &bull; Provenance</span>
+            </div>
+            <h2>Botanical Traceability</h2>
+            <p>Track medicinal herbs from their collection point to the final formulation.</p>
+          </article>
+
+          <article class="aura-glass-card">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <span class="aura-icon-badge" style="width: 2.25rem; height: 2.25rem;" aria-hidden="true">
+                <i data-lucide="lock" width="16" height="16"></i>
+              </span>
+              <span class="small fw-semibold text-success">02 &bull; On-Chain</span>
+            </div>
+            <h2>Blockchain Integrity</h2>
+            <p>Detect unauthorized modifications to registered supply chain records.</p>
+          </article>
+        </div>
+
+        <div class="aura-indicator-strip" aria-label="Core Verification Pillars">
+          <span class="aura-indicator-pill">
+            <i data-lucide="map-pin" width="14" height="14" class="text-warning" aria-hidden="true"></i>
+            GPS Geo-Tagging
+          </span>
+          <span class="aura-indicator-pill">
+            <i data-lucide="shield-check" width="14" height="14" class="text-warning" aria-hidden="true"></i>
+            Blockchain Integrity
+          </span>
+          <span class="aura-indicator-pill">
+            <i data-lucide="qr-code" width="14" height="14" class="text-warning" aria-hidden="true"></i>
+            QR Verification
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Section 1: The Journey of a Herb -->
+<section class="aura-section aura-reveal">
+  <div class="container-xxl">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-5">
+      <div>
+        <span class="aura-eyebrow mb-3">Section 01 &bull; Supply Chain</span>
+        <h2 class="display-6 fw-bold mb-2">The Journey of a Herb</h2>
+        <p class="text-muted mb-0" style="max-width: 58ch;">
+          Six accountable stages link wild harvesters and cultivators with laboratories, manufacturers, and consumers without silent overwrites.
+        </p>
+      </div>
+      <a href="{{ url_for('main.how_it_works') }}" class="btn-aura-outline-dark flex-shrink-0">
+        Explore Full Architecture
+      </a>
+    </div>
+
+    <div class="aura-timeline-grid">
+      {% set journey = [
+        ('01', 'sprout', 'Collector', 'Logs species, weight, harvest method, and geo-tagged coordinates.'),
+        ('02', 'truck', 'Transporter', 'Accepts custody handoff and records transit checkpoint logs.'),
+        ('03', 'settings', 'Processor', 'Documents cleaning, drying, and grading yields accurately.'),
+        ('04', 'flask-conical', 'Quality Inspector', 'Records lab moisture, ash, and heavy-metal pass/fail verdicts.'),
+        ('05', 'package-check', 'Manufacturer', 'Links quality-approved batches into multi-herb formulations.'),
+        ('06', 'scan-line', 'Consumer', 'Scans product QR label publicly to inspect provenance and hashes.')
+      ] %}
+      {% for num, icon, title, desc in journey %}
+      <article class="aura-timeline-node">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <span class="aura-step-num">{{ num }}</span>
+          <i data-lucide="{{ icon }}" width="20" height="20" class="text-success" aria-hidden="true"></i>
+        </div>
+        <h3 class="h6 fw-bold mb-2">{{ title }}</h3>
+        <p class="small text-muted mb-0">{{ desc }}</p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Section 2: Technology Meets Tradition -->
+<section class="aura-section aura-section-sage aura-reveal">
+  <div class="container-xxl">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <div class="aura-card overflow-hidden">
           <img
-            src="{{ url_for('static', filename='images/hero-botanical.jpg') }}"
-            alt="Fresh Tulsi leaves, dried Ashwagandha roots, neem sprigs, brass mortar, and glass sample vial representing Ayurvedic herb traceability"
+            src="{{ url_for('static', filename='images/about-herbs.jpg') }}"
+            alt="Ayurvedic medicinal roots, Tulsi leaves, and glass laboratory vials representing technology meeting tradition"
+            class="w-100 d-block"
+            style="aspect-ratio: 4 / 3; object-fit: cover;"
           >
-          <div class="aura-hero-caption">
-            <span class="d-inline-flex align-items-center gap-2">
-              <i data-lucide="leaf" width="16" height="16" class="text-warning" aria-hidden="true"></i>
-              <span><strong>Engineering Prototype:</strong> MySQL 8.4 + Solidity Registry</span>
-            </span>
-            <span class="text-warning small fw-semibold">Design Preview</span>
+          <div class="p-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+              <strong class="d-block text-dark">Dual-Layer Architecture</strong>
+              <span class="small text-muted">Relational Off-Chain Storage + Immutable On-Chain Fingerprints</span>
+            </div>
+            {{ status_badge('MySQL 8.4 + Solidity', 'success') }}
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <span class="aura-eyebrow mb-3">Section 02 &bull; Architecture</span>
+        <h2 class="display-6 fw-bold mb-3">Technology Meets Tradition</h2>
+        <p class="text-muted mb-4">
+          Traditional Ayurvedic botany requires rigorous provenance without exposing sensitive field locations or overloading blockchain storage. AURA TRACE balances five tightly integrated technologies:
+        </p>
+
+        <div class="d-grid gap-3">
+          <div class="aura-card p-3">
+            <div class="d-flex gap-3 align-items-start">
+              <span class="aura-icon-badge flex-shrink-0" aria-hidden="true"><i data-lucide="link" width="18" height="18"></i></span>
+              <div>
+                <h3 class="h6 fw-bold mb-1">Blockchain &amp; Smart Contracts</h3>
+                <p class="small text-muted mb-0"><code>AuraTraceRegistry.sol</code> stores SHA-256 record fingerprints, enforces custody roles, and blocks unapproved batches from manufacturing.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="aura-card p-3">
+            <div class="d-flex gap-3 align-items-start">
+              <span class="aura-icon-badge flex-shrink-0" aria-hidden="true"><i data-lucide="map-pin" width="18" height="18"></i></span>
+              <div>
+                <h3 class="h6 fw-bold mb-1">GPS Geo-Tagging &amp; MySQL 8.4</h3>
+                <p class="small text-muted mb-0">A normalized 12-table InnoDB schema stores GPS vs. manual coordinates, stock balances, processing yields, and lab reports cleanly off-chain.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="aura-card p-3">
+            <div class="d-flex gap-3 align-items-start">
+              <span class="aura-icon-badge flex-shrink-0" aria-hidden="true"><i data-lucide="qr-code" width="18" height="18"></i></span>
+              <div>
+                <h3 class="h6 fw-bold mb-1">QR Codes for Public Access</h3>
+                <p class="small text-muted mb-0">Python <code>qrcode</code> generates unique product verification links so consumers inspect records without needing accounts.</p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -62,215 +226,160 @@
   </div>
 </section>
 
-<!-- Core Capabilities / Features -->
-<section class="aura-section">
-  <div class="container">
-    <div class="text-center mx-auto mb-5" style="max-width: 62ch;">
-      <span class="aura-eyebrow mb-3">Core Architecture</span>
-      <h2 class="h1 fw-bold mb-3">Built for Botanical Integrity from Harvest to Label</h2>
+<!-- Section 3: Botanical Collection (Illustrative Catalog) -->
+<section class="aura-section aura-reveal">
+  <div class="container-xxl">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+      <div>
+        <span class="aura-eyebrow mb-3">Section 03 &bull; Reference Flora</span>
+        <h2 class="display-6 fw-bold mb-2">Botanical Collection</h2>
+        <p class="text-muted mb-0">
+          Five classical Ayurvedic botanicals modelled in our schema catalog.
+        </p>
+      </div>
+      {{ status_badge('Illustrative Catalog Only — Not Live Batch Records', 'warning') }}
+    </div>
+
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-5 g-4">
+      {% set herbs = [
+        ('Ashwagandha', 'Withania somnifera', 'Dried Root', 'images/herb-ashwagandha.jpg', 'Adaptogenic root catalog entry tracked from harvest to powdering.'),
+        ('Tulsi', 'Ocimum tenuiflorum', 'Leaf & Flowering Top', 'images/herb-tulsi.jpg', 'Sacred aromatic leaf tracked with moisture-controlled drying records.'),
+        ('Neem', 'Azadirachta indica', 'Leaf & Bark', 'images/herb-neem.jpg', 'Classical botanical leaf logged with collection region and custody history.'),
+        ('Turmeric', 'Curcuma longa', 'Rhizome', 'images/herb-turmeric.jpg', 'Golden rhizome tracked across curing, grading, and lab contaminant gates.'),
+        ('Amla', 'Phyllanthus emblica', 'Fruit', 'images/herb-amla.jpg', 'Fresh orchard or wild-collected fruit linked into multi-herb formulations.')
+      ] %}
+      {% for name, botanical, part, img_path, desc in herbs %}
+      <div class="col">
+        <article class="aura-card aura-card-interactive aura-herb-card overflow-hidden h-100 d-flex flex-column">
+          <img src="{{ url_for('static', filename=img_path) }}" alt="{{ name }} ({{ botanical }}) botanical catalog specimen">
+          <div class="p-3 d-flex flex-column flex-grow-1">
+            <span class="small fw-semibold text-success mb-1">{{ part }}</span>
+            <h3 class="h5 fw-bold mb-0">{{ name }}</h3>
+            <p class="small fst-italic text-muted mb-2">{{ botanical }}</p>
+            <p class="small text-muted mb-0 mt-auto">{{ desc }}</p>
+          </div>
+        </article>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Section 4: Verify Before You Trust -->
+<section class="aura-section pt-0 aura-reveal">
+  <div class="container-xxl">
+    <div class="aura-rounded-band">
+      <div class="row align-items-center g-5">
+        <div class="col-lg-7">
+          <span class="aura-eyebrow aura-eyebrow-hero mb-3">Section 04 &bull; Consumer Portal</span>
+          <h2 class="display-6 fw-bold mb-3">Verify Before You Trust</h2>
+          <p class="mb-4" style="max-width: 56ch; color: rgba(247, 247, 233, 0.88);">
+            Enter a finished formulation batch code or scan a printed label QR code to review its recorded origin, laboratory verdicts, and SHA-256 blockchain anchor status.
+          </p>
+
+          <form data-preview-form data-preview-notice="homeVerifyPreviewNotice" class="mb-3" novalidate>
+            <label for="homeBatchLookup" class="visually-hidden">Product Batch ID</label>
+            <div class="input-group input-group-lg bg-white rounded-pill p-1 shadow-sm" style="max-width: 520px;">
+              <input
+                type="text"
+                class="form-control border-0 rounded-pill ps-4 shadow-none"
+                id="homeBatchLookup"
+                placeholder="Enter Product Batch ID (e.g. AURA-PROD-2026-01)"
+                required
+              >
+              <button class="btn-aura-pill px-4" type="submit">
+                Verify Product
+              </button>
+            </div>
+          </form>
+
+          <div id="homeVerifyPreviewNotice" class="alert alert-warning small d-none mb-3" tabindex="-1" role="status" style="max-width: 520px;">
+            <strong>Verification Integration Scheduled:</strong> Live database + Solidity hash comparison is scheduled for an upcoming milestone. No simulated verification verdict is shown.
+          </div>
+
+          <p class="small mb-0" style="color: rgba(247, 247, 233, 0.82);">
+            Want to inspect the full verification interface? <a href="{{ url_for('main.verify_product') }}" class="fw-semibold" style="color: #E2C788;">Open the Verify Product portal</a>.
+          </p>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="aura-phone-mockup">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="font-brand fw-bold text-dark">AURA TRACE</span>
+              <span class="aura-status aura-status-warning">UI Concept</span>
+            </div>
+            <div class="bg-white rounded-4 p-3 border text-center mb-3">
+              <!-- Clean Geometric QR Code Illustration SVG -->
+              <svg width="112" height="112" viewBox="0 0 112 112" fill="none" aria-label="Sample QR code illustration">
+                <rect width="112" height="112" rx="12" fill="#F7F7E9"/>
+                <rect x="12" y="12" width="28" height="28" rx="4" stroke="#0B2D1C" stroke-width="5"/>
+                <rect x="21" y="21" width="10" height="10" fill="#0B2D1C"/>
+                <rect x="72" y="12" width="28" height="28" rx="4" stroke="#0B2D1C" stroke-width="5"/>
+                <rect x="81" y="21" width="10" height="10" fill="#0B2D1C"/>
+                <rect x="12" y="72" width="28" height="28" rx="4" stroke="#0B2D1C" stroke-width="5"/>
+                <rect x="21" y="81" width="10" height="10" fill="#0B2D1C"/>
+                <rect x="49" y="16" width="12" height="12" rx="2" fill="#245C35"/>
+                <rect x="49" y="36" width="14" height="14" rx="2" fill="#BFA36A"/>
+                <rect x="18" y="49" width="14" height="12" rx="2" fill="#245C35"/>
+                <rect x="48" y="56" width="16" height="16" rx="3" fill="#0B2D1C"/>
+                <rect x="72" y="52" width="24" height="12" rx="2" fill="#245C35"/>
+                <rect x="52" y="80" width="16" height="16" rx="2" fill="#0B2D1C"/>
+                <rect x="78" y="76" width="20" height="20" rx="3" fill="#BFA36A"/>
+              </svg>
+              <div class="small fw-semibold text-dark mt-2">Scan Label &rarr; Inspect Provenance</div>
+            </div>
+            <div class="d-grid gap-2 small">
+              <div class="d-flex justify-content-between p-2 rounded bg-white border">
+                <span class="text-muted">Origin Log</span>
+                <span class="fw-semibold text-dark">Pending Lookup</span>
+              </div>
+              <div class="d-flex justify-content-between p-2 rounded bg-white border">
+                <span class="text-muted">QA Verdict</span>
+                <span class="fw-semibold text-dark">Pending Lookup</span>
+              </div>
+              <div class="d-flex justify-content-between p-2 rounded bg-white border">
+                <span class="text-muted">SHA-256 Proof</span>
+                <span class="fw-semibold text-dark">Pending Lookup</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Section 5: Why AURA TRACE? -->
+<section class="aura-section pt-2 aura-reveal">
+  <div class="container-xxl">
+    <div class="text-center mx-auto mb-5" style="max-width: 60ch;">
+      <span class="aura-eyebrow mb-3">Section 05 &bull; Value Pillars</span>
+      <h2 class="display-6 fw-bold mb-2">Why AURA TRACE?</h2>
       <p class="text-muted mb-0">
-        AURA TRACE combines relational supply-chain recordkeeping in MySQL with immutable cryptographic anchors on an Ethereum-compatible smart contract.
+        Designed for academic rigour, verifiable auditability, and practical consumer clarity.
       </p>
     </div>
 
     <div class="row g-4">
-      <div class="col-md-6 col-lg-3">
-        {{ feature_card(
-          'sprout',
-          'Botanical Traceability',
-          'Assigns unique batch identifiers to harvested Ayurvedic species and links multi-herb source batches directly to final formulations.',
-          'Batch Provenance'
-        ) }}
+      {% set pillars = [
+        ('git-commit-horizontal', 'End-to-End Traceability', 'Connects every handoff from initial botanical harvest to final Ayurvedic formulation without breaking chain continuity.'),
+        ('map-pin', 'Collection Location Documentation', 'Captures regional metadata, coordinates, and accuracy while keeping sensitive wild-harvest locations off public chains.'),
+        ('flask-conical', 'Quality Inspection History', 'Stores moisture, ash, heavy-metal, and microbial inspection records and prevents rejected batches from entering products.'),
+        ('shield-check', 'Blockchain-Based Data Integrity', 'Anchors canonical SHA-256 fingerprints on Solidity so any post-hoc tampering in off-chain records is exposed.'),
+        ('layers', 'Multi-Herb Formulation Tracking', 'Supports classical poly-herbal Ayurvedic products drawing verified ingredients from multiple independent herb batches.'),
+        ('smartphone', 'Consumer Accessibility', 'Allows anyone with a smartphone camera to inspect provenance records without creating accounts or holding crypto wallets.')
+      ] %}
+      {% for icon, title, desc in pillars %}
+      <div class="col-md-6 col-lg-4">
+        <article class="aura-card aura-card-interactive p-4 h-100">
+          <span class="aura-icon-badge mb-3" aria-hidden="true">
+            <i data-lucide="{{ icon }}" width="20" height="20"></i>
+          </span>
+          <h3 class="h5 fw-bold mb-2">{{ title }}</h3>
+          <p class="small text-muted mb-0">{{ desc }}</p>
+        </article>
       </div>
-      <div class="col-md-6 col-lg-3">
-        {{ feature_card(
-          'shield-check',
-          'Blockchain Data Integrity',
-          'Stores SHA-256 record fingerprints on-chain via AuraTraceRegistry.sol so unauthorized post-entry edits are immediately detectable.',
-          'Tamper Proof'
-        ) }}
-      </div>
-      <div class="col-md-6 col-lg-3">
-        {{ feature_card(
-          'map-pin',
-          'GPS-Based Geo-Tagging',
-          'Captures latitude, longitude, and accuracy metadata at collection while explicitly distinguishing GPS readings from manual entries.',
-          'Origin Context'
-        ) }}
-      </div>
-      <div class="col-md-6 col-lg-3">
-        {{ feature_card(
-          'qr-code',
-          'QR-Based Consumer Verification',
-          'Generates scannable verification tokens so end consumers can inspect harvest origins, lab status, and on-chain proofs without an account.',
-          'Public Access'
-        ) }}
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- Supply Chain Journey -->
-<section class="aura-section aura-section-alt">
-  <div class="container">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-5">
-      <div>
-        <span class="aura-eyebrow mb-3">End-to-End Workflow</span>
-        <h2 class="h1 fw-bold mb-2">The Six-Stage Supply Chain Journey</h2>
-        <p class="text-muted mb-0" style="max-width: 60ch;">
-          Every custody transfer, processing step, and quality inspection is recorded sequentially without overwriting historical events.
-        </p>
-      </div>
-      <a href="{{ url_for('main.how_it_works') }}" class="btn btn-aura-outline-dark flex-shrink-0">
-        View Detailed Walkthrough
-      </a>
-    </div>
-
-    <div class="aura-workflow-grid">
-      <article class="aura-step-card">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-          <span class="aura-step-num">1</span>
-          <i data-lucide="sprout" width="20" height="20" class="text-success" aria-hidden="true"></i>
-        </div>
-        <h3 class="h6 fw-bold mb-2">Farmer / Wild Collector</h3>
-        <p class="small text-muted mb-0">Registers raw herb batch species, quantity, and geo-tagged harvest coordinates.</p>
-      </article>
-
-      <article class="aura-step-card">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-          <span class="aura-step-num">2</span>
-          <i data-lucide="truck" width="20" height="20" class="text-success" aria-hidden="true"></i>
-        </div>
-        <h3 class="h6 fw-bold mb-2">Transporter</h3>
-        <p class="small text-muted mb-0">Accepts custody handoff and logs dispatch checkpoints while moving batches safely.</p>
-      </article>
-
-      <article class="aura-step-card">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-          <span class="aura-step-num">3</span>
-          <i data-lucide="settings" width="20" height="20" class="text-success" aria-hidden="true"></i>
-        </div>
-        <h3 class="h6 fw-bold mb-2">Processor</h3>
-        <p class="small text-muted mb-0">Records cleaning, shade-drying, grading, and powdering with input/output yields.</p>
-      </article>
-
-      <article class="aura-step-card">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-          <span class="aura-step-num">4</span>
-          <i data-lucide="flask-conical" width="20" height="20" class="text-success" aria-hidden="true"></i>
-        </div>
-        <h3 class="h6 fw-bold mb-2">Quality Inspector</h3>
-        <p class="small text-muted mb-0">Tests moisture, ash, and contaminants; rejected batches are blocked on-chain.</p>
-      </article>
-
-      <article class="aura-step-card">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-          <span class="aura-step-num">5</span>
-          <i data-lucide="package-check" width="20" height="20" class="text-success" aria-hidden="true"></i>
-        </div>
-        <h3 class="h6 fw-bold mb-2">Manufacturer</h3>
-        <p class="small text-muted mb-0">Formulates products exclusively from quality-approved batches and issues QR labels.</p>
-      </article>
-
-      <article class="aura-step-card">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-          <span class="aura-step-num">6</span>
-          <i data-lucide="scan-line" width="20" height="20" class="text-success" aria-hidden="true"></i>
-        </div>
-        <h3 class="h6 fw-bold mb-2">Consumer</h3>
-        <p class="small text-muted mb-0">Scans the product QR code publicly to inspect provenance and blockchain integrity.</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- Why AURA TRACE -->
-<section class="aura-section">
-  <div class="container">
-    <div class="row align-items-center g-5">
-      <div class="col-lg-5">
-        <div class="aura-card overflow-hidden">
-          <img
-            src="{{ url_for('static', filename='images/about-herbs.jpg') }}"
-            alt="Ayurvedic roots, Tulsi leaves, and laboratory glass sample vials arranged for botanical inspection"
-            class="w-100 d-block"
-            style="aspect-ratio: 4 / 3; object-fit: cover;"
-          >
-          <div class="p-4">
-            <div class="mb-2">{{ status_badge('Student Engineering Project', 'info') }}</div>
-            <h3 class="h5 fw-bold mb-2">Designed for Accountability, Not Hype</h3>
-            <p class="small text-muted mb-0">
-              AURA TRACE is actively under development in a 25-day engineering build. Smart contracts and database layers are tested locally before industrial deployment.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-lg-7">
-        <span class="aura-eyebrow mb-3">Why AURA TRACE?</span>
-        <h2 class="h1 fw-bold mb-4">Transparent Records Across Every Ayurvedic Ingredient</h2>
-        <div class="row g-3">
-          <div class="col-sm-6">
-            <div class="aura-card p-3 h-100">
-              <h3 class="h6 fw-bold mb-1 d-flex align-items-center gap-2">
-                <i data-lucide="link" width="16" height="16" class="text-success" aria-hidden="true"></i>
-                Connected Supply Chain Records
-              </h3>
-              <p class="small text-muted mb-0">Links collector harvests, custody handoffs, processing, and QA into one continuous chain.</p>
-            </div>
-          </div>
-
-          <div class="col-sm-6">
-            <div class="aura-card p-3 h-100">
-              <h3 class="h6 fw-bold mb-1 d-flex align-items-center gap-2">
-                <i data-lucide="compass" width="16" height="16" class="text-success" aria-hidden="true"></i>
-                Geographical Source Documentation
-              </h3>
-              <p class="small text-muted mb-0">Records region, coordinates, accuracy, and capture method while keeping sensitive coordinates off-chain.</p>
-            </div>
-          </div>
-
-          <div class="col-sm-6">
-            <div class="aura-card p-3 h-100">
-              <h3 class="h6 fw-bold mb-1 d-flex align-items-center gap-2">
-                <i data-lucide="clipboard-check" width="16" height="16" class="text-success" aria-hidden="true"></i>
-                Quality Inspection History
-              </h3>
-              <p class="small text-muted mb-0">Preserves moisture, ash, heavy-metal, and microbial test verdicts with smart-contract gating.</p>
-            </div>
-          </div>
-
-          <div class="col-sm-6">
-            <div class="aura-card p-3 h-100">
-              <h3 class="h6 fw-bold mb-1 d-flex align-items-center gap-2">
-                <i data-lucide="file-check-2" width="16" height="16" class="text-success" aria-hidden="true"></i>
-                Blockchain Tamper Detection
-              </h3>
-              <p class="small text-muted mb-0">Compares current MySQL record hashes against immutable SHA-256 commitments on Solidity.</p>
-            </div>
-          </div>
-
-          <div class="col-sm-6">
-            <div class="aura-card p-3 h-100">
-              <h3 class="h6 fw-bold mb-1 d-flex align-items-center gap-2">
-                <i data-lucide="layers" width="16" height="16" class="text-success" aria-hidden="true"></i>
-                Multi-Herb Formulation Traceability
-              </h3>
-              <p class="small text-muted mb-0">Supports classical Ayurvedic blends referencing multiple verified herb batches per product.</p>
-            </div>
-          </div>
-
-          <div class="col-sm-6">
-            <div class="aura-card p-3 h-100">
-              <h3 class="h6 fw-bold mb-1 d-flex align-items-center gap-2">
-                <i data-lucide="smartphone" width="16" height="16" class="text-success" aria-hidden="true"></i>
-                QR-Based Consumer Access
-              </h3>
-              <p class="small text-muted mb-0">Enables instant mobile verification without forcing end consumers to register accounts.</p>
-            </div>
-          </div>
-        </div>
-      </div>
+      {% endfor %}
     </div>
   </div>
 </section>
