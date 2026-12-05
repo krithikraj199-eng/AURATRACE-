@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import empty_state %}
+
+{% block title %}404 Page Not Found — AURA TRACE{% endblock %}
+
+{% block content %}
+<section class="aura-section">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-8 col-lg-6">
+        <div class="aura-card p-4 p-sm-5 text-center">
+          <span class="aura-eyebrow mb-3">Error 404</span>
+          <h1 class="display-5 fw-bold mb-3">Page Not Found</h1>
+          <p class="text-muted mb-4">
+            The botanical route or verification page you requested could not be found on AURA TRACE.
+          </p>
+          <div class="d-flex flex-wrap justify-content-center gap-3">
+            <a href="{{ url_for('main.index') }}" class="btn btn-aura-primary">Return Home</a>
+            <a href="{{ url_for('main.verify_product') }}" class="btn btn-aura-outline-dark">Verify a Product</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

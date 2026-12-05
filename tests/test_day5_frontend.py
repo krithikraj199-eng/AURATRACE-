@@ -1,0 +1,82 @@
+"""Day 5 Flask public website, static assets, and error-page automated tests."""
+
+from __future__ import annotations
+
+import unittest
+
+from app import create_app
+
+
+class Day5FrontendTests(unittest.TestCase):
+    """Verify Day 5 public routes, templates, static assets, and security boundaries."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.app = create_app()
+        cls.client = cls.app.test_client()
+
+    def test_01_public_routes_return_200(self) -> None:
+        routes = [
+            ("/", b"From Roots to Remedies"),
+            ("/about", b"Restoring Verifiable Provenance"),
+            ("/how-it-works", b"How AURA TRACE Works"),
+            ("/verify", b"Verify an Ayurvedic Product"),
+            ("/login", b"Sign In to AURA TRACE"),
+            ("/register", b"Stakeholder Registration"),
+            ("/help", b"Help &amp; Frequently Asked Questions"),
+            ("/status", b"System Connectivity Status"),
+        ]
+        for path, expected_bytes in routes:
+            with self.subTest(path=path):
+                resp = self.client.get(path)
+                self.assertEqual(resp.status_code, 200)
+                self.assertIn(expected_bytes, resp.data)
+                self.assertIn(b"auratrace.css", resp.data)
+                self.assertIn(b"auratrace.js", resp.data)
+
+    def test_02_static_assets_served_locally(self) -> None:
+        assets = [
+            "/static/css/auratrace.css",
+            "/static/js/auratrace.js",
+            "/static/images/logo-mark.svg",
+            "/static/images/hero-botanical.jpg",
+            "/static/images/about-herbs.jpg",
+            "/static/vendor/bootstrap/bootstrap.min.css",
+            "/static/vendor/bootstrap/bootstrap.bundle.min.js",
+            "/static/vendor/lucide/lucide.min.js",
+        ]
+        for asset in assets:
+            with self.subTest(asset=asset):
+                resp = self.client.get(asset)
+                try:
+                    self.assertEqual(resp.status_code, 200)
+                    self.assertGreater(len(resp.data), 100)
+                finally:
+                    resp.close()
+
+    def test_03_register_excludes_administrator_self_signup(self) -> None:
+        resp = self.client.get("/register")
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn(b'value="administrator"', resp.data)
+        self.assertIn(b'value="farmer_collector"', resp.data)
+        self.assertIn(b'value="manufacturer"', resp.data)
+
+    def test_04_login_and_verify_are_honest_previews(self) -> None:
+        login_resp = self.client.get("/login")
+        self.assertIn(b"data-toggle-password", login_resp.data)
+        self.assertIn(b"Authentication Pending (Day 6)", login_resp.data)
+
+        verify_resp = self.client.get("/verify")
+        self.assertIn(b"Illustrative Example Only", verify_resp.data)
+        self.assertIn(b"Integration Pending", verify_resp.data)
+
+    def test_05_custom_404_error_page(self) -> None:
+        resp = self.client.get("/this-route-does-not-exist-404")
+        self.assertEqual(resp.status_code, 404)
+        self.assertIn(b"Error 404", resp.data)
+        self.assertIn(b"Page Not Found", resp.data)
+        self.assertIn(b"auratrace.css", resp.data)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

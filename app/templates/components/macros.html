@@ -1,0 +1,65 @@
+{% macro page_header(eyebrow, title, subtitle) %}
+<section class="aura-page-header">
+  <div class="container">
+    {% if eyebrow %}
+      <span class="aura-eyebrow aura-eyebrow-dark mb-3">{{ eyebrow }}</span>
+    {% endif %}
+    <h1 class="display-6">{{ title }}</h1>
+    {% if subtitle %}
+      <p>{{ subtitle }}</p>
+    {% endif %}
+  </div>
+</section>
+{% endmacro %}
+
+{% macro feature_card(icon_name, title, description, badge_text='') %}
+<article class="aura-card aura-card-interactive p-4 h-100 d-flex flex-column">
+  <div class="d-flex align-items-center justify-content-between mb-3">
+    <span class="aura-icon-badge" aria-hidden="true">
+      <i data-lucide="{{ icon_name }}" width="22" height="22"></i>
+    </span>
+    {% if badge_text %}
+      <span class="aura-status aura-status-neutral">{{ badge_text }}</span>
+    {% endif %}
+  </div>
+  <h3 class="h5 fw-bold mb-2">{{ title }}</h3>
+  <p class="text-muted mb-0 small flex-grow-1">{{ description }}</p>
+</article>
+{% endmacro %}
+
+{% macro status_badge(label, tone='neutral') %}
+<span class="aura-status aura-status-{{ tone }}">
+  <span class="rounded-circle d-inline-block" style="width: 7px; height: 7px; background-color: currentColor;" aria-hidden="true"></span>
+  {{ label }}
+</span>
+{% endmacro %}
+
+{% macro error_banner(title, message) %}
+<div class="alert alert-danger border-0 shadow-sm d-flex align-items-start gap-3" role="alert">
+  <i data-lucide="alert-triangle" width="20" height="20" class="flex-shrink-0 mt-1" aria-hidden="true"></i>
+  <div>
+    <strong class="d-block">{{ title }}</strong>
+    <span class="small">{{ message }}</span>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro empty_state(icon_name, title, description, cta_label='', cta_href='') %}
+<div class="aura-empty-state">
+  <span class="aura-icon-badge mb-3" aria-hidden="true">
+    <i data-lucide="{{ icon_name }}" width="22" height="22"></i>
+  </span>
+  <h3 class="h5 fw-bold mb-2">{{ title }}</h3>
+  <p class="text-muted small mx-auto mb-3" style="max-width: 46ch;">{{ description }}</p>
+  {% if cta_label and cta_href %}
+    <a href="{{ cta_href }}" class="btn btn-aura-primary btn-sm">{{ cta_label }}</a>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro loading_indicator(label='Verifying record...') %}
+<div class="d-inline-flex align-items-center gap-2 text-muted small" role="status" aria-live="polite">
+  <span class="spinner-border spinner-border-sm text-success" aria-hidden="true"></span>
+  <span>{{ label }}</span>
+</div>
+{% endmacro %}

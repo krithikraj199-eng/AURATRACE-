@@ -1,0 +1,515 @@
+/* ==========================================================================
+   AURA TRACE Design System
+   Botanical Ayurvedic Heritage + Blockchain Traceability
+   ========================================================================== */
+
+:root {
+  --aura-forest: #12372A;
+  --aura-forest-dark: #0B241B;
+  --aura-forest-soft: #1B4D3B;
+  --aura-sage: #739072;
+  --aura-sage-tint: rgba(115, 144, 114, 0.14);
+  --aura-ivory: #F8F5EC;
+  --aura-ivory-alt: #EFE9D8;
+  --aura-gold: #C5A059;
+  --aura-gold-hover: #D3B06B;
+  --aura-charcoal: #202820;
+  --aura-muted: #4C584C;
+  --aura-white: #FFFFFF;
+  --aura-border: rgba(18, 55, 42, 0.12);
+  --aura-shadow-sm: 0 4px 14px rgba(18, 55, 42, 0.06);
+  --aura-shadow-md: 0 12px 32px rgba(18, 55, 42, 0.10);
+  --aura-radius-sm: 0.625rem;
+  --aura-radius-md: 1rem;
+  --aura-radius-lg: 1.375rem;
+  --aura-font-heading: 'Montserrat', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --aura-font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --aura-transition: 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--aura-font-body);
+  background-color: var(--aura-ivory);
+  color: var(--aura-charcoal);
+  line-height: 1.65;
+  overflow-x: clip;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1 0 auto;
+}
+
+h1, h2, h3, h4, h5, h6,
+.font-heading {
+  font-family: var(--aura-font-heading);
+  color: var(--aura-forest);
+  letter-spacing: -0.015em;
+}
+
+a {
+  color: var(--aura-forest);
+  transition: color var(--aura-transition);
+}
+
+a:hover {
+  color: var(--aura-forest-soft);
+}
+
+:focus-visible {
+  outline: 3px solid var(--aura-gold);
+  outline-offset: 2px;
+}
+
+/* Skip to content link */
+.aura-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--aura-forest);
+  color: var(--aura-white);
+  padding: 0.65rem 1rem;
+  z-index: 2000;
+  border-radius: 0 0 var(--aura-radius-sm) 0;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.aura-skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+}
+
+/* Navbar */
+.aura-navbar {
+  background-color: rgba(18, 55, 42, 0.97);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(197, 160, 89, 0.25);
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.aura-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+}
+
+.aura-brand-title {
+  font-family: var(--aura-font-heading);
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  color: var(--aura-white);
+  line-height: 1.1;
+}
+
+.aura-brand-sub {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--aura-gold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.aura-navbar .nav-link {
+  color: rgba(248, 245, 236, 0.88);
+  font-weight: 500;
+  font-size: 0.94rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 999px;
+  transition: background-color var(--aura-transition), color var(--aura-transition);
+}
+
+.aura-navbar .nav-link:hover,
+.aura-navbar .nav-link.active {
+  color: var(--aura-white);
+  background-color: rgba(197, 160, 89, 0.16);
+}
+
+.aura-navbar .nav-link.active {
+  box-shadow: inset 0 -2px 0 var(--aura-gold);
+}
+
+.aura-navbar .navbar-toggler {
+  border-color: rgba(197, 160, 89, 0.55);
+  color: var(--aura-ivory);
+  padding: 0.4rem 0.6rem;
+}
+
+/* Buttons */
+.btn-aura-primary {
+  background-color: var(--aura-forest);
+  border: 1px solid var(--aura-forest);
+  color: var(--aura-white);
+  font-weight: 600;
+  padding: 0.72rem 1.4rem;
+  border-radius: 999px;
+  transition: transform var(--aura-transition), background-color var(--aura-transition), box-shadow var(--aura-transition);
+}
+
+.btn-aura-primary:hover,
+.btn-aura-primary:focus {
+  background-color: var(--aura-forest-soft);
+  border-color: var(--aura-forest-soft);
+  color: var(--aura-white);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(18, 55, 42, 0.22);
+}
+
+.btn-aura-gold {
+  background-color: var(--aura-gold);
+  border: 1px solid var(--aura-gold);
+  color: var(--aura-forest-dark);
+  font-weight: 700;
+  padding: 0.72rem 1.45rem;
+  border-radius: 999px;
+  transition: transform var(--aura-transition), background-color var(--aura-transition), box-shadow var(--aura-transition);
+}
+
+.btn-aura-gold:hover,
+.btn-aura-gold:focus {
+  background-color: var(--aura-gold-hover);
+  border-color: var(--aura-gold-hover);
+  color: var(--aura-forest-dark);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(197, 160, 89, 0.30);
+}
+
+.btn-aura-outline-light {
+  background-color: transparent;
+  border: 1.5px solid rgba(248, 245, 236, 0.72);
+  color: var(--aura-ivory);
+  font-weight: 600;
+  padding: 0.72rem 1.4rem;
+  border-radius: 999px;
+  transition: background-color var(--aura-transition), color var(--aura-transition);
+}
+
+.btn-aura-outline-light:hover,
+.btn-aura-outline-light:focus {
+  background-color: rgba(248, 245, 236, 0.14);
+  color: var(--aura-white);
+}
+
+.btn-aura-outline-dark {
+  background-color: transparent;
+  border: 1.5px solid var(--aura-forest);
+  color: var(--aura-forest);
+  font-weight: 600;
+  padding: 0.72rem 1.4rem;
+  border-radius: 999px;
+  transition: background-color var(--aura-transition), color var(--aura-transition);
+}
+
+.btn-aura-outline-dark:hover,
+.btn-aura-outline-dark:focus {
+  background-color: var(--aura-forest);
+  color: var(--aura-white);
+}
+
+/* Sections & Surfaces */
+.aura-section {
+  padding: 4.5rem 0;
+}
+
+.aura-section-alt {
+  background-color: var(--aura-ivory-alt);
+}
+
+.aura-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--aura-forest);
+  background-color: var(--aura-sage-tint);
+  border: 1px solid rgba(115, 144, 114, 0.35);
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+}
+
+.aura-eyebrow-dark {
+  color: var(--aura-gold);
+  background-color: rgba(197, 160, 89, 0.14);
+  border-color: rgba(197, 160, 89, 0.35);
+}
+
+/* Hero Section */
+.aura-hero {
+  background: radial-gradient(circle at 85% 20%, rgba(115, 144, 114, 0.25), transparent 45%),
+              linear-gradient(135deg, var(--aura-forest-dark) 0%, var(--aura-forest) 58%, #184A39 100%);
+  color: var(--aura-ivory);
+  padding: 4.75rem 0 4.5rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.aura-hero h1 {
+  color: var(--aura-white);
+  font-weight: 800;
+  font-size: clamp(2rem, 3.8vw, 3.25rem);
+  line-height: 1.15;
+}
+
+.aura-hero-lead {
+  color: rgba(248, 245, 236, 0.90);
+  font-size: 1.1rem;
+  max-width: 58ch;
+}
+
+.aura-hero-visual {
+  position: relative;
+  border-radius: var(--aura-radius-lg);
+  overflow: hidden;
+  border: 1px solid rgba(197, 160, 89, 0.38);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.32);
+  background-color: var(--aura-forest-dark);
+}
+
+.aura-hero-visual img {
+  width: 100%;
+  height: auto;
+  display: block;
+  object-fit: cover;
+  aspect-ratio: 4 / 3;
+}
+
+.aura-hero-caption {
+  background: rgba(11, 36, 27, 0.90);
+  border-top: 1px solid rgba(197, 160, 89, 0.28);
+  padding: 0.85rem 1.15rem;
+  font-size: 0.85rem;
+  color: var(--aura-ivory);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+/* Page Header */
+.aura-page-header {
+  background: linear-gradient(135deg, var(--aura-forest-dark) 0%, var(--aura-forest) 100%);
+  color: var(--aura-ivory);
+  padding: 3.25rem 0;
+  border-bottom: 3px solid var(--aura-gold);
+}
+
+.aura-page-header h1 {
+  color: var(--aura-white);
+  font-weight: 800;
+  margin-bottom: 0.65rem;
+}
+
+.aura-page-header p {
+  color: rgba(248, 245, 236, 0.88);
+  max-width: 65ch;
+  margin-bottom: 0;
+}
+
+/* Cards */
+.aura-card {
+  background-color: var(--aura-white);
+  border: 1px solid var(--aura-border);
+  border-radius: var(--aura-radius-md);
+  box-shadow: var(--aura-shadow-sm);
+  transition: transform var(--aura-transition), box-shadow var(--aura-transition), border-color var(--aura-transition);
+}
+
+.aura-card-interactive:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--aura-shadow-md);
+  border-color: rgba(197, 160, 89, 0.55);
+}
+
+.aura-icon-badge {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.85rem;
+  background-color: var(--aura-sage-tint);
+  color: var(--aura-forest);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(18, 55, 42, 0.14);
+}
+
+/* Supply Chain Workflow Steps */
+.aura-workflow-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.aura-step-card {
+  position: relative;
+  background: var(--aura-white);
+  border: 1px solid var(--aura-border);
+  border-radius: var(--aura-radius-md);
+  padding: 1.25rem 1rem;
+  box-shadow: var(--aura-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.aura-step-num {
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 50%;
+  background: var(--aura-forest);
+  color: var(--aura-gold);
+  font-family: var(--aura-font-heading);
+  font-weight: 700;
+  font-size: 0.82rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 1199.98px) {
+  .aura-workflow-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767.98px) {
+  .aura-workflow-grid {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+}
+
+/* Status Badges */
+.aura-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+}
+
+.aura-status-success {
+  background: rgba(18, 55, 42, 0.12);
+  color: var(--aura-forest);
+}
+
+.aura-status-warning {
+  background: rgba(197, 160, 89, 0.25);
+  color: #5A410E;
+}
+
+.aura-status-danger {
+  background: rgba(180, 35, 24, 0.12);
+  color: #8A1C14;
+}
+
+.aura-status-info,
+.aura-status-neutral {
+  background: rgba(115, 144, 114, 0.18);
+  color: var(--aura-charcoal);
+}
+
+/* Forms */
+.aura-form-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--aura-forest);
+  margin-bottom: 0.4rem;
+}
+
+.aura-input,
+.form-control.aura-input,
+.form-select.aura-input {
+  border-radius: var(--aura-radius-sm);
+  border: 1.5px solid rgba(18, 55, 42, 0.22);
+  padding: 0.68rem 0.9rem;
+  background-color: var(--aura-white);
+  color: var(--aura-charcoal);
+  transition: border-color var(--aura-transition), box-shadow var(--aura-transition);
+}
+
+.aura-input:focus {
+  border-color: var(--aura-forest);
+  box-shadow: 0 0 0 0.2rem rgba(197, 160, 89, 0.28);
+}
+
+/* Notice & Empty States */
+.aura-notice {
+  background: rgba(197, 160, 89, 0.16);
+  border: 1px solid rgba(197, 160, 89, 0.55);
+  border-left: 4px solid var(--aura-gold);
+  border-radius: var(--aura-radius-sm);
+  padding: 0.9rem 1rem;
+  color: var(--aura-charcoal);
+}
+
+.aura-empty-state {
+  background: var(--aura-white);
+  border: 1.5px dashed rgba(115, 144, 114, 0.55);
+  border-radius: var(--aura-radius-md);
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+}
+
+/* Footer */
+.aura-footer {
+  background-color: var(--aura-forest-dark);
+  color: rgba(248, 245, 236, 0.85);
+  border-top: 3px solid var(--aura-gold);
+  padding: 3.5rem 0 2rem;
+}
+
+.aura-footer h2,
+.aura-footer h3 {
+  color: var(--aura-white);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.aura-footer a {
+  color: rgba(248, 245, 236, 0.82);
+  text-decoration: none;
+}
+
+.aura-footer a:hover {
+  color: var(--aura-gold);
+  text-decoration: underline;
+}
+
+/* Subtle reveal animation honoring prefers-reduced-motion */
+@media (prefers-reduced-motion: no-preference) {
+  .aura-fade-in {
+    animation: auraFadeUp 420ms ease-out both;
+  }
+
+  @keyframes auraFadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

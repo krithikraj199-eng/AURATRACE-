@@ -1,0 +1,55 @@
+<nav class="navbar navbar-expand-lg navbar-dark aura-navbar sticky-top" aria-label="Main navigation">
+  <div class="container">
+    <a class="aura-brand" href="{{ url_for('main.index') }}">
+      <img src="{{ url_for('static', filename='images/logo-mark.svg') }}" alt="" width="38" height="38">
+      <span>
+        <span class="aura-brand-title d-block">AURA TRACE</span>
+        <span class="aura-brand-sub">Botanical Provenance</span>
+      </span>
+    </a>
+
+    <button
+      class="navbar-toggler"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#auraMainNav"
+      aria-controls="auraMainNav"
+      aria-expanded="false"
+      aria-label="Toggle navigation menu"
+    >
+      <i data-lucide="menu" width="22" height="22" aria-hidden="true"></i>
+    </button>
+
+    <div class="collapse navbar-collapse" id="auraMainNav">
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1 mt-3 mt-lg-0">
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" href="{{ url_for('main.index') }}">Home</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.about' %}active{% endif %}" href="{{ url_for('main.about') }}">About</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.how_it_works' %}active{% endif %}" href="{{ url_for('main.how_it_works') }}">How It Works</a>
+        </li>
+        <li class="nav-item">
+          <a class="nav-link {% if request.endpoint == 'main.verify_product' %}active{% endif %}" href="{{ url_for('main.verify_product') }}">Verify Product</a>
+        </li>
+
+        {% if current_user is defined and current_user %}
+          <li class="nav-item">
+            <a class="nav-link" href="#">Dashboard</a>
+          </li>
+        {% else %}
+          <li class="nav-item ms-lg-2">
+            <a class="nav-link {% if request.endpoint == 'main.login' %}active{% endif %}" href="{{ url_for('main.login') }}">Login</a>
+          </li>
+          <li class="nav-item mt-2 mt-lg-0 ms-lg-1">
+            <a class="btn btn-aura-gold btn-sm px-3 py-2 {% if request.endpoint == 'main.register' %}active{% endif %}" href="{{ url_for('main.register') }}">
+              Register
+            </a>
+          </li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</nav>

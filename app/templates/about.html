@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import page_header, status_badge %}
+
+{% block title %}About — AURA TRACE{% endblock %}
+
+{% block content %}
+{{ page_header(
+  'About the Project',
+  'Restoring Verifiable Provenance to Ayurvedic Botanicals',
+  'Background, problem scope, engineering objectives, core stack, and technical boundaries of the AURA TRACE platform.'
+) }}
+
+<section class="aura-section">
+  <div class="container">
+    <div class="row g-4 align-items-center mb-5">
+      <div class="col-lg-6">
+        <span class="aura-eyebrow mb-3">Project Background</span>
+        <h2 class="h2 fw-bold mb-3">Why Traditional Herbal Supply Chains Need Verifiable Audits</h2>
+        <p class="text-muted">
+          Ayurvedic formulations rely on authentic medicinal plants harvested across diverse climates and supply networks. When batches change hands between collectors, transporters, processors, and manufacturers on paper logs or isolated spreadsheets, origin details are easily lost or altered.
+        </p>
+        <p class="text-muted mb-0">
+          <strong>AURA TRACE</strong> is an individual 25-day engineering project designed to connect geo-tagged botanical collection, laboratory quality gates, and multi-herb manufacturing records with tamper-evident blockchain anchors.
+        </p>
+      </div>
+      <div class="col-lg-6">
+        <div class="aura-card overflow-hidden">
+          <img
+            src="{{ url_for('static', filename='images/about-herbs.jpg') }}"
+            alt="Ayurvedic botanical samples and glass laboratory vials"
+            class="w-100 d-block"
+            style="aspect-ratio: 16 / 10; object-fit: cover;"
+          >
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4 mb-5">
+      <div class="col-md-6">
+        <div class="aura-card p-4 h-100">
+          <h3 class="h5 fw-bold mb-3 d-flex align-items-center gap-2">
+            <i data-lucide="alert-circle" width="20" height="20" class="text-warning" aria-hidden="true"></i>
+            Problems Addressed
+          </h3>
+          <ul class="small text-muted d-grid gap-2 mb-0 ps-3">
+            <li>Lack of verifiable geographical origin for wild-collected and cultivated herbs.</li>
+            <li>Disconnected custody logs where quantities or dates can be silently overwritten.</li>
+            <li>Difficulty confirming whether every herb in a multi-ingredient product passed QA testing.</li>
+            <li>Limited consumer visibility beyond static printed batch labels.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="aura-card p-4 h-100">
+          <h3 class="h5 fw-bold mb-3 d-flex align-items-center gap-2">
+            <i data-lucide="target" width="20" height="20" class="text-success" aria-hidden="true"></i>
+            Project Objectives &amp; Proposed Solution
+          </h3>
+          <ul class="small text-muted d-grid gap-2 mb-0 ps-3">
+            <li>Maintain a normalized 12-table MySQL 8.4 database for detailed operational records and stock bounds.</li>
+            <li>Anchor SHA-256 record fingerprints on-chain via Solidity smart contract <code>AuraTraceRegistry.sol</code>.</li>
+            <li>Enforce role-based permissions and reject uninspected or failed batches before manufacturing.</li>
+            <li>Provide public QR-based consumer verification powered by Python <code>qrcode</code> and Leaflet maps.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <div class="aura-card p-4 h-100">
+          <h3 class="h5 fw-bold mb-3">Core Technology Stack</h3>
+          <div class="row g-2 small">
+            <div class="col-sm-6"><strong>Backend:</strong> Python 3.11, Flask, Jinja2</div>
+            <div class="col-sm-6"><strong>Database:</strong> MySQL 8.4 LTS (InnoDB)</div>
+            <div class="col-sm-6"><strong>Blockchain:</strong> Solidity, Hardhat 3, Web3.py</div>
+            <div class="col-sm-6"><strong>Frontend:</strong> HTML5, CSS3, Bootstrap 5, Lucide</div>
+            <div class="col-sm-6"><strong>Mapping:</strong> Leaflet.js &amp; OpenStreetMap</div>
+            <div class="col-sm-6"><strong>Verification:</strong> Python <code>qrcode</code> &amp; SHA-256</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="aura-card p-4 h-100">
+          <div class="mb-2">{{ status_badge('Scope & Transparency', 'warning') }}</div>
+          <h3 class="h5 fw-bold mb-2">Technical Limitations</h3>
+          <p class="small text-muted mb-0">
+            This prototype runs against a local Hardhat Ethereum node rather than Ethereum mainnet. While blockchain hashes verify digital record integrity, physical herb authenticity still relies on honest initial capture and accredited laboratory inspection.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

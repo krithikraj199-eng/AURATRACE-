@@ -3,21 +3,32 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}AURA TRACE{% endblock %}</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
-  <nav class="navbar navbar-expand-lg navbar-dark bg-success">
-    <div class="container">
-      <a class="navbar-brand fw-bold" href="/">AURA TRACE</a>
-      <span class="navbar-text text-white-50">Ayurvedic Botanical Traceability</span>
-    </div>
-  </nav>
+  <title>{% block title %}AURA TRACE — From Roots to Remedies{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}AURA TRACE: Blockchain-powered botanical traceability platform for Ayurvedic herbs with GPS geo-tagging, quality verification, and QR consumer access.{% endblock %}">
 
-  <main class="container py-4">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auratrace.css') }}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body>
+  <a href="#main-content" class="aura-skip-link">Skip to main content</a>
+
+  {% include "partials/navbar.html" %}
+  {% include "partials/flash_messages.html" %}
+
+  <main id="main-content" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  {% include "partials/footer.html" %}
+
+  <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/lucide/lucide.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/auratrace.js') }}"></script>
+  {% block extra_js %}{% endblock %}
 </body>
 </html>

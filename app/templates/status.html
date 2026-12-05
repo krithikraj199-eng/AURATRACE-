@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import page_header, status_badge %}
+
+{% block title %}System Status — AURA TRACE{% endblock %}
+
+{% block content %}
+{{ page_header(
+  'Diagnostics',
+  'System Connectivity Status',
+  'Live local health telemetry for MySQL 8.4 (port 3307) and the Hardhat Ethereum JSON-RPC node (port 8545).'
+) }}
+
+<section class="aura-section">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-md-6">
+        <div class="aura-card p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold mb-0">MySQL 8.4 Database</h2>
+            {% if db_status.connected %}
+              {{ status_badge('Connected', 'success') }}
+            {% else %}
+              {{ status_badge('Disconnected', 'danger') }}
+            {% endif %}
+          </div>
+          {% if db_status.connected %}
+            <ul class="list-unstyled small mb-0 d-grid gap-2">
+              <li><strong>Database:</strong> {{ db_status.database }}</li>
+              <li><strong>Version:</strong> {{ db_status.version }}</li>
+              <li><strong>Port:</strong> {{ db_status.port }}</li>
+            </ul>
+          {% else %}
+            <p class="small text-danger mb-0">{{ db_status.error }}</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-md-6">
+        <div class="aura-card p-4 h-100">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 fw-bold mb-0">Ethereum / Hardhat RPC</h2>
+            {% if chain_status.connected %}
+              {{ status_badge('Connected', 'success') }}
+            {% else %}
+              {{ status_badge('Not Connected', 'warning') }}
+            {% endif %}
+          </div>
+          {% if chain_status.connected %}
+            <ul class="list-unstyled small mb-0 d-grid gap-2">
+              <li><strong>RPC URL:</strong> {{ chain_status.rpc_url }}</li>
+              <li><strong>Chain ID:</strong> {{ chain_status.chain_id }}</li>
+              <li><strong>Latest Block:</strong> {{ chain_status.block_number }}</li>
+              <li>
+                <strong>Contract Deployed:</strong>
+                {{ 'Yes' if chain_status.contract_deployed else 'No (redeploy required)' }}
+              </li>
+            </ul>
+          {% else %}
+            <p class="small text-muted mb-0">{{ chain_status.error }}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

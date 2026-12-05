@@ -18,20 +18,23 @@
 - Connected GitHub remote `origin` (`https://github.com/krithikraj199-eng/AURATRACE-.git`), configured permanent push workflow in `AGENTS.md`, and pushed initial `main` checkpoint (`c863c9a`).
 
 ## Day 4 — Solidity Smart Contract Development & Verification (Completed)
-- **Roadmap Update:** Moved blockchain foundation ahead to Day 4; frontend & auth development scheduled for Day 5 within the 25-day plan.
-- **Completed Tasks:**
-  - Designed and implemented `blockchain/contracts/AuraTraceRegistry.sol` with 6 operational roles (`Administrator`, `FarmerCollector`, `Transporter`, `Processor`, `QualityInspector`, `Manufacturer`), duplicate batch/event/product guards, custody ownership validation, quality-approval gating for manufacturing, multi-batch formulation support, append-only correction events (`appendCorrectionEvent`), `bytes32` SHA-256 hash verification, and public consumer read functions.
-  - Configured Hardhat 3 `localhost` network (`127.0.0.1:8545`, `chainId: 31337`, `viaIR: true`, `solc 0.8.39`).
-  - Wrote 20 comprehensive smart-contract tests in `blockchain/test/AuraTraceRegistry.ts` and deployment script `blockchain/scripts/deploy.ts`.
-  - Deployed `AuraTraceRegistry` locally to `0x5FbDB2315678afecb367f032d93F642f64180aa3` (tx `0xad240dad4d4f1efcff4f5e597467e22d91ca594fcdba3f1494a7c5de4aba7576`, block `1`, receipt status `1`, bytecode `11075` bytes), exported ABI to `app/contracts/AuraTraceRegistry.abi.json`, and updated `CONTRACT_ADDRESS` in `.env`.
-  - Enhanced `app/blockchain.py` with ABI loading, bytecode verification (`verify_contract_bytecode` for stale node detection), and `get_registry_contract()`.
-- **Files Created:** `blockchain/contracts/AuraTraceRegistry.sol`, `blockchain/test/AuraTraceRegistry.ts`, `blockchain/scripts/deploy.ts`, `app/contracts/AuraTraceRegistry.abi.json`, `tests/test_day4_web3.py`, `docs/BLOCKCHAIN_ARCHITECTURE.md`.
-- **Files Modified:** `blockchain/hardhat.config.ts`, `app/blockchain.py`, `docs/ARCHITECTURE.md`, `docs/PROJECT_PLAN_25_DAYS.md`, `docs/PROGRESS.md`, `README.md` (plus `.env` `CONTRACT_ADDRESS` updated locally, gitignored).
+- Updated roadmap (`docs/PROJECT_PLAN_25_DAYS.md`) to place blockchain foundation on Day 4 and frontend/auth on Days 5–6.
+- Built and tested `AuraTraceRegistry.sol` (`25 passing (3 solidity, 22 mocha)` including 20 AURA TRACE tests), deployed to `0x5FbDB2315678afecb367f032d93F642f64180aa3` (`chainId: 31337`), verified with `Web3.py` (`3/3` tests) and Day 3 regression tests (`6/6`), and pushed `cde69e6` to GitHub.
+
+## Day 5 — Premium Website & Frontend Development (Completed; Browser Visual Check Pending Remote Debugging)
+- **Design System & Local Offline Assets:**
+  - Created custom design system (`app/static/css/auratrace.css`) using Forest Green (`#12372A`), Sage Green (`#739072`), Ivory (`#F8F5EC`), Gold (`#C5A059`), Charcoal (`#202820`), White (`#FFFFFF`), Montserrat headings, and Inter body font with local fallbacks.
+  - Vendored Bootstrap `5.3.3` and Lucide `0.469.0` locally under `app/static/vendor/` and added custom SVG brand mark (`app/static/images/logo-mark.svg`) plus locally stored generated botanical imagery (`hero-botanical.jpg`, `about-herbs.jpg`).
+- **Reusable Jinja2 Components & Pages:**
+  - Created `partials/navbar.html`, `partials/footer.html`, `partials/flash_messages.html`, `components/macros.html`, and `base.html`.
+  - Built Home (`/`), About (`/about`), How It Works (`/how-it-works`), Login Preview (`/login`), Register Preview (`/register` excluding public administrator self-signup), Verify Product Preview (`/verify`), Help (`/help`), System Status (`/status`), and custom `404`/`500` error pages.
+- **Files Created:** `app/static/css/auratrace.css`, `app/static/js/auratrace.js`, `app/static/images/logo-mark.svg`, `app/static/images/hero-botanical.jpg`, `app/static/images/about-herbs.jpg`, `app/static/vendor/bootstrap/*`, `app/static/vendor/lucide/lucide.min.js`, `app/templates/components/macros.html`, `app/templates/partials/*`, `app/templates/about.html`, `app/templates/how_it_works.html`, `app/templates/login.html`, `app/templates/register.html`, `app/templates/verify.html`, `app/templates/help.html`, `app/templates/status.html`, `app/templates/errors/404.html`, `app/templates/errors/500.html`, `tests/test_day5_frontend.py`.
+- **Files Modified:** `app/__init__.py`, `app/routes/main.py`, `app/templates/base.html`, `app/templates/index.html`, `docs/PROGRESS.md`.
 - **Tests Performed & Actual Results:**
-  - `npx hardhat compile`: compiled `AuraTraceRegistry.sol` with `solc 0.8.39` (`exit code 0`).
-  - `npx hardhat test`: `25 passing (3 solidity, 22 mocha)` including all 20 `AuraTraceRegistry` tests (`821ms`).
-  - `.\venv\Scripts\python.exe -m unittest -v tests.test_day4_web3`: `Ran 3 tests in 0.226s - OK` (RPC `31337`, ABI, `11075` bytes bytecode, stale address detection, read-only calls, and controlled demo tx receipt `status=1`).
-  - `.\venv\Scripts\python.exe -m unittest -v tests.test_day3_database`: `Ran 6 tests in 5.920s - OK` (all Day 3 regression tests passed).
-  - Flask `/health`: returned HTTP `200` (`mysql.connected: true`, `blockchain.connected: true`, `contract_deployed: true`).
-- **Pending Issues:** Restarting the temporary Hardhat node clears in-memory state and requires re-running `deploy.ts` and updating `CONTRACT_ADDRESS` in `.env`. Flask authentication & MySQL-to-wallet mapping begin in upcoming phases.
-- **Next Milestone:** Day 5 — Frontend base UI (`Bootstrap 5` + Jinja2) and stakeholder registration/login module (awaiting user approval; local Git checkpoint committed, not pushed until requested).
+  - `tests.test_day5_frontend`: `5/5` passed (`/`..`/status` `200`, local static/vendor assets `200`, no admin self-signup, honest preview labels, custom `404`).
+  - `tests.test_day3_database`: `6/6` passed.
+  - `tests.test_day4_web3`: `3/3` passed (`11075` bytes bytecode on `31337`).
+  - `npx hardhat test`: `25 passing (3 solidity, 22 mocha)`.
+  - **Browser Testing:** Blocked — Chrome DevTools MCP could not connect because `DevToolsActivePort` was not found (`chrome://inspect/#remote-debugging` not enabled). No browser test results or screenshots were fabricated.
+- **Known Limitations:** Authentication forms (`/login`, `/register`) and `/verify` lookup are UI previews until Day 6+ backend wiring; visual browser viewport checks (`1440px`, `1024px`, `768px`, `390px`) and screenshots await Chrome remote debugging.
+- **Next Milestone:** Day 6 — Secure stakeholder registration, password hashing, login/logout sessions, and role-based access control (awaiting user approval).

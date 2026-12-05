@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import page_header, status_badge %}
+
+{% block title %}Stakeholder Registration — AURA TRACE{% endblock %}
+
+{% block content %}
+{{ page_header(
+  'Onboarding',
+  'Stakeholder Registration',
+  'Create a supply-chain actor profile for recording harvests, custody transfers, processing, lab inspections, or formulations.'
+) }}
+
+<section class="aura-section">
+  <div class="container">
+    <div class="row g-4 justify-content-center">
+      <div class="col-lg-7">
+        <div class="aura-card p-4 p-sm-5">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h4 fw-bold mb-0">Register Stakeholder Profile</h2>
+            {{ status_badge('UI Preview (Day 6 Auth)', 'warning') }}
+          </div>
+
+          <div class="aura-notice small mb-4">
+            <strong>Registration Pending (Day 6):</strong> Account creation, password hashing, and database persistence will be enabled on Day 6. Do not enter real production passwords here.
+          </div>
+
+          <form data-preview-form data-preview-notice="registerPreviewNotice" novalidate>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="regFullName" class="form-label aura-form-label">Full Name</label>
+                <input type="text" class="form-control aura-input" id="regFullName" name="full_name" placeholder="e.g. Aarav Nair" required>
+              </div>
+
+              <div class="col-md-6">
+                <label for="regEmail" class="form-label aura-form-label">Email Address</label>
+                <input type="email" class="form-control aura-input" id="regEmail" name="email" placeholder="name@organization.org" required>
+              </div>
+
+              <div class="col-md-6">
+                <label for="regRole" class="form-label aura-form-label">Stakeholder Role</label>
+                <select class="form-select aura-input" id="regRole" name="role" required>
+                  <option value="" selected disabled>Select your supply-chain role</option>
+                  <option value="farmer_collector">Farmer / Wild Collector</option>
+                  <option value="transporter">Transporter</option>
+                  <option value="processor">Processor</option>
+                  <option value="quality_inspector">Quality Inspector</option>
+                  <option value="manufacturer">Manufacturer</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label for="regOrg" class="form-label aura-form-label">Organization / Cooperative Name</label>
+                <input type="text" class="form-control aura-input" id="regOrg" name="organization_name" placeholder="Optional cooperative or lab name">
+              </div>
+
+              <div class="col-md-6">
+                <label for="regPassword" class="form-label aura-form-label">Password</label>
+                <div class="input-group">
+                  <input type="password" class="form-control aura-input" id="regPassword" name="password" placeholder="Minimum 8 characters" required>
+                  <button class="btn btn-outline-secondary" type="button" data-toggle-password="regPassword" aria-pressed="false" aria-label="Show password">
+                    <span data-toggle-label>Show</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="col-md-6">
+                <label for="regConfirmPassword" class="form-label aura-form-label">Confirm Password</label>
+                <div class="input-group">
+                  <input type="password" class="form-control aura-input" id="regConfirmPassword" name="confirm_password" placeholder="Re-enter password" required>
+                  <button class="btn btn-outline-secondary" type="button" data-toggle-password="regConfirmPassword" aria-pressed="false" aria-label="Show confirm password">
+                    <span data-toggle-label>Show</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-aura-primary w-100 mt-4 mb-3">
+              Submit Registration (Preview)
+            </button>
+
+            <div id="registerPreviewNotice" class="alert alert-info small d-none mb-3" tabindex="-1" role="status">
+              Registration preview only — no password was stored. Full database registration activates on Day 6.
+            </div>
+
+            <p class="small text-center text-muted mb-0">
+              Already registered? <a href="{{ url_for('main.login') }}" class="fw-semibold">Sign in here</a>.
+            </p>
+          </form>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="aura-card p-4 h-100">
+          <h3 class="h5 fw-bold mb-3">Registration Guidance</h3>
+          <ul class="small text-muted d-grid gap-3 mb-0 ps-3">
+            <li>
+              <strong>No Public Admin Sign-Up:</strong> Administrator accounts cannot be self-registered through this public form for security.
+            </li>
+            <li>
+              <strong>Consumers Do Not Register:</strong> Public QR product verification requires zero account creation.
+            </li>
+            <li>
+              <strong>Password Security (Day 6):</strong> Passwords will be hashed with salted PBKDF2/Werkzeug hashing and never stored in plain text.
+            </li>
+            <li>
+              <strong>Role Mapping:</strong> Your selected role aligns directly with the MySQL <code>users</code> schema and <code>AuraTraceRegistry.sol</code> permissions.
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

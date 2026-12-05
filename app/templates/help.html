@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import page_header %}
+
+{% block title %}Help & FAQ — AURA TRACE{% endblock %}
+
+{% block content %}
+{{ page_header(
+  'Consumer & User Guide',
+  'Help & Frequently Asked Questions',
+  'Clear answers on QR scanning, blockchain record verification, geo-tagging, laboratory testing, and verification boundaries.'
+) }}
+
+<section class="aura-section">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-md-6">
+        <article class="aura-card p-4 h-100">
+          <h2 class="h5 fw-bold mb-2 d-flex align-items-center gap-2">
+            <i data-lucide="qr-code" width="20" height="20" class="text-success" aria-hidden="true"></i>
+            How to Scan an AURA TRACE QR Code
+          </h2>
+          <p class="small text-muted mb-0">
+            Point any smartphone camera or QR scanner app at the label on a product package, or type the printed product batch code into the <a href="{{ url_for('main.verify_product') }}">Verify Product</a> page. No account or app download is required.
+          </p>
+        </article>
+      </div>
+
+      <div class="col-md-6">
+        <article class="aura-card p-4 h-100">
+          <h2 class="h5 fw-bold mb-2 d-flex align-items-center gap-2">
+            <i data-lucide="shield-check" width="20" height="20" class="text-success" aria-hidden="true"></i>
+            What Blockchain Verification Means
+          </h2>
+          <p class="small text-muted mb-0">
+            Every supply-chain record stored in MySQL is converted into a canonical SHA-256 cryptographic fingerprint and anchored on <code>AuraTraceRegistry.sol</code>. If anyone alters a record later, the recomputed hash will no longer match the on-chain commitment.
+          </p>
+        </article>
+      </div>
+
+      <div class="col-md-6">
+        <article class="aura-card p-4 h-100">
+          <h2 class="h5 fw-bold mb-2 d-flex align-items-center gap-2">
+            <i data-lucide="map-pin" width="20" height="20" class="text-success" aria-hidden="true"></i>
+            What Geo-Tagging Means
+          </h2>
+          <p class="small text-muted mb-0">
+            Geo-tagging captures the latitude, longitude, accuracy, and harvest region at collection time. AURA TRACE explicitly records whether coordinates came from live device GPS or manual entry for transparency.
+          </p>
+        </article>
+      </div>
+
+      <div class="col-md-6">
+        <article class="aura-card p-4 h-100">
+          <h2 class="h5 fw-bold mb-2 d-flex align-items-center gap-2">
+            <i data-lucide="flask-conical" width="20" height="20" class="text-success" aria-hidden="true"></i>
+            Why Laboratory Testing Remains Necessary
+          </h2>
+          <p class="small text-muted mb-0">
+            A blockchain cannot chemically test herbs. Qualified laboratory inspectors must still evaluate moisture, ash content, heavy metals, and microbial safety before approving a batch for formulation.
+          </p>
+        </article>
+      </div>
+
+      <div class="col-12">
+        <article class="aura-card p-4">
+          <h2 class="h5 fw-bold mb-2 d-flex align-items-center gap-2">
+            <i data-lucide="scale" width="20" height="20" class="text-warning" aria-hidden="true"></i>
+            Digital Record Integrity vs. Physical Product Authenticity
+          </h2>
+          <p class="small text-muted mb-0">
+            Blockchain verification proves that digital records have not been tampered with since they were anchored. Physical authenticity still depends on accurate initial data entry, sealed packaging, and preventing physical label duplication or substitution outside the digital system.
+          </p>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

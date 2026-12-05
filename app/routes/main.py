@@ -1,19 +1,61 @@
-"""Core initialization and health-check routes."""
+"""Public website and health-check routes for AURA TRACE."""
 
 from flask import Blueprint, jsonify, render_template
-from app.db import check_db_health
 from app.blockchain import check_blockchain_health
+from app.db import check_db_health
 
 main_bp = Blueprint("main", __name__)
 
 
 @main_bp.route("/")
 def index():
-    """Render the initial AURA TRACE system status page."""
+    """Render the AURA TRACE landing page."""
+    return render_template("index.html")
+
+
+@main_bp.route("/about")
+def about():
+    """Render the About AURA TRACE page."""
+    return render_template("about.html")
+
+
+@main_bp.route("/how-it-works")
+def how_it_works():
+    """Render the 8-step supply-chain and verification walkthrough."""
+    return render_template("how_it_works.html")
+
+
+@main_bp.route("/login")
+def login():
+    """Render the stakeholder login preview page (Day 6 auth pending)."""
+    return render_template("login.html")
+
+
+@main_bp.route("/register")
+def register():
+    """Render the stakeholder registration preview page (Day 6 auth pending)."""
+    return render_template("register.html")
+
+
+@main_bp.route("/verify")
+def verify_product():
+    """Render the consumer QR/batch verification interface."""
+    return render_template("verify.html")
+
+
+@main_bp.route("/help")
+def help_page():
+    """Render the consumer FAQ and verification help page."""
+    return render_template("help.html")
+
+
+@main_bp.route("/status")
+def system_status():
+    """Render the live MySQL 8.4 and Ethereum RPC diagnostic page."""
     db_status = check_db_health()
     chain_status = check_blockchain_health()
     return render_template(
-        "index.html",
+        "status.html",
         db_status=db_status,
         chain_status=chain_status,
     )
