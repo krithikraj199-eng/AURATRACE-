@@ -1,0 +1,147 @@
+{% extends "custody/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, batch_status_pill, tx_status_pill %}
+
+{% block title %}{{ custody_heading }} — AURA TRACE{% endblock %}
+{% block custody_heading %}{{ custody_heading }}{% endblock %}
+{% block custody_subheading %}{{ custody_subheading }}{% endblock %}
+
+{% block custody_main %}
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">{{ custody_heading }}</h2>
+      <span class="small text-muted">{{ listing.total_items }} matching transfer record(s)</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if current_user.role == 'administrator' %}
+        <span class="aura-status aura-status-info">Read-Only Administrator Oversight</span>
+      {% endif %}
+      {% if can_initiate %}
+        <a href="{{ url_for('custody.new_transfer') }}" class="btn btn-aura-primary btn-sm">
+          + Initiate Custody Transfer
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Direction Tabs & Search/Filter Toolbar -->
+  <div class="p-3 border-bottom bg-light">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div class="btn-group btn-group-sm" role="group" aria-label="Transfer direction views">
+        <a href="{{ url_for('custody.transfers_list', status=status_filter, search=search) }}"
+           class="btn {% if direction == 'all' %}btn-dark{% else %}btn-outline-dark{% endif %}">All</a>
+        <a href="{{ url_for('custody.incoming_transfers', status=status_filter, search=search) }}"
+           class="btn {% if direction == 'incoming' %}btn-dark{% else %}btn-outline-dark{% endif %}">Incoming</a>
+        <a href="{{ url_for('custody.outgoing_transfers', status=status_filter, search=search) }}"
+           class="btn {% if direction == 'outgoing' %}btn-dark{% else %}btn-outline-dark{% endif %}">Outgoing</a>
+      </div>
+    </div>
+
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label for="transferSearch" class="form-label small fw-semibold mb-1">Search Batch, Herb, Party, or Region</label>
+        <input
+          type="text"
+          id="transferSearch"
+          name="search"
+          class="form-control form-control-sm"
+          placeholder="e.g. AURA-2026, Ashwagandha, Wayanad"
+          value="{{ search }}"
+        >
+      </div>
+      <div class="col-md-4">
+        <label for="statusFilter" class="form-label small fw-semibold mb-1">Transfer Status</label>
+        <select id="statusFilter" name="status" class="form-select form-select-sm">
+          {% for st in allowed_statuses %}
+            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>
+              {{ 'All Statuses' if st == 'all' else st.replace('_', ' ').title() }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-aura-primary btn-sm flex-grow-1">Apply</button>
+        <a href="{{ url_for(request.endpoint) }}" class="btn btn-aura-outline-dark btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  {% if listing.transfers %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Batch &amp; Herb</th>
+            <th scope="col">Stage</th>
+            <th scope="col">From &rarr; To</th>
+            <th scope="col">Quantity</th>
+            <th scope="col">Handover Region</th>
+            <th scope="col">Status</th>
+            <th scope="col">Anchor</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in listing.transfers %}
+          <tr>
+            <td><code>#{{ t.transfer_id }}</code></td>
+            <td>
+              <code>{{ t.batch_code }}</code>
+              <span class="d-block small fw-semibold">{{ t.herb_name }}</span>
+            </td>
+            <td class="small">{{ stage_labels.get(t.transfer_stage, t.transfer_stage) }}</td>
+            <td class="small">
+              {{ t.from_name }} &rarr; <strong>{{ t.to_name }}</strong>
+              {% if t.transport_vehicle %}
+                <span class="d-block text-muted">Vehicle: {{ t.transport_vehicle }}</span>
+              {% endif %}
+            </td>
+            <td class="text-nowrap">{{ t.transferred_quantity }} {{ t.unit }}</td>
+            <td class="small">
+              {{ t.handover_region or 'Not set' }}
+              <span class="d-block text-muted">Method: {{ (t.location_capture_method or 'manual')|upper }}</span>
+            </td>
+            <td>{{ batch_status_pill(t.transfer_status) }}</td>
+            <td>{{ tx_status_pill(t.blockchain_status) }}</td>
+            <td>
+              <a href="{{ url_for('custody.transfer_detail', transfer_id=t.transfer_id) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">
+                {% if current_user.user_id == t.to_user_id and t.transfer_status in ('initiated', 'in_transit') %}
+                  Review / Decide
+                {% else %}
+                  View
+                {% endif %}
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if listing.total_pages > 1 %}
+    <nav class="p-3 border-top d-flex justify-content-between align-items-center" aria-label="Transfer pagination">
+      <span class="small text-muted">Page {{ listing.page }} of {{ listing.total_pages }}</span>
+      <ul class="pagination pagination-sm mb-0">
+        {% if listing.page > 1 %}
+        <li class="page-item">
+          <a class="page-link" href="{{ url_for(request.endpoint, page=listing.page - 1, status=status_filter, search=search) }}">Previous</a>
+        </li>
+        {% endif %}
+        {% if listing.page < listing.total_pages %}
+        <li class="page-item">
+          <a class="page-link" href="{{ url_for(request.endpoint, page=listing.page + 1, status=status_filter, search=search) }}">Next</a>
+        </li>
+        {% endif %}
+      </ul>
+    </nav>
+    {% endif %}
+  {% else %}
+    {{ empty_table_state(
+      'truck',
+      'No Custody Transfers Found',
+      'Matching two-party custody transfer requests or completed handovers will appear here.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

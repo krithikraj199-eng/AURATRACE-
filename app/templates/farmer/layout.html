@@ -81,6 +81,18 @@
                 Collection Locations
               </span>
             </a>
+            <a href="{{ url_for('custody.transfers_list') }}" class="aura-admin-nav-link">
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="truck" width="16" height="16" aria-hidden="true"></i>
+                Custody Transfers
+              </span>
+            </a>
+            <a href="{{ url_for('custody.new_transfer') }}" class="aura-admin-nav-link">
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="send" width="16" height="16" aria-hidden="true"></i>
+                Initiate Transfer
+              </span>
+            </a>
             <a href="{{ url_for('main.verify_product') }}" class="aura-admin-nav-link">
               <span class="d-inline-flex align-items-center gap-2">
                 <i data-lucide="shield-check" width="16" height="16" aria-hidden="true"></i>

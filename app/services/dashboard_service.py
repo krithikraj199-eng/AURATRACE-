@@ -127,6 +127,42 @@ def get_farmer_dashboard_data(user_id: int) -> dict[str, Any]:
         (user_id,),
     )
 
+    transfer_stats = fetch_one(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN transfer_status IN ('initiated', 'in_transit') THEN 1 ELSE 0 END), 0) AS pending_transfers,
+            COALESCE(SUM(CASE WHEN transfer_status = 'disputed' THEN 1 ELSE 0 END), 0) AS disputed_transfers,
+            COALESCE(SUM(CASE WHEN transfer_status = 'received' THEN 1 ELSE 0 END), 0) AS completed_transfers
+        FROM custody_transfers
+        WHERE from_user_id = %s OR to_user_id = %s
+        """,
+        (user_id, user_id),
+    ) or {}
+
+    recent_transfers = fetch_all(
+        """
+        SELECT
+            ct.transfer_id,
+            ct.transfer_status,
+            ct.transfer_stage,
+            ct.transferred_quantity,
+            ct.unit,
+            ct.handover_region,
+            ct.dispatch_time,
+            hb.batch_code,
+            h.herb_name,
+            u_to.full_name AS to_name
+        FROM custody_transfers ct
+        JOIN herb_batches hb ON hb.batch_id = ct.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u_to ON u_to.user_id = ct.to_user_id
+        WHERE ct.from_user_id = %s OR ct.to_user_id = %s
+        ORDER BY ct.dispatch_time DESC, ct.transfer_id DESC
+        LIMIT 5
+        """,
+        (user_id, user_id),
+    )
+
     return {
         "kpis": {
             "total_batches": int(batch_stats.get("total_batches") or 0),
@@ -136,10 +172,14 @@ def get_farmer_dashboard_data(user_id: int) -> dict[str, Any]:
             "total_collections": int(geo_stats.get("total_collections") or 0),
             "gps_count": int(geo_stats.get("gps_count") or 0),
             "manual_count": int(geo_stats.get("manual_count") or 0),
+            "pending_transfers": int(transfer_stats.get("pending_transfers") or 0),
+            "disputed_transfers": int(transfer_stats.get("disputed_transfers") or 0),
+            "completed_transfers": int(transfer_stats.get("completed_transfers") or 0),
         },
         "unit_summaries": unit_summaries,
         "recent_batches": recent_batches,
         "recent_collections": recent_collections,
+        "recent_transfers": recent_transfers,
     }
 
 
@@ -167,11 +207,14 @@ def get_transporter_dashboard_data(user_id: int) -> dict[str, Any]:
         """
         SELECT
             ct.transfer_id,
+            ct.from_user_id,
+            ct.to_user_id,
             hb.batch_code,
             h.herb_name,
             ct.transfer_stage,
             ct.transferred_quantity,
             ct.unit,
+            ct.handover_region,
             ct.transfer_status,
             ct.transport_vehicle,
             ct.dispatch_time,
@@ -190,9 +233,45 @@ def get_transporter_dashboard_data(user_id: int) -> dict[str, Any]:
         (user_id, user_id),
     )
 
+    pending_incoming = fetch_all(
+        """
+        SELECT
+            ct.transfer_id,
+            hb.batch_code,
+            h.herb_name,
+            ct.transferred_quantity,
+            ct.unit,
+            ct.handover_region,
+            ct.transport_vehicle,
+            ct.dispatch_time,
+            ct.transfer_status,
+            u_from.full_name AS from_name
+        FROM custody_transfers ct
+        JOIN herb_batches hb ON hb.batch_id = ct.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u_from ON u_from.user_id = ct.from_user_id
+        WHERE ct.to_user_id = %s
+          AND ct.transfer_status IN ('initiated', 'in_transit')
+        ORDER BY ct.dispatch_time DESC, ct.transfer_id DESC
+        LIMIT 6
+        """,
+        (user_id,),
+    )
+
     custody_batches = fetch_all(
         """
-        SELECT hb.batch_code, h.herb_name, hb.remaining_quantity, hb.unit, hb.batch_status
+        SELECT
+            hb.batch_id,
+            hb.batch_code,
+            h.herb_name,
+            hb.remaining_quantity,
+            hb.unit,
+            hb.batch_status,
+            EXISTS (
+                SELECT 1 FROM custody_transfers ct2
+                WHERE ct2.batch_id = hb.batch_id
+                  AND ct2.transfer_status IN ('initiated', 'in_transit', 'disputed')
+            ) AS has_open_transfer
         FROM herb_batches hb
         JOIN herbs h ON h.herb_id = hb.herb_id
         WHERE hb.current_custodian_id = %s
@@ -210,6 +289,7 @@ def get_transporter_dashboard_data(user_id: int) -> dict[str, Any]:
             "disputed_count": int(transfer_stats.get("disputed_count") or 0),
         },
         "recent_transfers": recent_transfers,
+        "pending_incoming": pending_incoming,
         "custody_batches": custody_batches,
     }
 
@@ -259,11 +339,45 @@ def get_processor_dashboard_data(user_id: int) -> dict[str, Any]:
 
     custody_batches = fetch_all(
         """
-        SELECT hb.batch_code, h.herb_name, hb.original_quantity, hb.processed_quantity, hb.remaining_quantity, hb.unit, hb.batch_status
+        SELECT
+            hb.batch_code,
+            h.herb_name,
+            hb.original_quantity,
+            hb.processed_quantity,
+            hb.remaining_quantity,
+            hb.unit,
+            hb.batch_status,
+            u_col.full_name AS collector_name
         FROM herb_batches hb
         JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u_col ON u_col.user_id = hb.collector_id
         WHERE hb.current_custodian_id = %s
         ORDER BY hb.updated_at DESC
+        LIMIT 6
+        """,
+        (user_id,),
+    )
+
+    pending_incoming = fetch_all(
+        """
+        SELECT
+            ct.transfer_id,
+            hb.batch_code,
+            h.herb_name,
+            ct.transferred_quantity,
+            ct.unit,
+            ct.handover_region,
+            ct.transport_vehicle,
+            ct.dispatch_time,
+            ct.transfer_status,
+            u_from.full_name AS from_name
+        FROM custody_transfers ct
+        JOIN herb_batches hb ON hb.batch_id = ct.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u_from ON u_from.user_id = ct.from_user_id
+        WHERE ct.to_user_id = %s
+          AND ct.transfer_status IN ('initiated', 'in_transit')
+        ORDER BY ct.dispatch_time DESC, ct.transfer_id DESC
         LIMIT 6
         """,
         (user_id,),
@@ -273,11 +387,13 @@ def get_processor_dashboard_data(user_id: int) -> dict[str, Any]:
     return {
         "kpis": {
             "custody_batches_count": int(custody_row.get("cnt") or 0),
+            "pending_incoming_count": len(pending_incoming),
             "total_runs": int(proc_stats.get("total_runs") or 0),
             "total_input_qty": _fmt_decimal(proc_stats.get("total_input_qty")),
             "total_output_qty": _fmt_decimal(proc_stats.get("total_output_qty")),
             "avg_moisture": f"{Decimal(str(avg_m)):.2f}%" if avg_m is not None else "N/A",
         },
+        "pending_incoming": pending_incoming,
         "recent_runs": recent_runs,
         "custody_batches": custody_batches,
     }
@@ -510,6 +626,41 @@ def get_admin_dashboard_data() -> dict[str, Any]:
         """
     )
 
+    custody_summary = fetch_one(
+        """
+        SELECT
+            COUNT(*) AS total_transfers,
+            COALESCE(SUM(CASE WHEN transfer_status IN ('initiated', 'in_transit') THEN 1 ELSE 0 END), 0) AS initiated_count,
+            COALESCE(SUM(CASE WHEN transfer_status = 'received' THEN 1 ELSE 0 END), 0) AS received_count,
+            COALESCE(SUM(CASE WHEN transfer_status = 'disputed' THEN 1 ELSE 0 END), 0) AS disputed_count,
+            COALESCE(SUM(CASE WHEN transfer_status = 'cancelled' THEN 1 ELSE 0 END), 0) AS cancelled_count
+        FROM custody_transfers
+        """
+    ) or {}
+
+    recent_transfers = fetch_all(
+        """
+        SELECT
+            ct.transfer_id,
+            ct.transfer_stage,
+            ct.transfer_status,
+            ct.transferred_quantity,
+            ct.unit,
+            ct.dispatch_time,
+            hb.batch_code,
+            h.herb_name,
+            u_from.full_name AS from_name,
+            u_to.full_name AS to_name
+        FROM custody_transfers ct
+        JOIN herb_batches hb ON hb.batch_id = ct.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u_from ON u_from.user_id = ct.from_user_id
+        JOIN users u_to ON u_to.user_id = ct.to_user_id
+        ORDER BY ct.dispatch_time DESC, ct.transfer_id DESC
+        LIMIT 6
+        """
+    )
+
     return {
         "kpis": {
             "total_users": int(user_stats.get("total_users") or 0),
@@ -523,11 +674,17 @@ def get_admin_dashboard_data() -> dict[str, Any]:
             "pending_txs": int(chain_tx_stats.get("pending_txs") or 0),
             "confirmed_txs": int(chain_tx_stats.get("confirmed_txs") or 0),
             "failed_txs": int(chain_tx_stats.get("failed_txs") or 0),
+            "total_transfers": int(custody_summary.get("total_transfers") or 0),
+            "initiated_transfers": int(custody_summary.get("initiated_count") or 0),
+            "received_transfers": int(custody_summary.get("received_count") or 0),
+            "disputed_transfers": int(custody_summary.get("disputed_count") or 0),
+            "cancelled_transfers": int(custody_summary.get("cancelled_count") or 0),
         },
         "pending_users_list": pending_users_list,
         "recent_audits": recent_audits,
         "recent_btx": recent_btx,
         "recent_batches": recent_batches,
+        "recent_transfers": recent_transfers,
         "db_health": check_db_health(),
         "chain_health": check_blockchain_health(),
     }

@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS `collection_records` (
 CREATE TABLE IF NOT EXISTS `custody_transfers` (
   `transfer_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `batch_id` BIGINT UNSIGNED NOT NULL,
+  `event_uuid` CHAR(36) NULL,
   `from_user_id` BIGINT UNSIGNED NOT NULL,
   `to_user_id` BIGINT UNSIGNED NOT NULL,
   `transfer_stage` ENUM(
@@ -155,22 +156,31 @@ CREATE TABLE IF NOT EXISTS `custody_transfers` (
   ) NOT NULL,
   `transferred_quantity` DECIMAL(12, 3) NOT NULL,
   `unit` ENUM('kg', 'g', 'ton') NOT NULL DEFAULT 'kg',
+  `handover_region` VARCHAR(160) NULL,
   `transfer_latitude` DECIMAL(10, 7) NULL,
   `transfer_longitude` DECIMAL(10, 7) NULL,
+  `location_accuracy_m` DECIMAL(10, 2) NULL,
   `location_capture_method` ENUM('gps', 'manual') NOT NULL DEFAULT 'manual',
+  `location_captured_at` DATETIME NULL,
   `transport_vehicle` VARCHAR(80) NULL,
   `dispatch_time` DATETIME NOT NULL,
   `received_time` DATETIME NULL,
-  `transfer_status` ENUM('initiated', 'in_transit', 'received', 'disputed') NOT NULL DEFAULT 'initiated',
+  `transfer_status` ENUM('initiated', 'in_transit', 'received', 'disputed', 'cancelled') NOT NULL DEFAULT 'initiated',
   `remarks` TEXT NULL,
+  `decision_reason` TEXT NULL,
+  `decided_by` BIGINT UNSIGNED NULL,
+  `decided_at` DATETIME NULL,
   `record_hash` CHAR(64) NULL,
+  `hash_schema_version` VARCHAR(16) NOT NULL DEFAULT '1.0',
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`transfer_id`),
+  UNIQUE KEY `uq_transfer_event_uuid` (`event_uuid`),
   KEY `idx_transfer_batch` (`batch_id`),
   KEY `idx_transfer_from` (`from_user_id`),
   KEY `idx_transfer_to` (`to_user_id`),
   KEY `idx_transfer_status` (`transfer_status`),
+  KEY `idx_transfer_decided_by` (`decided_by`),
   CONSTRAINT `fk_transfer_batch`
     FOREIGN KEY (`batch_id`) REFERENCES `herb_batches` (`batch_id`)
     ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -180,10 +190,14 @@ CREATE TABLE IF NOT EXISTS `custody_transfers` (
   CONSTRAINT `fk_transfer_to_user`
     FOREIGN KEY (`to_user_id`) REFERENCES `users` (`user_id`)
     ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT `fk_transfer_decided_by`
+    FOREIGN KEY (`decided_by`) REFERENCES `users` (`user_id`)
+    ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `chk_transfer_distinct_actors` CHECK (`from_user_id` <> `to_user_id`),
   CONSTRAINT `chk_transfer_qty_pos` CHECK (`transferred_quantity` > 0),
   CONSTRAINT `chk_transfer_lat` CHECK (`transfer_latitude` IS NULL OR `transfer_latitude` BETWEEN -90.0000000 AND 90.0000000),
-  CONSTRAINT `chk_transfer_lng` CHECK (`transfer_longitude` IS NULL OR `transfer_longitude` BETWEEN -180.0000000 AND 180.0000000)
+  CONSTRAINT `chk_transfer_lng` CHECK (`transfer_longitude` IS NULL OR `transfer_longitude` BETWEEN -180.0000000 AND 180.0000000),
+  CONSTRAINT `chk_transfer_accuracy` CHECK (`location_accuracy_m` IS NULL OR `location_accuracy_m` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 6. processing_records: Cleaning, drying, grinding, and extraction logs

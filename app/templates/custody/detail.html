@@ -1,0 +1,349 @@
+{% extends "custody/layout.html" %}
+{% from "components/dashboard_macros.html" import batch_status_pill, tx_status_pill %}
+
+{% block title %}Transfer #{{ detail.transfer.transfer_id }} — AURA TRACE{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+{% endblock %}
+{% block custody_heading %}Custody Transfer #{{ detail.transfer.transfer_id }}{% endblock %}
+{% block custody_subheading %}{{ detail.stage_label }} &bull; Batch {{ detail.transfer.batch_code }}{% endblock %}
+
+{% block custody_main %}
+{% set t = detail.transfer %}
+
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    &larr; Back to Custody Transfers
+  </a>
+  {% if detail.is_admin_readonly %}
+    <span class="aura-status aura-status-info">Read-Only Oversight View</span>
+  {% endif %}
+</div>
+
+<!-- Transfer Status & Parties Summary -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">
+        {{ t.herb_name }} <span class="small fst-italic fw-normal text-muted">({{ t.botanical_name }})</span>
+      </h2>
+      <span class="small text-muted">Batch Code: <code>{{ t.batch_code }}</code> &bull; Stage: {{ detail.stage_label }}</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="aura-status aura-status-success">Database Transfer</span>
+      {{ batch_status_pill(t.transfer_status) }}
+      {{ tx_status_pill(t.blockchain_status) }}
+    </div>
+  </div>
+
+  <div class="p-4">
+    <div class="row g-4 small">
+      <div class="col-md-6">
+        <h3 class="h6 fw-bold mb-3">Two-Party Handover Details</h3>
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Initiated By (Sender)</dt>
+            <dd class="mb-0 fw-semibold">
+              {{ t.from_name }} ({{ t.from_role.replace('_', ' ')|title }})
+              {% if t.from_org %}&mdash; {{ t.from_org }}{% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Designated Recipient</dt>
+            <dd class="mb-0 fw-semibold">
+              {{ t.to_name }} ({{ t.to_role.replace('_', ' ')|title }})
+              {% if t.to_org %}&mdash; {{ t.to_org }}{% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Live Current Batch Custodian</dt>
+            <dd class="mb-0">
+              <strong>{{ t.current_custodian_name }}</strong>
+              &bull; Batch Status: {{ batch_status_pill(t.batch_status) }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Transferred Whole-Batch Quantity</dt>
+            <dd class="mb-0 fw-semibold">{{ t.transferred_quantity }} {{ t.unit }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Transport Vehicle / Carrier</dt>
+            <dd class="mb-0">{{ t.transport_vehicle or 'Not specified' }}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="col-md-6">
+        <h3 class="h6 fw-bold mb-3">Timestamps &amp; Checkpoint Location</h3>
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Dispatched At (UTC)</dt>
+            <dd class="mb-0">{{ t.dispatch_time }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Accepted / Received At (UTC)</dt>
+            <dd class="mb-0">{{ t.received_time or 'Awaiting recipient acceptance' }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Handover Checkpoint Region</dt>
+            <dd class="mb-0 fw-semibold">{{ t.handover_region or 'Not recorded' }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Handover Coordinates &amp; Method</dt>
+            <dd class="mb-0">
+              {% if t.location_capture_method == 'gps' %}
+                <span class="aura-status aura-status-success me-1">Device-Captured (GPS)</span>
+              {% else %}
+                <span class="aura-status aura-status-warning me-1">MANUAL</span>
+              {% endif %}
+              {% if t.transfer_latitude is not none and t.transfer_longitude is not none %}
+                <code>{{ t.transfer_latitude }}, {{ t.transfer_longitude }}</code>
+                {% if t.location_capture_method == 'gps' and t.location_accuracy_m is not none %}
+                  <span class="text-muted ms-1">(&plusmn;{{ t.location_accuracy_m }} m)</span>
+                {% endif %}
+              {% else %}
+                <span class="text-muted">Coordinates not attached</span>
+              {% endif %}
+            </dd>
+          </div>
+          {% if t.remarks %}
+          <div>
+            <dt class="text-muted fw-normal">Dispatch Remarks</dt>
+            <dd class="mb-0 text-break">{{ t.remarks }}</dd>
+          </div>
+          {% endif %}
+          {% if t.decision_reason %}
+          <div>
+            <dt class="text-muted fw-normal">Decision / Dispute / Cancellation Reason</dt>
+            <dd class="mb-0 text-break">
+              <strong>{{ t.decision_reason }}</strong>
+              {% if t.decided_by_name %}
+                <span class="text-muted">({{ t.decided_by_name }} at {{ t.decided_at }})</span>
+              {% endif %}
+            </dd>
+          </div>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Interactive Decision Controls (Strict Two-Party Authorization) -->
+{% if detail.can_accept or detail.can_dispute or detail.can_cancel %}
+<div class="aura-dash-panel mb-4 border-primary">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Custody Action Required</h2>
+      <span class="small text-muted">Authorized participant decision controls</span>
+    </div>
+  </div>
+  <div class="p-4">
+    <div class="row g-3">
+      {% if detail.can_accept %}
+      <div class="col-md-6">
+        <div class="border rounded-3 p-3 h-100 bg-light">
+          <h3 class="h6 fw-bold text-success mb-2">Accept Custody Receipt</h3>
+          <p class="small text-muted mb-3">
+            Confirms physical delivery of <strong>{{ t.transferred_quantity }} {{ t.unit }}</strong>, transfers custody to your account, and generates a canonical SHA-256 fingerprint.
+          </p>
+          <form method="post" action="{{ url_for('custody.accept_transfer', transfer_id=t.transfer_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-2">
+              <label for="acceptNote" class="form-label small fw-semibold">Receipt Note (Optional)</label>
+              <input type="text" id="acceptNote" name="decision_reason" class="form-control form-control-sm" maxlength="500" placeholder="Seal intact and quantity verified">
+            </div>
+            <button type="submit" class="btn btn-aura-primary btn-sm w-100">
+              Accept Custody
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if detail.can_dispute %}
+      <div class="col-md-6">
+        <div class="border rounded-3 p-3 h-100 bg-light">
+          <h3 class="h6 fw-bold text-danger mb-2">Flag Custody Dispute</h3>
+          <p class="small text-muted mb-3">
+            Rejects handover receipt due to damaged seal, wrong quantity, or mismatch. Current custody stays unchanged.
+          </p>
+          <form method="post" action="{{ url_for('custody.dispute_transfer', transfer_id=t.transfer_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-2">
+              <label for="disputeReason" class="form-label small fw-semibold">Dispute Reason <span class="text-danger">*</span></label>
+              <input type="text" id="disputeReason" name="decision_reason" class="form-control form-control-sm" maxlength="500" minlength="5" placeholder="Describe discrepancy clearly (min 5 chars)" required>
+            </div>
+            <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+              Dispute Transfer
+            </button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if detail.can_cancel %}
+      <div class="col-12">
+        <div class="border rounded-3 p-3 bg-light">
+          <h3 class="h6 fw-bold mb-2">Cancel / Close Pending or Disputed Transfer</h3>
+          <p class="small text-muted mb-2">
+            Cancelling preserves the audit record and frees batch <code>{{ t.batch_code }}</code> so a corrected handover can be initiated.
+          </p>
+          <form method="post" action="{{ url_for('custody.cancel_transfer', transfer_id=t.transfer_id) }}" class="row g-2 align-items-end">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="col-md-8">
+              <label for="cancelReason" class="form-label small fw-semibold">Cancellation Reason <span class="text-danger">*</span></label>
+              <input type="text" id="cancelReason" name="decision_reason" class="form-control form-control-sm" maxlength="500" minlength="5" placeholder="Reason for closing this dispatch (min 5 chars)" required>
+            </div>
+            <div class="col-md-4">
+              <button type="submit" class="btn btn-outline-dark btn-sm w-100">Cancel Transfer</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Handover Checkpoint Map (Privacy-Gated for Wild-Harvested Species) -->
+{% if t.transfer_latitude is not none and t.transfer_longitude is not none %}
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Handover Checkpoint Map (Read-Only)</h2>
+      <span class="small text-muted">{{ t.handover_region }}</span>
+    </div>
+    {% if t.location_capture_method == 'gps' %}
+      <span class="aura-status aura-status-success">Device-Captured Location</span>
+    {% else %}
+      <span class="aura-status aura-status-warning">Manual Coordinates</span>
+    {% endif %}
+  </div>
+  <div class="p-4">
+    <div id="transferTileWarn" class="alert alert-light border py-2 px-3 small mb-3 d-none">
+      OpenStreetMap tiles could not load; stored coordinates remain shown above.
+    </div>
+
+    {% if detail.is_sensitive_wild %}
+      <div id="transferMapPrivacyGate" class="p-3 rounded-3 border bg-light small mb-3">
+        <strong class="d-block mb-1">Wild-Harvest Location Privacy Mode Active</strong>
+        <p class="text-muted mb-2">
+          External map tiles are withheld by default because this batch comes from a sensitive <strong>wild-harvested</strong> origin.
+        </p>
+        <button type="button" id="revealTransferMapBtn" class="btn btn-aura-outline-dark btn-sm">
+          Load Handover Map View
+        </button>
+      </div>
+    {% endif %}
+
+    <div
+      id="transferDetailMap"
+      class="aura-map-box aura-map-box-sm {% if detail.is_sensitive_wild %}d-none{% endif %}"
+      data-lat="{{ t.transfer_latitude }}"
+      data-lng="{{ t.transfer_longitude }}"
+      data-method="{{ t.location_capture_method }}"
+      data-accuracy="{{ t.location_accuracy_m if t.location_capture_method == 'gps' and t.location_accuracy_m is not none else '' }}"
+      data-batch-code="{{ t.batch_code }}"
+      data-sensitive-wild="{{ 'true' if detail.is_sensitive_wild else 'false' }}"
+      aria-label="Read-only handover checkpoint map"
+    ></div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Pending Blockchain Anchor & Complete Batch Custody Timeline -->
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <h2 class="h6 fw-bold mb-0">SHA-256 Handover Fingerprint</h2>
+        {{ tx_status_pill(t.blockchain_status) }}
+      </div>
+      <div class="p-4 small">
+        {% if t.transfer_status == 'received' and t.record_hash %}
+          <div class="alert alert-light border mb-3">
+            <strong>Status Distinction:</strong> Accepted in MySQL 8.4. Pending SHA-256 anchor queued for on-chain transaction submission on Days 15&ndash;16.
+          </div>
+          <dl class="d-grid gap-2 mb-0">
+            <div>
+              <dt class="text-muted fw-normal">Event UUID</dt>
+              <dd class="mb-0"><code class="text-break">{{ t.event_uuid }}</code></dd>
+            </div>
+            <div>
+              <dt class="text-muted fw-normal">Canonical SHA-256 Digest</dt>
+              <dd class="mb-0"><code class="text-break">{{ t.record_hash }}</code></dd>
+            </div>
+            <div>
+              <dt class="text-muted fw-normal">Deterministic Re-Hash Check</dt>
+              <dd class="mb-0">
+                {% if detail.hash_verified %}
+                  <span class="aura-status aura-status-success">Verified Match (v{{ t.hash_schema_version }})</span>
+                {% else %}
+                  <span class="aura-status aura-status-danger">Hash Mismatch</span>
+                {% endif %}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-muted fw-normal">Blockchain Transaction</dt>
+              <dd class="mb-0 text-muted">
+                {% if t.tx_hash %}
+                  <code class="text-break">{{ t.tx_hash }}</code> (Block #{{ t.block_number }})
+                {% else %}
+                  Pending wallet submission (Days 15&ndash;16)
+                {% endif %}
+              </dd>
+            </div>
+          </dl>
+        {% else %}
+          <p class="text-muted mb-0">
+            Canonical SHA-256 custody hash and pending blockchain anchor are generated <strong>only when the recipient accepts</strong> this transfer.
+          </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <div>
+          <h2 class="h6 fw-bold mb-0">Batch Custody Timeline</h2>
+          <span class="small text-muted">Chronological events recorded for batch {{ t.batch_code }}</span>
+        </div>
+      </div>
+      <div class="p-4">
+        <div class="d-grid gap-3">
+          {% for ev in detail.timeline %}
+          <div class="border-start border-4 {% if ev.status == 'disputed' %}border-danger{% elif ev.status == 'cancelled' %}border-secondary{% elif ev.status == 'initiated' %}border-warning{% else %}border-success{% endif %} ps-3 py-1">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <strong class="small">{{ ev.stage }}</strong>
+              <span class="small text-muted">{{ ev.timestamp }}</span>
+            </div>
+            <p class="small text-muted mb-0 mt-1">{{ ev.details }}</p>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/geolocation.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (window.AuraTraceGeo && document.getElementById("transferDetailMap")) {
+    window.AuraTraceGeo.initBatchDetailMap({
+      mapId: "transferDetailMap",
+      privacyGateId: "transferMapPrivacyGate",
+      revealBtnId: "revealTransferMapBtn",
+      tileWarnId: "transferTileWarn",
+    });
+  }
+});
+</script>
+{% endblock %}

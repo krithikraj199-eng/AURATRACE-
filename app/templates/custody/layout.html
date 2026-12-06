@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "components/dashboard_macros.html" import batch_status_pill, tx_status_pill %}
+
+{% block content %}
+<section class="py-4">
+  <div class="container-xxl">
+    <!-- Custody Transfer Hero Header -->
+    <div class="aura-dash-hero mb-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <span class="aura-eyebrow aura-eyebrow-hero mb-2">Supply Chain Custody &amp; Logistics</span>
+          <h1>{% block custody_heading %}Custody Transfers{% endblock %}</h1>
+          <p class="small aura-text-ivory-soft mb-0">
+            {% block custody_subheading %}Two-party verified batch handovers between collectors, transporters, and processors.{% endblock %}
+          </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="aura-indicator-pill">
+            <i data-lucide="truck" width="14" height="14" class="text-warning" aria-hidden="true"></i>
+            {{ current_user.full_name }} ({{ current_user.role.replace('_', ' ')|title }})
+          </span>
+          <a href="{{ dashboard_home_url }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+            Role Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Forest-Green Sidebar Navigation -->
+      <aside class="col-lg-3" aria-label="Custody Navigation">
+        <div class="aura-admin-sidebar mb-4">
+          <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-light border-opacity-10">
+            <span class="small fw-semibold text-uppercase tracking-wide">Custody Menu</span>
+            <span class="badge bg-warning text-dark">Handover</span>
+          </div>
+
+          <nav class="d-grid gap-2" aria-label="Custody Links">
+            <a href="{{ dashboard_home_url }}" class="aura-admin-nav-link">
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="layout-dashboard" width="16" height="16" aria-hidden="true"></i>
+                Role Dashboard
+              </span>
+            </a>
+
+            <a
+              href="{{ url_for('custody.transfers_list') }}"
+              class="aura-admin-nav-link {% if custody_section == 'all' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="repeat" width="16" height="16" aria-hidden="true"></i>
+                All Transfers
+              </span>
+            </a>
+
+            <a
+              href="{{ url_for('custody.incoming_transfers') }}"
+              class="aura-admin-nav-link {% if custody_section == 'incoming' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="inbox" width="16" height="16" aria-hidden="true"></i>
+                Incoming Requests
+              </span>
+            </a>
+
+            <a
+              href="{{ url_for('custody.outgoing_transfers') }}"
+              class="aura-admin-nav-link {% if custody_section == 'outgoing' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="send" width="16" height="16" aria-hidden="true"></i>
+                Outgoing Dispatches
+              </span>
+            </a>
+
+            {% if current_user.role in ('farmer_collector', 'transporter') %}
+            <a
+              href="{{ url_for('custody.new_transfer') }}"
+              class="aura-admin-nav-link {% if custody_section == 'new' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="plus-circle" width="16" height="16" aria-hidden="true"></i>
+                Initiate Transfer
+              </span>
+            </a>
+            {% endif %}
+
+            {% if current_user.role == 'farmer_collector' %}
+            <a href="{{ url_for('farmer.batches_directory') }}" class="aura-admin-nav-link">
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="package" width="16" height="16" aria-hidden="true"></i>
+                My Herb Batches
+              </span>
+            </a>
+            {% endif %}
+          </nav>
+
+          <hr class="border-light border-opacity-25 my-3">
+
+          <div class="small aura-text-ivory-soft">
+            <strong class="d-block text-white mb-1">Two-Party Handover Rule</strong>
+            <p class="mb-2">
+              Custody changes <strong>only</strong> after the designated recipient explicitly clicks <strong>Accept Custody</strong>.
+            </p>
+            <p class="mb-0">
+              Accepted handovers record a canonical SHA-256 fingerprint and queue a <code>pending</code> anchor for on-chain submission on Days 15&ndash;16.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <div class="col-lg-9">
+        {% block custody_main %}{% endblock %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

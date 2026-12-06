@@ -2,20 +2,28 @@
 {% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
 
 {% block dashboard_upcoming %}
+<div class="d-grid gap-2 mb-2">
+  <a href="{{ url_for('custody.incoming_transfers') }}" class="btn btn-aura-primary btn-sm">
+    Incoming Receipts ({{ data.kpis.pending_incoming_count }})
+  </a>
+  <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    Custody Transfer History
+  </a>
+</div>
 <div class="aura-action-tile">
   <strong class="d-block">Log Drying / Extraction</strong>
-  <span class="text-muted">Scheduled for Days 11&ndash;12</span>
+  <span class="text-muted">Scheduled for Days 12&ndash;13</span>
 </div>
 <div class="aura-action-tile">
   <strong class="d-block">Submit Batch for QA</strong>
-  <span class="text-muted">Scheduled for Days 11&ndash;12</span>
+  <span class="text-muted">Scheduled for Days 12&ndash;13</span>
 </div>
 {% endblock %}
 
 {% block dashboard_main %}
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-xl-3">
-    {{ kpi_card('package', 'Batches in Custody', data.kpis.custody_batches_count, 'Ready for processing') }}
+    {{ kpi_card('package', 'Batches in Custody', data.kpis.custody_batches_count, 'Incoming pending: ' ~ data.kpis.pending_incoming_count) }}
   </div>
   <div class="col-sm-6 col-xl-3">
     {{ kpi_card('settings', 'Processing Runs', data.kpis.total_runs, 'Recorded operations') }}
@@ -26,6 +34,63 @@
   <div class="col-sm-6 col-xl-3">
     {{ kpi_card('droplets', 'Avg Post Moisture', data.kpis.avg_moisture, 'Across logged runs') }}
   </div>
+</div>
+
+<!-- Incoming Transporter Handovers -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Incoming Custody Deliveries</h2>
+      <span class="small text-muted">Transporter handoffs awaiting facility verification &amp; receipt</span>
+    </div>
+    <a href="{{ url_for('custody.incoming_transfers') }}" class="btn btn-aura-outline-dark btn-sm">View Incoming</a>
+  </div>
+  {% if data.pending_incoming %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Batch &amp; Herb</th>
+            <th scope="col">Transporter</th>
+            <th scope="col">Quantity</th>
+            <th scope="col">Vehicle &amp; Hub</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in data.pending_incoming %}
+          <tr>
+            <td><code>#{{ req.transfer_id }}</code></td>
+            <td>
+              <code>{{ req.batch_code }}</code>
+              <span class="d-block small fw-semibold">{{ req.herb_name }}</span>
+            </td>
+            <td class="small">{{ req.from_name }}</td>
+            <td class="text-nowrap">{{ req.transferred_quantity }} {{ req.unit }}</td>
+            <td class="small">
+              {{ req.handover_region or 'Not recorded' }}
+              {% if req.transport_vehicle %}
+                <span class="d-block text-muted">{{ req.transport_vehicle }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{{ url_for('custody.transfer_detail', transfer_id=req.transfer_id) }}" class="btn btn-aura-primary btn-sm text-nowrap">
+                Accept / Dispute
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state(
+      'inbox',
+      'No Pending Transporter Deliveries',
+      'Incoming herb shipments dispatched to your processing facility will appear here.'
+    ) }}
+  {% endif %}
 </div>
 
 <div class="aura-dash-panel mb-4">
@@ -76,6 +141,7 @@
 <div class="aura-dash-panel">
   <div class="aura-dash-panel-header">
     <h2 class="h5 fw-bold mb-0">Batches Currently in Facility Custody</h2>
+    <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">Custody History</a>
   </div>
   {% if data.custody_batches %}
     <div class="table-responsive">
@@ -84,6 +150,7 @@
           <tr>
             <th scope="col">Batch Code</th>
             <th scope="col">Herb</th>
+            <th scope="col">Origin Collector</th>
             <th scope="col">Original / Processed / Remaining</th>
             <th scope="col">Status</th>
           </tr>
@@ -93,6 +160,7 @@
           <tr>
             <td><code>{{ b.batch_code }}</code></td>
             <td>{{ b.herb_name }}</td>
+            <td class="small">{{ b.collector_name }}</td>
             <td>{{ b.original_quantity }} / {{ b.processed_quantity }} / {{ b.remaining_quantity }} {{ b.unit }}</td>
             <td>{{ batch_status_pill(b.batch_status) }}</td>
           </tr>

@@ -1,0 +1,321 @@
+{% extends "custody/layout.html" %}
+
+{% block title %}Initiate Custody Transfer — AURA TRACE{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+{% endblock %}
+{% block custody_heading %}Initiate Custody Transfer{% endblock %}
+{% block custody_subheading %}Stage: {{ stage_label }} (Whole-Batch Two-Party Handover){% endblock %}
+
+{% block custody_main %}
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Dispatch Herb Batch to {{ target_role.replace('_', ' ')|title }}</h2>
+      <span class="small text-muted">Custody remains with you until the selected recipient explicitly accepts</span>
+    </div>
+    <span class="aura-status aura-status-info">{{ stage_label }}</span>
+  </div>
+
+  <div class="p-4">
+    {% if not eligible_batches %}
+      <div class="alert alert-warning mb-3 small">
+        <strong>No Eligible Batches Available:</strong> You do not currently hold any batch eligible for
+        <code>{{ transfer_stage }}</code> without an already open or disputed transfer.
+      </div>
+      <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">
+        &larr; Back to Custody Transfers
+      </a>
+    {% elif not recipients %}
+      <div class="alert alert-warning mb-3 small">
+        <strong>No Approved Recipients Available:</strong> There are currently no active, administrator-approved
+        <strong>{{ target_role.replace('_', ' ')|title }}</strong> accounts to receive this handover.
+      </div>
+      <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">
+        &larr; Back to Custody Transfers
+      </a>
+    {% else %}
+      <form method="post" action="{{ url_for('custody.new_transfer') }}" id="custodyTransferForm" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="submission_token" value="{{ submission_token }}">
+        <input type="hidden" id="captureMethodInput" name="location_capture_method" value="{{ form_data.get('location_capture_method', 'manual') }}">
+        <input type="hidden" id="capturedAtInput" name="location_captured_at" value="{{ form_data.get('location_captured_at', '') }}">
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <label for="batchSelect" class="form-label small fw-semibold">
+              Eligible Batch in Your Custody <span class="text-danger">*</span>
+            </label>
+            <select id="batchSelect" name="batch_id" class="form-select" required>
+              <option value="">-- Select Herb Batch --</option>
+              {% for b in eligible_batches %}
+              <option
+                value="{{ b.batch_id }}"
+                data-qty="{{ b.remaining_quantity }}"
+                data-unit="{{ b.unit }}"
+                data-wild="{{ 'true' if b.collection_type == 'wild_harvested' else 'false' }}"
+                {% if (form_data.get('batch_id')|string) == (b.batch_id|string) %}selected{% endif %}
+              >
+                {{ b.batch_code }} — {{ b.herb_name }} ({{ b.remaining_quantity }} {{ b.unit }})
+              </option>
+              {% endfor %}
+            </select>
+            <div id="wildPrivacyNotice" class="form-text text-warning fw-semibold d-none">
+              Wild-harvested batch selected: protect habitat privacy by using neutral logistics hub coordinates.
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <label for="recipientSelect" class="form-label small fw-semibold">
+              Approved {{ target_role.replace('_', ' ')|title }} Recipient <span class="text-danger">*</span>
+            </label>
+            <select id="recipientSelect" name="to_user_id" class="form-select" required>
+              <option value="">-- Select Approved {{ target_role.replace('_', ' ')|title }} --</option>
+              {% for u in recipients %}
+              <option
+                value="{{ u.user_id }}"
+                {% if (form_data.get('to_user_id')|string) == (u.user_id|string) %}selected{% endif %}
+              >
+                {{ u.full_name }}{% if u.organization_name %} ({{ u.organization_name }}){% endif %}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-sm-6 col-md-4">
+            <label for="transferredQtyInput" class="form-label small fw-semibold">
+              Whole-Batch Transfer Quantity <span class="text-danger">*</span>
+            </label>
+            <input
+              type="text"
+              id="transferredQtyInput"
+              name="transferred_quantity"
+              class="form-control bg-light"
+              value="{{ form_data.get('transferred_quantity', '') }}"
+              readonly
+            >
+          </div>
+
+          <div class="col-sm-6 col-md-2">
+            <label for="transferUnitInput" class="form-label small fw-semibold">Unit</label>
+            <input
+              type="text"
+              id="transferUnitInput"
+              name="unit"
+              class="form-control bg-light"
+              value="{{ form_data.get('unit', '') }}"
+              readonly
+            >
+          </div>
+
+          <div class="col-md-6">
+            <label for="vehicleInput" class="form-label small fw-semibold">
+              Transport Vehicle / Carrier ID <span class="text-danger">*</span>
+            </label>
+            <input
+              type="text"
+              id="vehicleInput"
+              name="transport_vehicle"
+              class="form-control"
+              maxlength="80"
+              placeholder="e.g. KL-12-AT-4092 (Insulated Van)"
+              value="{{ form_data.get('transport_vehicle', '') }}"
+              required
+            >
+          </div>
+
+          <div class="col-12">
+            <label for="remarksInput" class="form-label small fw-semibold">Dispatch Notes / Packaging Condition (Optional)</label>
+            <textarea
+              id="remarksInput"
+              name="remarks"
+              class="form-control"
+              rows="2"
+              maxlength="500"
+              placeholder="Moisture-sealed jute sacks, seal number, or handling instructions..."
+            >{{ form_data.get('remarks', '') }}</textarea>
+          </div>
+        </div>
+
+        <!-- Geolocation Handover Section -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h3 class="h6 fw-bold mb-0">Handover Checkpoint Location (Leaflet + OpenStreetMap)</h3>
+              <span class="small text-muted">Capture browser GPS or select checkpoint coordinates manually on the map</span>
+            </div>
+            <span id="captureMethodBadge" class="aura-status aura-status-warning">Manual Location Entry</span>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <button type="button" id="captureGpsBtn" class="btn btn-aura-outline-dark btn-sm">
+              <i data-lucide="crosshair" width="14" height="14" class="me-1" aria-hidden="true"></i>
+              Use My Current Location
+            </button>
+            <span class="small text-muted">Click map or drag marker to refine checkpoint manually.</span>
+          </div>
+
+          <div id="geoStatusBox" class="d-none" role="status" aria-live="polite"></div>
+          <div id="accuracyInfoBox" class="alert alert-light border py-2 px-3 small mb-3 d-none"></div>
+          <div id="poorAccuracyWarnBox" class="alert alert-warning py-2 px-3 small mb-3 d-none">
+            <strong>Low Accuracy (&gt; 100 m):</strong> Try recapturing outdoors or pick exact checkpoint coordinates manually.
+          </div>
+          <div id="mapTileWarnBox" class="alert alert-light border py-2 px-3 small mb-3 d-none">
+            OpenStreetMap tiles could not load; manual coordinate entry and region name still work cleanly.
+          </div>
+
+          <div class="mb-3">
+            <div id="handoverPickerMap" class="aura-map-box" aria-label="Interactive handover checkpoint map"></div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-12">
+              <label for="handoverRegionInput" class="form-label small fw-semibold">
+                Handover Checkpoint Region / Hub <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="handoverRegionInput"
+                name="handover_region"
+                class="form-control"
+                maxlength="160"
+                placeholder="e.g. Kalpetta Spice Logistics Hub, Wayanad"
+                value="{{ form_data.get('handover_region', '') }}"
+                required
+              >
+            </div>
+
+            <div class="col-sm-6 col-md-4">
+              <label for="latitudeInput" class="form-label small fw-semibold">Latitude (-90 to 90)</label>
+              <input
+                type="number"
+                id="latitudeInput"
+                name="transfer_latitude"
+                class="form-control"
+                step="0.0000001"
+                min="-90"
+                max="90"
+                placeholder="e.g. 11.6103000"
+                value="{{ form_data.get('transfer_latitude', '') }}"
+              >
+            </div>
+
+            <div class="col-sm-6 col-md-4">
+              <label for="longitudeInput" class="form-label small fw-semibold">Longitude (-180 to 180)</label>
+              <input
+                type="number"
+                id="longitudeInput"
+                name="transfer_longitude"
+                class="form-control"
+                step="0.0000001"
+                min="-180"
+                max="180"
+                placeholder="e.g. 76.0825000"
+                value="{{ form_data.get('transfer_longitude', '') }}"
+              >
+            </div>
+
+            <div class="col-md-4">
+              <label for="accuracyInput" class="form-label small fw-semibold">Estimated Accuracy (m)</label>
+              <input
+                type="number"
+                id="accuracyInput"
+                name="location_accuracy_m"
+                class="form-control bg-light"
+                step="0.01"
+                value="{{ form_data.get('location_accuracy_m', '') }}"
+                readonly
+              >
+            </div>
+
+            <div class="col-12 d-none" id="gpsConfirmGroup">
+              <div class="form-check">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="gpsConfirmCheckbox"
+                  name="gps_confirmed"
+                  value="1"
+                  {% if form_data.get('gps_confirmed') %}checked{% endif %}
+                >
+                <label class="form-check-label small fw-semibold" for="gpsConfirmCheckbox">
+                  I confirm the device-captured coordinates match this custody handover checkpoint.
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark">Cancel</a>
+          <button type="submit" id="submitTransferBtn" class="btn btn-aura-primary">
+            Initiate Custody Transfer
+          </button>
+        </div>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/geolocation.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const batchSelect = document.getElementById("batchSelect");
+  const qtyInput = document.getElementById("transferredQtyInput");
+  const unitInput = document.getElementById("transferUnitInput");
+  const wildNotice = document.getElementById("wildPrivacyNotice");
+  const form = document.getElementById("custodyTransferForm");
+  const submitBtn = document.getElementById("submitTransferBtn");
+
+  function syncSelectedBatch() {
+    if (!batchSelect || !qtyInput || !unitInput) return;
+    const opt = batchSelect.options[batchSelect.selectedIndex];
+    if (opt && opt.value) {
+      qtyInput.value = opt.getAttribute("data-qty") || "";
+      unitInput.value = opt.getAttribute("data-unit") || "";
+      if (wildNotice) {
+        wildNotice.classList.toggle("d-none", opt.getAttribute("data-wild") !== "true");
+      }
+    } else {
+      qtyInput.value = "";
+      unitInput.value = "";
+      if (wildNotice) wildNotice.classList.add("d-none");
+    }
+  }
+
+  if (batchSelect) {
+    batchSelect.addEventListener("change", syncSelectedBatch);
+    syncSelectedBatch();
+  }
+
+  if (window.AuraTraceGeo && document.getElementById("handoverPickerMap")) {
+    window.AuraTraceGeo.initCollectionPicker({
+      mapId: "handoverPickerMap",
+      latId: "latitudeInput",
+      lngId: "longitudeInput",
+      accId: "accuracyInput",
+      methodId: "captureMethodInput",
+      capturedAtId: "capturedAtInput",
+      captureBtnId: "captureGpsBtn",
+      badgeId: "captureMethodBadge",
+      statusBoxId: "geoStatusBox",
+      accuracyInfoId: "accuracyInfoBox",
+      accuracyWarnId: "poorAccuracyWarnBox",
+      tileWarnId: "mapTileWarnBox",
+      gpsConfirmGroupId: "gpsConfirmGroup",
+      gpsConfirmCheckboxId: "gpsConfirmCheckbox",
+    });
+  }
+
+  if (form && submitBtn) {
+    form.addEventListener("submit", function () {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Initiating Transfer...";
+    });
+  }
+});
+</script>
+{% endblock %}

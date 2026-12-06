@@ -2,13 +2,16 @@
 {% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
 
 {% block dashboard_upcoming %}
-<div class="aura-action-tile">
-  <strong class="d-block">Confirm Custody Receipt</strong>
-  <span class="text-muted">Scheduled for Days 11&ndash;12</span>
-</div>
-<div class="aura-action-tile">
-  <strong class="d-block">Dispatch to Processor / QA</strong>
-  <span class="text-muted">Scheduled for Days 11&ndash;12</span>
+<div class="d-grid gap-2 mb-2">
+  <a href="{{ url_for('custody.incoming_transfers') }}" class="btn btn-aura-primary btn-sm">
+    Incoming Requests ({{ data.kpis.active_incoming }})
+  </a>
+  <a href="{{ url_for('custody.new_transfer') }}" class="btn btn-aura-outline-dark btn-sm">
+    Handover to Processor
+  </a>
+  <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    All Custody Transfers
+  </a>
 </div>
 {% endblock %}
 
@@ -28,13 +31,68 @@
   </div>
 </div>
 
+<!-- Pending Incoming Requests Requiring Transporter Acceptance or Dispute -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Incoming Custody Requests</h2>
+      <span class="small text-muted">Review dispatch details and confirm physical receipt before custody shifts</span>
+    </div>
+    <a href="{{ url_for('custody.incoming_transfers') }}" class="btn btn-aura-outline-dark btn-sm">View Incoming</a>
+  </div>
+  {% if data.pending_incoming %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Batch &amp; Herb</th>
+            <th scope="col">Sender</th>
+            <th scope="col">Quantity</th>
+            <th scope="col">Checkpoint</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in data.pending_incoming %}
+          <tr>
+            <td><code>#{{ req.transfer_id }}</code></td>
+            <td>
+              <code>{{ req.batch_code }}</code>
+              <span class="d-block small fw-semibold">{{ req.herb_name }}</span>
+            </td>
+            <td class="small">{{ req.from_name }}</td>
+            <td class="text-nowrap">{{ req.transferred_quantity }} {{ req.unit }}</td>
+            <td class="small">{{ req.handover_region or 'Not recorded' }}</td>
+            <td>
+              <a href="{{ url_for('custody.transfer_detail', transfer_id=req.transfer_id) }}" class="btn btn-aura-primary btn-sm text-nowrap">
+                Accept / Dispute
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state(
+      'inbox',
+      'No Pending Incoming Custody Requests',
+      'New collector dispatches assigned to you will appear here for receipt confirmation.'
+    ) }}
+  {% endif %}
+</div>
+
 <div class="aura-dash-panel mb-4">
   <div class="aura-dash-panel-header">
     <div>
       <h2 class="h5 fw-bold mb-0">Recent Custody Transfers</h2>
       <span class="small text-muted">Append-only transport handoffs involving your account</span>
     </div>
-    <span class="aura-status aura-status-info">{{ data.recent_transfers|length }} shown</span>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="aura-status aura-status-info">{{ data.recent_transfers|length }} shown</span>
+      <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">View All</a>
+    </div>
   </div>
 
   {% if data.recent_transfers %}
@@ -48,6 +106,7 @@
             <th scope="col">From &rarr; To</th>
             <th scope="col">Quantity</th>
             <th scope="col">Status</th>
+            <th scope="col">Details</th>
           </tr>
         </thead>
         <tbody>
@@ -59,6 +118,9 @@
             <td>{{ row.from_name }} &rarr; {{ row.to_name }}</td>
             <td>{{ row.transferred_quantity }} {{ row.unit }}</td>
             <td>{{ batch_status_pill(row.transfer_status) }}</td>
+            <td>
+              <a href="{{ url_for('custody.transfer_detail', transfer_id=row.transfer_id) }}" class="btn btn-aura-outline-dark btn-sm">View</a>
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -76,6 +138,7 @@
 <div class="aura-dash-panel">
   <div class="aura-dash-panel-header">
     <h2 class="h5 fw-bold mb-0">Batches Currently in My Custody</h2>
+    <a href="{{ url_for('custody.new_transfer') }}" class="btn btn-aura-primary btn-sm">Initiate Processor Handover</a>
   </div>
   {% if data.custody_batches %}
     <div class="table-responsive">
@@ -86,6 +149,7 @@
             <th scope="col">Herb</th>
             <th scope="col">Remaining Stock</th>
             <th scope="col">Batch Status</th>
+            <th scope="col">Next Action</th>
           </tr>
         </thead>
         <tbody>
@@ -95,6 +159,19 @@
             <td>{{ b.herb_name }}</td>
             <td>{{ b.remaining_quantity }} {{ b.unit }}</td>
             <td>{{ batch_status_pill(b.batch_status) }}</td>
+            <td>
+              {% if b.has_open_transfer %}
+                <a href="{{ url_for('custody.outgoing_transfers') }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">
+                  View Open Transfer
+                </a>
+              {% elif b.batch_status == 'in_transit' %}
+                <a href="{{ url_for('custody.new_transfer', batch_code=b.batch_code) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">
+                  Dispatch to Processor
+                </a>
+              {% else %}
+                <span class="small text-muted">Not eligible</span>
+              {% endif %}
+            </td>
           </tr>
           {% endfor %}
         </tbody>

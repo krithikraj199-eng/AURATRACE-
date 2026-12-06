@@ -793,29 +793,34 @@ def get_collector_batch_detail(batch_code: str, viewer_user_id: int, viewer_role
         (batch["batch_code"],),
     )
 
-    # Initial genuine timeline containing only actual persisted collection registration event
-    timeline = [
-        {
-            "stage": "Origin Collection Registered",
-            "status": "completed",
-            "timestamp": batch["created_at"],
-            "details": (
-                f"Registered {batch['original_quantity']} {batch['unit']} of {batch['herb_name']} "
-                f"({collection['collection_type'].replace('_', ' ') if collection else 'harvest'}) "
-                f"from {collection['collection_region'] if collection else 'origin'}."
-            ),
-        }
-    ]
+    from app.services.custody_service import build_batch_custody_timeline
+
+    timeline, transfers = build_batch_custody_timeline(batch, collection)
+    has_open_transfer = any(
+        t["transfer_status"] in ("initiated", "in_transit", "disputed")
+        for t in transfers
+    )
+    can_initiate_transfer = (
+        viewer_role == "farmer_collector"
+        and int(batch["current_custodian_id"]) == int(viewer_user_id)
+        and batch["batch_status"] == "collected"
+        and float(batch["remaining_quantity"]) > 0
+        and not has_open_transfer
+    )
+
     planned_stages = [
-        ("Custody Handoff & Transport", "Planned for Days 11–12"),
         ("Processing & Laboratory QA Inspection", "Planned for Days 12–13"),
         ("On-Chain Contract Anchoring & Manufacturing", "Planned for Days 14–16"),
     ]
+    if not transfers:
+        planned_stages.insert(0, ("Custody Handoff & Transport", "Ready to Initiate (Day 11)"))
 
     return {
         "batch": batch,
         "collection": collection,
         "blockchain_tx": btx,
+        "transfers": transfers,
+        "can_initiate_transfer": can_initiate_transfer,
         "timeline": timeline,
         "planned_stages": planned_stages,
     }, 200

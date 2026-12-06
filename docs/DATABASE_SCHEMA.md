@@ -131,12 +131,13 @@ Column | Data Type | Constraints
 `created_at` / `updated_at` | `TIMESTAMP` | `NOT NULL`, auto-managed
 
 ### 5. `custody_transfers`
-Append-only supply-chain handoff log between distinct stakeholders.
+Append-only supply-chain handoff log between distinct stakeholders, extended safely in Migration `005_custody_transfer_governance.sql` for Day 11 two-party acceptance, dispute, cancellation, handover geolocation accuracy, and canonical hash versioning.
 - **Primary Key:** `transfer_id`
-- **Foreign Keys:** `batch_id -> herb_batches(batch_id)`, `from_user_id -> users(user_id)` (`ON UPDATE RESTRICT`), `to_user_id -> users(user_id)` (`ON UPDATE RESTRICT`)
-- **Checks:** `from_user_id <> to_user_id`, `transferred_quantity > 0`, valid lat/lng bounds
+- **Unique Key:** `uq_transfer_event_uuid` (`event_uuid`)
+- **Foreign Keys:** `batch_id -> herb_batches(batch_id)`, `from_user_id -> users(user_id)` (`ON UPDATE RESTRICT`), `to_user_id -> users(user_id)` (`ON UPDATE RESTRICT`), `decided_by -> users(user_id)` (`ON DELETE SET NULL`)
+- **Checks:** `from_user_id <> to_user_id`, `transferred_quantity > 0`, valid lat/lng bounds, `location_accuracy_m IS NULL OR >= 0`
 
-Columns: `transfer_id`, `batch_id`, `from_user_id`, `to_user_id`, `transfer_stage` (`ENUM`), `transferred_quantity` (`DECIMAL(12,3)`), `unit`, `transfer_latitude` (`DECIMAL(10,7)`), `transfer_longitude` (`DECIMAL(10,7)`), `location_capture_method` (`ENUM('gps','manual')`), `transport_vehicle`, `dispatch_time`, `received_time`, `transfer_status` (`ENUM`), `remarks`, `record_hash`, `created_at`, `updated_at`.
+Columns: `transfer_id`, `batch_id`, `event_uuid` (`CHAR(36)`), `from_user_id`, `to_user_id`, `transfer_stage` (`ENUM`), `transferred_quantity` (`DECIMAL(12,3)`), `unit`, `handover_region` (`VARCHAR(160)`), `transfer_latitude` (`DECIMAL(10,7)`), `transfer_longitude` (`DECIMAL(10,7)`), `location_accuracy_m` (`DECIMAL(10,2)`), `location_capture_method` (`ENUM('gps','manual')`), `location_captured_at` (`DATETIME`), `transport_vehicle`, `dispatch_time`, `received_time`, `transfer_status` (`ENUM('initiated','in_transit','received','disputed','cancelled')`), `remarks`, `decision_reason`, `decided_by`, `decided_at`, `record_hash`, `hash_schema_version` (`VARCHAR(16)`), `created_at`, `updated_at`.
 
 ### 6. `processing_records`
 Records cleaning, drying, grading, powdering, extraction, and packaging operations.

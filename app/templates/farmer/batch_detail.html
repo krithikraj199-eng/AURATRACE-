@@ -17,9 +17,16 @@
   <a href="{{ url_for('farmer.batches_directory') }}" class="btn btn-aura-outline-dark btn-sm">
     &larr; Back to My Herb Batches
   </a>
-  <a href="{{ url_for('farmer.register_batch') }}" class="btn btn-aura-primary btn-sm">
-    + Register Another Batch
-  </a>
+  <div class="d-flex flex-wrap gap-2">
+    {% if detail.can_initiate_transfer %}
+      <a href="{{ url_for('custody.new_transfer', batch_code=b.batch_code) }}" class="btn btn-aura-outline-dark btn-sm">
+        Initiate Custody Transfer
+      </a>
+    {% endif %}
+    <a href="{{ url_for('farmer.register_batch') }}" class="btn btn-aura-primary btn-sm">
+      + Register Another Batch
+    </a>
+  </div>
 </div>
 
 <!-- Database vs Blockchain Status Summary Banner -->
@@ -243,10 +250,18 @@
   <div class="p-4">
     <div class="d-grid gap-3">
       {% for ev in detail.timeline %}
-      <div class="border-start border-4 border-success ps-3 py-1">
+      <div class="border-start border-4 {% if ev.status == 'disputed' %}border-danger{% elif ev.status == 'cancelled' %}border-secondary{% elif ev.status == 'initiated' %}border-warning{% else %}border-success{% endif %} ps-3 py-1">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
           <strong class="small">{{ ev.stage }}</strong>
-          <span class="aura-status aura-status-success">Completed ({{ ev.timestamp }})</span>
+          {% if ev.status == 'initiated' %}
+            <span class="aura-status aura-status-warning">Pending Receipt ({{ ev.timestamp }})</span>
+          {% elif ev.status == 'disputed' %}
+            <span class="aura-status aura-status-danger">Disputed ({{ ev.timestamp }})</span>
+          {% elif ev.status == 'cancelled' %}
+            <span class="aura-status aura-status-suspended">Cancelled ({{ ev.timestamp }})</span>
+          {% else %}
+            <span class="aura-status aura-status-success">Completed ({{ ev.timestamp }})</span>
+          {% endif %}
         </div>
         <p class="small text-muted mb-0 mt-1">{{ ev.details }}</p>
       </div>

@@ -12,6 +12,9 @@ COLLECTION_SCHEMA_VERSION_V1_0 = "1.0"
 COLLECTION_SCHEMA_VERSION = "1.1"
 COLLECTION_EVENT_TYPE = "BATCH_REGISTERED"
 
+TRANSFER_SCHEMA_VERSION = "1.0"
+TRANSFER_EVENT_TYPE = "CUSTODY_TRANSFERRED"
+
 
 def format_utc_iso_z(dt: datetime) -> str:
     """Normalize a naive-UTC or tz-aware datetime to 'YYYY-MM-DDTHH:MM:SSZ'."""
@@ -147,3 +150,124 @@ def verify_persisted_collection_hash(
     )
     stored = (collection_row.get("record_hash") or "").strip().lower()
     return (bool(stored) and recomputed == stored), recomputed, canonical_str
+
+
+def build_canonical_transfer_payload(
+    *,
+    event_uuid: str,
+    batch_code: str,
+    from_user_id: int,
+    to_user_id: int,
+    transfer_stage: str,
+    transferred_quantity: Decimal | str | int,
+    unit: str,
+    handover_region: str,
+    transfer_latitude: Decimal | str | None = None,
+    transfer_longitude: Decimal | str | None = None,
+    location_capture_method: str = "manual",
+    location_accuracy_m: Decimal | str | None = None,
+    location_captured_at: datetime | None = None,
+    transport_vehicle: str | None = None,
+    dispatch_time: datetime,
+    received_time: datetime,
+    remarks: str | None = None,
+    schema_version: str = TRANSFER_SCHEMA_VERSION,
+) -> dict[str, Any]:
+    """Construct immutable canonical payload for an accepted Day 11 custody transfer (v1.0)."""
+    if schema_version != TRANSFER_SCHEMA_VERSION:
+        raise ValueError(f"Unsupported canonical transfer schema version: {schema_version}")
+
+    received_z = format_utc_iso_z(received_time)
+    dispatch_z = format_utc_iso_z(dispatch_time)
+    clean_vehicle = (transport_vehicle or "").strip() or None
+    clean_remarks = (remarks or "").strip() or None
+
+    payload: dict[str, Any] = {
+        "from_user_id": int(from_user_id),
+        "to_user_id": int(to_user_id),
+        "transfer_stage": transfer_stage.strip(),
+        "transferred_quantity": format_fixed_decimal(transferred_quantity, 3),
+        "unit": unit.strip(),
+        "handover_region": handover_region.strip(),
+        "transfer_latitude": (
+            format_fixed_decimal(transfer_latitude, 7)
+            if transfer_latitude is not None
+            else None
+        ),
+        "transfer_longitude": (
+            format_fixed_decimal(transfer_longitude, 7)
+            if transfer_longitude is not None
+            else None
+        ),
+        "location_capture_method": location_capture_method.strip(),
+        "location_accuracy_m": (
+            format_fixed_decimal(location_accuracy_m, 2)
+            if location_accuracy_m is not None
+            else None
+        ),
+        "location_captured_at_utc": (
+            format_utc_iso_z(location_captured_at)
+            if location_captured_at is not None
+            else None
+        ),
+        "transport_vehicle": clean_vehicle,
+        "dispatch_time_utc": dispatch_z,
+        "received_time_utc": received_z,
+        "remarks": clean_remarks,
+    }
+
+    return {
+        "schema_version": schema_version,
+        "event_type": TRANSFER_EVENT_TYPE,
+        "event_uuid": str(event_uuid).strip().lower(),
+        "batch_code": batch_code.strip(),
+        "actor_id": int(to_user_id),
+        "timestamp_utc": received_z,
+        "payload": payload,
+    }
+
+
+def hash_custody_transfer_event(**kwargs: Any) -> tuple[str, str]:
+    """Return (canonical_json_str, sha256_64char_hex) for an accepted custody transfer."""
+    payload = build_canonical_transfer_payload(**kwargs)
+    canonical_str = canonicalize_json(payload)
+    digest_hex = compute_sha256_hex(canonical_str.encode("utf-8"))
+    return canonical_str, digest_hex
+
+
+def verify_persisted_transfer_hash(
+    *,
+    batch_code: str,
+    transfer_row: dict[str, Any],
+) -> tuple[bool, str, str]:
+    """Reconstruct canonical transfer JSON for an accepted transfer and verify stored SHA-256."""
+    stored = (transfer_row.get("record_hash") or "").strip().lower()
+    if (
+        not stored
+        or not transfer_row.get("event_uuid")
+        or transfer_row.get("received_time") is None
+    ):
+        return False, "", ""
+
+    version = str(transfer_row.get("hash_schema_version") or TRANSFER_SCHEMA_VERSION)
+    canonical_str, recomputed = hash_custody_transfer_event(
+        event_uuid=transfer_row["event_uuid"],
+        batch_code=batch_code,
+        from_user_id=transfer_row["from_user_id"],
+        to_user_id=transfer_row["to_user_id"],
+        transfer_stage=transfer_row["transfer_stage"],
+        transferred_quantity=transfer_row["transferred_quantity"],
+        unit=transfer_row["unit"],
+        handover_region=transfer_row.get("handover_region") or "",
+        transfer_latitude=transfer_row.get("transfer_latitude"),
+        transfer_longitude=transfer_row.get("transfer_longitude"),
+        location_capture_method=transfer_row.get("location_capture_method") or "manual",
+        location_accuracy_m=transfer_row.get("location_accuracy_m"),
+        location_captured_at=transfer_row.get("location_captured_at"),
+        transport_vehicle=transfer_row.get("transport_vehicle"),
+        dispatch_time=transfer_row["dispatch_time"],
+        received_time=transfer_row["received_time"],
+        remarks=transfer_row.get("remarks"),
+        schema_version=version,
+    )
+    return recomputed == stored, recomputed, canonical_str
