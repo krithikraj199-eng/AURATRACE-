@@ -1004,6 +1004,55 @@ def build_batch_custody_timeline(batch: dict[str, Any], collection: dict[str, An
             }
         )
 
+    qa_reports = fetch_all(
+        """
+        SELECT
+            qr.*,
+            u_qa.full_name AS inspector_name,
+            bt.tx_status AS blockchain_status
+        FROM quality_reports qr
+        JOIN users u_qa ON u_qa.user_id = qr.inspector_id
+        LEFT JOIN blockchain_transactions bt
+               ON bt.entity_type = 'quality_report'
+              AND bt.entity_id = qr.report_id
+        WHERE qr.batch_id = %s
+        ORDER BY qr.tested_at ASC, qr.report_id ASC
+        """,
+        (batch["batch_id"],),
+    )
+    for qr in qa_reports:
+        verdict = qr["overall_status"]
+        if verdict == "passed":
+            stage_label = f"Quality Inspection Passed ({qr['report_code']})"
+            ev_status = "completed"
+        elif verdict == "failed":
+            stage_label = f"Quality Inspection Failed ({qr['report_code']})"
+            ev_status = "qa_failed"
+        else:
+            stage_label = f"Quality Inspection Recorded ({qr['report_code']})"
+            ev_status = "qa_pending"
+
+        details_parts = [f"Inspector {qr['inspector_name']} at {qr.get('laboratory_name') or 'Authorized QA Lab'}"]
+        if qr.get("moisture_pct") is not None:
+            details_parts.append(f"Moisture {qr['moisture_pct']}%")
+        if qr.get("heavy_metals_ppm") is not None:
+            details_parts.append(f"Heavy Metals {qr['heavy_metals_ppm']} ppm")
+        details_parts.append(
+            f"Pesticide {'Pass' if qr.get('pesticide_residue_pass') else 'Fail'} / "
+            f"Microbial {'Pass' if qr.get('microbial_pass') else 'Fail'}"
+        )
+        details_parts.append(
+            f"Pending SHA-256 blockchain anchor ({qr.get('blockchain_status') or 'pending'})."
+        )
+        timeline.append(
+            {
+                "stage": stage_label,
+                "status": ev_status,
+                "timestamp": qr["tested_at"],
+                "details": " — ".join(details_parts),
+            }
+        )
+
     batch_state_row = fetch_one(
         "SELECT batch_status, updated_at FROM herb_batches WHERE batch_id = %s",
         (batch["batch_id"],),

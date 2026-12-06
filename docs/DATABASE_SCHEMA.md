@@ -149,13 +149,13 @@ Records cleaning, drying, sorting, grading, cutting, grinding, powdering, extrac
 Columns: `processing_id`, `batch_id`, `event_uuid` (`CHAR(36)`), `processor_id`, `process_type` (`ENUM('cleaning','drying','sorting','grading','cutting','grinding','powdering','extraction','packaging','other')`), `input_quantity` (`DECIMAL(12,3)`), `output_quantity` (`DECIMAL(12,3)`), `weight_reduction` (`DECIMAL(12,3)`), `yield_pct` (`DECIMAL(6,2)`), `unit`, `moisture_before_pct` (`DECIMAL(5,2)`), `moisture_after_pct` (`DECIMAL(5,2)`), `facility_location`, `loss_reason`, `equipment_notes`, `started_at`, `processed_at`, `notes`, `photo_path`, `photo_sha256` (`CHAR(64)`), `record_hash`, `hash_schema_version` (`VARCHAR(16)`), `created_at`, `updated_at`.
 
 ### 7. `quality_reports`
-Laboratory inspection and contaminant test records.
+Laboratory inspection and contaminant test records, extended safely in Migration `007_quality_inspection_governance.sql` with `event_uuid`, `laboratory_name`, optional `foreign_matter_pct`, `visual_adulteration_pass`, `certificate_sha256`, and `hash_schema_version` (`'1.0'`).
 - **Primary Key:** `report_id`
-- **Unique Key:** `uq_quality_report_code` (`report_code`)
+- **Unique Keys:** `uq_quality_report_code` (`report_code`), `uq_quality_event_uuid` (`event_uuid`)
 - **Foreign Keys:** `batch_id -> herb_batches(batch_id)`, `inspector_id -> users(user_id)`
-- **Checks:** `moisture_pct` & `ash_content_pct` in `[0, 100]`, `heavy_metals_ppm >= 0`
+- **Checks:** `moisture_pct` & `ash_content_pct` in `[0, 100]`, `heavy_metals_ppm >= 0`, optional `foreign_matter_pct` in `[0, 100]`
 
-Columns: `report_id`, `batch_id`, `inspector_id`, `report_code`, `moisture_pct`, `ash_content_pct`, `heavy_metals_ppm`, `pesticide_residue_pass`, `microbial_pass`, `overall_status`, `certificate_path`, `tested_at`, `remarks`, `record_hash`, `created_at`, `updated_at`.
+Columns: `report_id`, `batch_id`, `event_uuid` (`CHAR(36)`), `inspector_id`, `laboratory_name` (`VARCHAR(160)`), `report_code`, `moisture_pct` (`DECIMAL(5,2)`), `ash_content_pct` (`DECIMAL(5,2)`), `heavy_metals_ppm` (`DECIMAL(8,3)`), `foreign_matter_pct` (`DECIMAL(5,2)` nullable), `pesticide_residue_pass`, `microbial_pass`, `visual_adulteration_pass`, `overall_status` (`ENUM('passed','failed','pending')`), `certificate_path`, `certificate_sha256` (`CHAR(64)`), `tested_at`, `remarks`, `record_hash`, `hash_schema_version` (`VARCHAR(16)`), `created_at`, `updated_at`.
 
 ### 8. `products`
 Finished Ayurvedic product batches produced by manufacturers.

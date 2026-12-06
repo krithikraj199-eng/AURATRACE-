@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "components/dashboard_macros.html" import batch_status_pill, tx_status_pill %}
+
+{% block content %}
+<section class="py-4">
+  <div class="container-xxl">
+    <!-- Quality Inspector Hero Header -->
+    <div class="aura-dash-hero mb-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <span class="aura-eyebrow aura-eyebrow-hero mb-2">Laboratory Quality &amp; Purity Verification</span>
+          <h1>{% block quality_heading %}Laboratory QA Inspection{% endblock %}</h1>
+          <p class="small aura-text-ivory-soft mb-0">
+            {% block quality_subheading %}Inspect processed herb batches, record contaminant testing results, and control manufacturing clearance.{% endblock %}
+          </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="aura-indicator-pill">
+            <i data-lucide="flask-conical" width="14" height="14" class="text-warning" aria-hidden="true"></i>
+            {{ current_user.full_name }} ({{ current_user.role.replace('_', ' ')|title }})
+          </span>
+          <a href="{{ dashboard_home_url }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+            Overview Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Forest-Green Sidebar Navigation -->
+      <aside class="col-lg-3" aria-label="Quality Inspector Navigation">
+        <div class="aura-admin-sidebar mb-4">
+          <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-light border-opacity-10">
+            <span class="small fw-semibold text-uppercase tracking-wide">Quality Menu</span>
+            <span class="badge bg-warning text-dark">QA Lab</span>
+          </div>
+
+          <nav class="d-grid gap-2" aria-label="Quality Links">
+            <a href="{{ dashboard_home_url }}" class="aura-admin-nav-link">
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="layout-dashboard" width="16" height="16" aria-hidden="true"></i>
+                Overview Dashboard
+              </span>
+            </a>
+
+            {% if current_user.role == 'quality_inspector' %}
+            <a
+              href="{{ url_for('quality.qa_queue') }}"
+              class="aura-admin-nav-link {% if quality_section == 'queue' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="clock" width="16" height="16" aria-hidden="true"></i>
+                Pending Inspection Queue
+              </span>
+            </a>
+
+            <a
+              href="{{ url_for('quality.new_report') }}"
+              class="aura-admin-nav-link {% if quality_section == 'new' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="clipboard-check" width="16" height="16" aria-hidden="true"></i>
+                Submit QA Report
+              </span>
+            </a>
+            {% endif %}
+
+            <a
+              href="{{ url_for('quality.reports_list') }}"
+              class="aura-admin-nav-link {% if quality_section == 'reports' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="file-check-2" width="16" height="16" aria-hidden="true"></i>
+                Inspection History
+              </span>
+            </a>
+          </nav>
+
+          <hr class="border-light border-opacity-25 my-3">
+
+          <div class="small aura-text-ivory-soft">
+            <strong class="d-block text-white mb-1">Manufacturing Gate</strong>
+            <p class="mb-2">
+              Only batches with an explicit <strong>Passed</strong> laboratory report (<code>qa_passed</code>) become eligible for Day 14 Ayurvedic formulation.
+            </p>
+            <p class="mb-0">
+              Rejected batches (<code>qa_failed</code>) remain permanently blocked from manufacturing while preserving batch custody &amp; yield history.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <div class="col-lg-9">
+        {% block quality_main %}{% endblock %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

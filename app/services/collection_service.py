@@ -808,14 +808,26 @@ def get_collector_batch_detail(batch_code: str, viewer_user_id: int, viewer_role
         and not has_open_transfer
     )
 
-    planned_stages = [
-        ("On-Chain Contract Anchoring & Manufacturing", "Planned for Days 14–16"),
-    ]
-    if batch["batch_status"] != "qa_pending":
-        planned_stages.insert(0, ("Processing & Laboratory QA Inspection", "Planned for Days 12–13"))
+    status_now = batch["batch_status"]
+    if status_now == "qa_failed":
+        planned_stages = [
+            ("Batch Quarantined — QA Rejected", "Blocked from Manufacturing"),
+        ]
+    elif status_now == "qa_passed":
+        planned_stages = [
+            ("On-Chain Contract Anchoring & Manufacturing", "Planned for Days 14–16"),
+        ]
+    elif status_now == "qa_pending":
+        planned_stages = [
+            ("Laboratory QA Verdict", "Ready in Quality Queue (Day 13)"),
+            ("On-Chain Contract Anchoring & Manufacturing", "Planned for Days 14–16"),
+        ]
     else:
-        planned_stages.insert(0, ("Laboratory QA Verdict", "Scheduled for Day 13"))
-    if not transfers:
+        planned_stages = [
+            ("Processing & Laboratory QA Inspection", "Planned for Days 12–13"),
+            ("On-Chain Contract Anchoring & Manufacturing", "Planned for Days 14–16"),
+        ]
+    if not transfers and status_now not in ("qa_passed", "qa_failed", "qa_pending"):
         planned_stages.insert(0, ("Custody Handoff & Transport", "Ready to Initiate (Day 11)"))
 
     return {

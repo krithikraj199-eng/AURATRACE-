@@ -15,7 +15,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 UPLOADS_ROOT = BASE_DIR / "uploads"
 COLLECTIONS_DIR = UPLOADS_ROOT / "collections"
 PROCESSING_DIR = UPLOADS_ROOT / "processing"
-ALLOWED_UPLOAD_SUBDIRS = ("collections", "processing")
+CERTIFICATES_DIR = UPLOADS_ROOT / "certificates"
+ALLOWED_UPLOAD_SUBDIRS = ("collections", "processing", "certificates")
 
 MAX_PHOTO_BYTES = 5 * 1024 * 1024  # 5 MiB
 MAX_IMAGE_WIDTH = 6000
@@ -28,7 +29,7 @@ ALLOWED_PIL_FORMATS = {
     "PNG": ("png", "image/png"),
 }
 
-SAFE_PHOTO_REF_RE = re.compile(r"^(collections|processing)/[a-f0-9]{32}\.(jpg|png)$")
+SAFE_PHOTO_REF_RE = re.compile(r"^(collections|processing|certificates)/[a-f0-9]{32}\.(jpg|png|pdf)$")
 
 
 class UploadValidationError(Exception):
@@ -50,8 +51,13 @@ class PreparedPhoto:
     mime_type: str
 
 
-def sanitize_and_prepare_photo(file_storage, *, subdir: str = "collections") -> PreparedPhoto | None:
-    """Validate real image bytes, strip EXIF/GPS metadata, and compute SHA-256."""
+def sanitize_and_prepare_photo(
+    file_storage,
+    *,
+    subdir: str = "collections",
+    allow_pdf: bool = False,
+) -> PreparedPhoto | None:
+    """Validate real JPEG/PNG (or safe PDF when allowed), strip EXIF/GPS metadata, and compute SHA-256."""
     if subdir not in ALLOWED_UPLOAD_SUBDIRS:
         raise UploadValidationError("Unsupported private upload bucket.", 400)
     if file_storage is None or not getattr(file_storage, "filename", ""):
@@ -67,9 +73,21 @@ def sanitize_and_prepare_photo(file_storage, *, subdir: str = "collections") -> 
     stream.seek(0)
     raw_bytes = stream.read(MAX_PHOTO_BYTES + 1)
     if not raw_bytes:
-        raise UploadValidationError("Uploaded photograph file is empty.")
+        raise UploadValidationError("Uploaded evidence file is empty.")
     if len(raw_bytes) > MAX_PHOTO_BYTES:
-        raise UploadValidationError("Photograph exceeds the 5 MB maximum upload limit.")
+        raise UploadValidationError("Uploaded file exceeds the 5 MB maximum upload limit.")
+
+    if allow_pdf and raw_bytes.startswith(b"%PDF-"):
+        if b"%%EOF" not in raw_bytes[-2048:] and b"%%EOF" not in raw_bytes:
+            raise UploadValidationError("Uploaded PDF certificate appears corrupted or truncated.")
+        safe_rel = f"{subdir}/{uuid.uuid4().hex}.pdf"
+        digest_hex = hashlib.sha256(raw_bytes).hexdigest()
+        return PreparedPhoto(
+            relative_path=safe_rel,
+            clean_bytes=raw_bytes,
+            sha256_hex=digest_hex,
+            mime_type="application/pdf",
+        )
 
     previous_max = Image.MAX_IMAGE_PIXELS
     Image.MAX_IMAGE_PIXELS = MAX_IMAGE_WIDTH * MAX_IMAGE_HEIGHT
@@ -78,8 +96,9 @@ def sanitize_and_prepare_photo(file_storage, *, subdir: str = "collections") -> 
             with Image.open(BytesIO(raw_bytes)) as probe:
                 detected_format = (probe.format or "").upper()
                 if detected_format not in ALLOWED_PIL_FORMATS:
+                    allowed_msg = "JPEG, PNG, or PDF" if allow_pdf else "JPEG and PNG"
                     raise UploadValidationError(
-                        "Unsupported image format. Only genuine JPEG and PNG photographs are accepted."
+                        f"Unsupported file format. Only genuine {allowed_msg} files are accepted."
                     )
                 probe.verify()
 
@@ -108,8 +127,9 @@ def sanitize_and_prepare_photo(file_storage, *, subdir: str = "collections") -> 
         except Image.DecompressionBombError as exc:
             raise UploadValidationError("Photograph image resolution is dangerously large.") from exc
         except (UnidentifiedImageError, OSError) as exc:
+            allowed_msg = "JPEG, PNG, or PDF" if allow_pdf else "JPEG or PNG"
             raise UploadValidationError(
-                "Uploaded file is not a valid readable JPEG or PNG photograph."
+                f"Uploaded file is not a valid readable {allowed_msg} file."
             ) from exc
     finally:
         Image.MAX_IMAGE_PIXELS = previous_max

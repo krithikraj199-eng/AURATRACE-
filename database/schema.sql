@@ -260,22 +260,29 @@ CREATE TABLE IF NOT EXISTS `processing_records` (
 CREATE TABLE IF NOT EXISTS `quality_reports` (
   `report_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `batch_id` BIGINT UNSIGNED NOT NULL,
+  `event_uuid` CHAR(36) NULL,
   `inspector_id` BIGINT UNSIGNED NOT NULL,
   `report_code` VARCHAR(64) NOT NULL,
+  `laboratory_name` VARCHAR(160) NULL,
   `moisture_pct` DECIMAL(5, 2) NULL,
   `ash_content_pct` DECIMAL(5, 2) NULL,
   `heavy_metals_ppm` DECIMAL(8, 3) NULL,
+  `foreign_matter_pct` DECIMAL(5, 2) NULL,
   `pesticide_residue_pass` TINYINT(1) NOT NULL DEFAULT 1,
   `microbial_pass` TINYINT(1) NOT NULL DEFAULT 1,
+  `visual_adulteration_pass` TINYINT(1) NOT NULL DEFAULT 1,
   `overall_status` ENUM('pending', 'passed', 'failed', 'conditional') NOT NULL DEFAULT 'pending',
   `certificate_path` VARCHAR(255) NULL,
+  `certificate_sha256` CHAR(64) NULL,
   `tested_at` DATETIME NOT NULL,
   `remarks` TEXT NULL,
   `record_hash` CHAR(64) NULL,
+  `hash_schema_version` VARCHAR(16) NOT NULL DEFAULT '1.0',
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`report_id`),
   UNIQUE KEY `uq_quality_report_code` (`report_code`),
+  UNIQUE KEY `uq_quality_event_uuid` (`event_uuid`),
   KEY `idx_quality_batch` (`batch_id`),
   KEY `idx_quality_inspector` (`inspector_id`),
   KEY `idx_quality_status` (`overall_status`),
@@ -287,7 +294,8 @@ CREATE TABLE IF NOT EXISTS `quality_reports` (
     ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `chk_quality_moisture` CHECK (`moisture_pct` IS NULL OR (`moisture_pct` >= 0 AND `moisture_pct` <= 100)),
   CONSTRAINT `chk_quality_ash` CHECK (`ash_content_pct` IS NULL OR (`ash_content_pct` >= 0 AND `ash_content_pct` <= 100)),
-  CONSTRAINT `chk_quality_metals` CHECK (`heavy_metals_ppm` IS NULL OR `heavy_metals_ppm` >= 0)
+  CONSTRAINT `chk_quality_metals` CHECK (`heavy_metals_ppm` IS NULL OR `heavy_metals_ppm` >= 0),
+  CONSTRAINT `chk_quality_foreign_matter` CHECK (`foreign_matter_pct` IS NULL OR (`foreign_matter_pct` >= 0 AND `foreign_matter_pct` <= 100))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 8. products: Final Ayurvedic formulations created by manufacturers

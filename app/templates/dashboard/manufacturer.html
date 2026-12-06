@@ -84,7 +84,10 @@
 
 <div class="aura-dash-panel">
   <div class="aura-dash-panel-header">
-    <h2 class="h5 fw-bold mb-0">Available QA-Approved Herb Stock</h2>
+    <div>
+      <h2 class="h5 fw-bold mb-0">Available QA-Approved Herb Stock</h2>
+      <span class="small text-muted">Strictly filtered to <code>qa_passed</code> stock &mdash; uninspected and <code>qa_failed</code> batches are blocked</span>
+    </div>
   </div>
   {% if data.approved_batches %}
     <div class="table-responsive">
@@ -93,6 +96,7 @@
           <tr>
             <th scope="col">Batch Code</th>
             <th scope="col">Herb Species</th>
+            <th scope="col">QA Clearance</th>
             <th scope="col">Remaining Stock</th>
           </tr>
         </thead>
@@ -101,6 +105,16 @@
           <tr>
             <td><code>{{ b.batch_code }}</code></td>
             <td><strong>{{ b.herb_name }}</strong> (<em>{{ b.botanical_name }}</em>)</td>
+            <td class="small">
+              {% if b.qa_report_code %}
+                <code>{{ b.qa_report_code }}</code>
+                {% if b.qa_laboratory_name %}
+                  <span class="d-block text-muted">{{ b.qa_laboratory_name }}</span>
+                {% endif %}
+              {% else %}
+                <span class="badge text-bg-success">QA Passed</span>
+              {% endif %}
+            </td>
             <td>{{ b.remaining_quantity }} {{ b.unit }}</td>
           </tr>
           {% endfor %}

@@ -1,0 +1,118 @@
+{% extends "quality/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, batch_status_pill, tx_status_pill %}
+
+{% block title %}Quality Inspection History — AURA TRACE{% endblock %}
+{% block quality_heading %}Laboratory Quality Inspection History{% endblock %}
+{% block quality_subheading %}Immutable laboratory verdicts, contamination screening outcomes, and SHA-256 fingerprint status.{% endblock %}
+
+{% block quality_main %}
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Issued Quality Reports</h2>
+      <span class="small text-muted">{{ listing.total_items }} report(s) found</span>
+    </div>
+    {% if current_user.role == 'administrator' %}
+      <span class="aura-status aura-status-info">Read-Only Oversight</span>
+    {% else %}
+      <a href="{{ url_for('quality.new_report') }}" class="btn btn-aura-primary btn-sm">+ Submit QA Report</a>
+    {% endif %}
+  </div>
+
+  <!-- Search & Status Filter Toolbar -->
+  <div class="p-3 border-bottom bg-light">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label for="reportSearch" class="form-label small fw-semibold mb-1">Search Report, Batch, Herb, or Lab</label>
+        <input
+          type="text"
+          id="reportSearch"
+          name="search"
+          class="form-control form-control-sm"
+          placeholder="e.g. AT-QA, AT-HB, Ashwagandha"
+          value="{{ search }}"
+        >
+      </div>
+      <div class="col-md-4">
+        <label for="verdictFilter" class="form-label small fw-semibold mb-1">Verdict</label>
+        <select id="verdictFilter" name="status" class="form-select form-select-sm">
+          <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Verdicts</option>
+          <option value="passed" {% if status_filter == 'passed' %}selected{% endif %}>Passed Only</option>
+          <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Failed Only</option>
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-aura-primary btn-sm flex-grow-1">Apply</button>
+        <a href="{{ url_for('quality.reports_list') }}" class="btn btn-aura-outline-dark btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  {% if listing.reports %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col">Report Code</th>
+            <th scope="col">Batch &amp; Herb</th>
+            <th scope="col">Moisture / Ash</th>
+            <th scope="col">Heavy Metals</th>
+            <th scope="col">Verdict</th>
+            <th scope="col">Tested At</th>
+            <th scope="col">Inspector</th>
+            <th scope="col">Anchor</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in listing.reports %}
+          <tr>
+            <td><code>{{ r.report_code }}</code></td>
+            <td>
+              <code>{{ r.batch_code }}</code>
+              <span class="d-block small fw-semibold">{{ r.herb_name }}</span>
+            </td>
+            <td class="small text-nowrap">
+              {{ r.moisture_pct ~ '%' if r.moisture_pct is not none else 'N/A' }} /
+              {{ r.ash_content_pct ~ '%' if r.ash_content_pct is not none else 'N/A' }}
+            </td>
+            <td class="small text-nowrap">{{ r.heavy_metals_ppm ~ ' ppm' if r.heavy_metals_ppm is not none else 'N/A' }}</td>
+            <td>{{ batch_status_pill(r.overall_status) }}</td>
+            <td class="small text-nowrap">{{ r.tested_at }}</td>
+            <td class="small">{{ r.inspector_name }}</td>
+            <td>{{ tx_status_pill(r.blockchain_status) }}</td>
+            <td>
+              <a href="{{ url_for('quality.report_detail', report_id=r.report_id) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">View</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if listing.total_pages > 1 %}
+    <nav class="p-3 border-top d-flex justify-content-between align-items-center" aria-label="Reports pagination">
+      <span class="small text-muted">Page {{ listing.page }} of {{ listing.total_pages }}</span>
+      <ul class="pagination pagination-sm mb-0">
+        {% if listing.page > 1 %}
+        <li class="page-item">
+          <a class="page-link" href="{{ url_for('quality.reports_list', page=listing.page - 1, search=search, status=status_filter) }}">Previous</a>
+        </li>
+        {% endif %}
+        {% if listing.page < listing.total_pages %}
+        <li class="page-item">
+          <a class="page-link" href="{{ url_for('quality.reports_list', page=listing.page + 1, search=search, status=status_filter) }}">Next</a>
+        </li>
+        {% endif %}
+      </ul>
+    </nav>
+    {% endif %}
+  {% else %}
+    {{ empty_table_state(
+      'flask-conical',
+      'No Quality Reports Found',
+      'Laboratory inspection certificates and verdicts will appear here once submitted.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

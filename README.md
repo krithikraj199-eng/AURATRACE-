@@ -50,7 +50,8 @@ D:\PROJECTS\AURA TRACE
 │   ├── HERB_COLLECTION.md
 │   ├── PROCESSING.md
 │   ├── PROGRESS.md
-│   └── PROJECT_PLAN_25_DAYS.md
+│   ├── PROJECT_PLAN_25_DAYS.md
+│   └── QUALITY_INSPECTION.md
 ├── tests/
 ├── .env.example
 ├── .gitignore

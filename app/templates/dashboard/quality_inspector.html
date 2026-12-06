@@ -2,13 +2,20 @@
 {% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
 
 {% block dashboard_upcoming %}
-<div class="aura-action-tile">
-  <strong class="d-block">Submit QA Lab Verdict</strong>
-  <span class="text-muted">Scheduled for Days 12&ndash;13</span>
+<div class="d-grid gap-2">
+  <a href="{{ url_for('quality.qa_queue') }}" class="btn btn-aura-primary btn-sm">
+    Open Inspection Queue
+  </a>
+  <a href="{{ url_for('quality.new_report') }}" class="btn btn-aura-outline-dark btn-sm">
+    Submit Lab QA Report
+  </a>
+  <a href="{{ url_for('quality.reports_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    View All QA Reports
+  </a>
 </div>
-<div class="aura-action-tile">
-  <strong class="d-block">Anchor QA Hash On-Chain</strong>
-  <span class="text-muted">Scheduled for Days 12&ndash;13</span>
+<div class="aura-action-tile mt-2">
+  <strong class="d-block">On-Chain QA Signing</strong>
+  <span class="text-muted">Canonical SHA-256 fingerprint prepared; wallet signing scheduled Days 15&ndash;17</span>
 </div>
 {% endblock %}
 
@@ -48,6 +55,7 @@
             <th scope="col">Available Stock</th>
             <th scope="col">Current Custodian</th>
             <th scope="col">Updated</th>
+            <th scope="col">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -69,6 +77,13 @@
             <td>{{ b.remaining_quantity }} {{ b.unit }}</td>
             <td class="small">{{ b.custodian_name }}</td>
             <td class="small text-nowrap">{{ b.updated_at }}</td>
+            <td>
+              {% if b.processing_id %}
+                <a href="{{ url_for('quality.new_report', batch_code=b.batch_code) }}" class="btn btn-aura-primary btn-sm">Inspect Batch</a>
+              {% else %}
+                <span class="badge text-bg-secondary">Awaiting Processing</span>
+              {% endif %}
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -98,6 +113,7 @@
             <th scope="col">Heavy Metals</th>
             <th scope="col">Verdict</th>
             <th scope="col">Tested At</th>
+            <th scope="col">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -109,6 +125,9 @@
             <td>{{ r.heavy_metals_ppm ~ ' ppm' if r.heavy_metals_ppm is not none else 'N/A' }}</td>
             <td>{{ batch_status_pill(r.overall_status) }}</td>
             <td>{{ r.tested_at }}</td>
+            <td>
+              <a href="{{ url_for('quality.report_detail', report_id=r.report_id) }}" class="btn btn-aura-outline-dark btn-sm">View</a>
+            </td>
           </tr>
           {% endfor %}
         </tbody>

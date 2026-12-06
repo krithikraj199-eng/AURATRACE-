@@ -1,0 +1,114 @@
+{% extends "quality/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, batch_status_pill %}
+
+{% block title %}Pending QA Inspection Queue — AURA TRACE{% endblock %}
+{% block quality_heading %}Pending QA Inspection Queue{% endblock %}
+{% block quality_subheading %}Processed botanical lots awaiting laboratory purity verification and manufacturing clearance.{% endblock %}
+
+{% block quality_main %}
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Processed Batches Awaiting Inspection</h2>
+      <span class="small text-muted">{{ listing.total_items }} batch(es) queued as <code>qa_pending</code></span>
+    </div>
+    <a href="{{ url_for('quality.new_report') }}" class="btn btn-aura-primary btn-sm">+ Submit QA Report</a>
+  </div>
+
+  <!-- Search & Sort Toolbar -->
+  <div class="p-3 border-bottom bg-light">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label for="queueSearch" class="form-label small fw-semibold mb-1">Search Batch Code, Herb, or Custodian</label>
+        <input
+          type="text"
+          id="queueSearch"
+          name="search"
+          class="form-control form-control-sm"
+          placeholder="e.g. AT-HB, Ashwagandha, Kochi"
+          value="{{ search }}"
+        >
+      </div>
+      <div class="col-md-4">
+        <label for="queueSort" class="form-label small fw-semibold mb-1">Sort Queue By</label>
+        <select id="queueSort" name="sort_by" class="form-select form-select-sm">
+          <option value="updated_at" {% if sort_by == 'updated_at' %}selected{% endif %}>Queue Entry Time</option>
+          <option value="batch_code" {% if sort_by == 'batch_code' %}selected{% endif %}>Batch Code</option>
+          <option value="herb_name" {% if sort_by == 'herb_name' %}selected{% endif %}>Herb Name</option>
+          <option value="quantity" {% if sort_by == 'quantity' %}selected{% endif %}>Usable Stock</option>
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-aura-primary btn-sm flex-grow-1">Apply</button>
+        <a href="{{ url_for('quality.qa_queue') }}" class="btn btn-aura-outline-dark btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  {% if listing.batches %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col">Batch Code</th>
+            <th scope="col">Herb Species</th>
+            <th scope="col">Processing &amp; Yield</th>
+            <th scope="col">Usable Stock</th>
+            <th scope="col">Current Custodian</th>
+            <th scope="col">Status</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in listing.batches %}
+          <tr>
+            <td><code>{{ b.batch_code }}</code></td>
+            <td>
+              <strong>{{ b.herb_name }}</strong>
+              <span class="d-block small fst-italic text-muted">{{ b.botanical_name }}</span>
+            </td>
+            <td class="small">
+              {{ b.process_type|title }}
+              {% if b.yield_pct is not none %}({{ b.yield_pct }}%){% endif %}
+              <span class="d-block text-muted">{{ b.facility_location }}</span>
+            </td>
+            <td class="text-nowrap"><strong>{{ b.remaining_quantity }} {{ b.unit }}</strong></td>
+            <td class="small">{{ b.custodian_name }}</td>
+            <td>{{ batch_status_pill(b.batch_status) }}</td>
+            <td>
+              <a href="{{ url_for('quality.new_report', batch_code=b.batch_code) }}" class="btn btn-aura-primary btn-sm text-nowrap">
+                Inspect Batch
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if listing.total_pages > 1 %}
+    <nav class="p-3 border-top d-flex justify-content-between align-items-center" aria-label="QA queue pagination">
+      <span class="small text-muted">Page {{ listing.page }} of {{ listing.total_pages }}</span>
+      <ul class="pagination pagination-sm mb-0">
+        {% if listing.page > 1 %}
+        <li class="page-item">
+          <a class="page-link" href="{{ url_for('quality.qa_queue', page=listing.page - 1, search=search, sort_by=sort_by, sort_dir=sort_dir) }}">Previous</a>
+        </li>
+        {% endif %}
+        {% if listing.page < listing.total_pages %}
+        <li class="page-item">
+          <a class="page-link" href="{{ url_for('quality.qa_queue', page=listing.page + 1, search=search, sort_by=sort_by, sort_dir=sort_dir) }}">Next</a>
+        </li>
+        {% endif %}
+      </ul>
+    </nav>
+    {% endif %}
+  {% else %}
+    {{ empty_table_state(
+      'clock',
+      'No Processed Batches Pending Quality Inspection',
+      'Processed botanical lots in qa_pending state will appear in this queue once completed by a processor.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

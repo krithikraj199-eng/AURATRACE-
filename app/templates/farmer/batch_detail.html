@@ -250,13 +250,15 @@
   <div class="p-4">
     <div class="d-grid gap-3">
       {% for ev in detail.timeline %}
-      <div class="border-start border-4 {% if ev.status == 'disputed' %}border-danger{% elif ev.status == 'cancelled' %}border-secondary{% elif ev.status in ('initiated', 'qa_pending') %}border-warning{% else %}border-success{% endif %} ps-3 py-1">
+      <div class="border-start border-4 {% if ev.status in ('disputed', 'qa_failed') %}border-danger{% elif ev.status == 'cancelled' %}border-secondary{% elif ev.status in ('initiated', 'qa_pending') %}border-warning{% else %}border-success{% endif %} ps-3 py-1">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
           <strong class="small">{{ ev.stage }}</strong>
           {% if ev.status == 'initiated' %}
             <span class="aura-status aura-status-warning">Dispatched ({{ ev.timestamp }})</span>
           {% elif ev.status == 'qa_pending' %}
             <span class="aura-status aura-status-warning">Queued for QA ({{ ev.timestamp }})</span>
+          {% elif ev.status == 'qa_failed' %}
+            <span class="aura-status aura-status-danger">QA Failed ({{ ev.timestamp }})</span>
           {% elif ev.status == 'disputed' %}
             <span class="aura-status aura-status-danger">Disputed ({{ ev.timestamp }})</span>
           {% elif ev.status == 'cancelled' %}

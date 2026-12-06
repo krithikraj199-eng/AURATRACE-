@@ -1,0 +1,341 @@
+{% extends "quality/layout.html" %}
+
+{% block title %}Submit Quality Inspection Report — AURA TRACE{% endblock %}
+{% block quality_heading %}Submit Laboratory Quality Report{% endblock %}
+{% block quality_subheading %}Record laboratory purity measurements, contaminant screening, and final manufacturing clearance verdict.{% endblock %}
+
+{% block quality_main %}
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Laboratory Quality Inspection Form</h2>
+      <span class="small text-muted">Does not alter physical stock or custody; controls <code>qa_passed</code> vs <code>qa_failed</code> eligibility</span>
+    </div>
+    <span class="aura-status aura-status-info">Final QA Gate</span>
+  </div>
+
+  <div class="p-4">
+    {% if not eligible_batches %}
+      <div class="alert alert-warning small mb-3">
+        <strong>No Eligible Processed Batches Awaiting Inspection:</strong> Only processed batches currently in <code>qa_pending</code> status without unresolved transfers or prior finalized verdicts can be inspected.
+      </div>
+      <a href="{{ url_for('quality.qa_queue') }}" class="btn btn-aura-outline-dark btn-sm">&larr; Back to QA Queue</a>
+    {% else %}
+      <div class="alert alert-light border small mb-4">
+        <strong>Specification Notice:</strong> Enter actual laboratory measurements recorded by your facility. AURA TRACE enforces verdict consistency (any failed pesticide, microbial, or visual/adulteration screening blocks a Passing clearance) without fabricating pharmacopeial caps.
+      </div>
+
+      <form
+        method="post"
+        action="{{ url_for('quality.new_report') }}"
+        enctype="multipart/form-data"
+        id="qualityReportForm"
+        novalidate
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="submission_token" value="{{ submission_token }}">
+
+        <!-- Section A: Processed Batch Information -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <h3 class="h6 fw-bold mb-3">Section A &mdash; Processed Batch Under Inspection</h3>
+          <div class="row g-3">
+            <div class="col-md-12">
+              <label for="qaBatchSelect" class="form-label small fw-semibold">
+                Processed Batch (<code>qa_pending</code>) <span class="text-danger">*</span>
+              </label>
+              <select id="qaBatchSelect" name="batch_id" class="form-select" required>
+                <option value="">-- Select Processed Batch Awaiting QA --</option>
+                {% for b in eligible_batches %}
+                <option
+                  value="{{ b.batch_id }}"
+                  data-code="{{ b.batch_code }}"
+                  data-herb="{{ b.herb_name }}"
+                  data-botanical="{{ b.botanical_name }}"
+                  data-qty="{{ b.remaining_quantity }} {{ b.unit }}"
+                  data-process="{{ b.process_type|title }} ({{ b.yield_pct ~ '% yield' if b.yield_pct is not none else 'completed' }})"
+                  data-custodian="{{ b.custodian_name }}"
+                  {% if (form_data.get('batch_id')|string) == (b.batch_id|string) %}selected{% endif %}
+                >
+                  {{ b.batch_code }} &mdash; {{ b.herb_name }} ({{ b.remaining_quantity }} {{ b.unit }} usable)
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-sm-6 col-md-3">
+              <span class="d-block small text-muted">Batch Code</span>
+              <strong id="qaMetaCode" class="small">&mdash;</strong>
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <span class="d-block small text-muted">Botanical Species</span>
+              <strong id="qaMetaHerb" class="small">&mdash;</strong>
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <span class="d-block small text-muted">Processing &amp; Stock</span>
+              <strong id="qaMetaProc" class="small">&mdash;</strong>
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <span class="d-block small text-muted">Current Custodian</span>
+              <strong id="qaMetaCust" class="small">&mdash;</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section B: Laboratory & Physical Purity Metrics -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <h3 class="h6 fw-bold mb-3">Section B &mdash; Laboratory Metadata &amp; Analytical Measurements</h3>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="labNameInput" class="form-label small fw-semibold">
+                Testing Laboratory Name / ID <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="labNameInput"
+                name="laboratory_name"
+                class="form-control"
+                maxlength="160"
+                placeholder="e.g. Ayush Botanical Testing Lab, Kochi"
+                value="{{ form_data.get('laboratory_name', '') }}"
+                required
+              >
+            </div>
+
+            <div class="col-md-6">
+              <label for="testedAtInput" class="form-label small fw-semibold">
+                Laboratory Test Timestamp (UTC) <span class="text-danger">*</span>
+              </label>
+              <input
+                type="datetime-local"
+                id="testedAtInput"
+                name="tested_at"
+                step="1"
+                class="form-control"
+                value="{{ form_data.get('tested_at', '') }}"
+                required
+              >
+            </div>
+
+            <div class="col-sm-6 col-md-3">
+              <label for="moistureInput" class="form-label small fw-semibold">
+                Moisture (%) <span class="text-danger">*</span>
+              </label>
+              <input
+                type="number"
+                id="moistureInput"
+                name="moisture_pct"
+                class="form-control"
+                step="0.01"
+                min="0"
+                max="100"
+                placeholder="e.g. 8.40"
+                value="{{ form_data.get('moisture_pct', '') }}"
+                required
+              >
+            </div>
+
+            <div class="col-sm-6 col-md-3">
+              <label for="ashInput" class="form-label small fw-semibold">
+                Total Ash (%) <span class="text-danger">*</span>
+              </label>
+              <input
+                type="number"
+                id="ashInput"
+                name="ash_content_pct"
+                class="form-control"
+                step="0.01"
+                min="0"
+                max="100"
+                placeholder="e.g. 5.15"
+                value="{{ form_data.get('ash_content_pct', '') }}"
+                required
+              >
+            </div>
+
+            <div class="col-sm-6 col-md-3">
+              <label for="metalsInput" class="form-label small fw-semibold">
+                Heavy Metals (ppm) <span class="text-danger">*</span>
+              </label>
+              <input
+                type="number"
+                id="metalsInput"
+                name="heavy_metals_ppm"
+                class="form-control"
+                step="0.001"
+                min="0"
+                max="10000"
+                placeholder="e.g. 0.140"
+                value="{{ form_data.get('heavy_metals_ppm', '') }}"
+                required
+              >
+            </div>
+
+            <div class="col-sm-6 col-md-3">
+              <label for="foreignMatterInput" class="form-label small fw-semibold">
+                Foreign Matter (%) (Optional)
+              </label>
+              <input
+                type="number"
+                id="foreignMatterInput"
+                name="foreign_matter_pct"
+                class="form-control"
+                step="0.01"
+                min="0"
+                max="100"
+                placeholder="Leave blank if unmeasured"
+                value="{{ form_data.get('foreign_matter_pct', '') }}"
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- Section C: Contamination Screening & Verdict -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <h3 class="h6 fw-bold mb-3">Section C &mdash; Contamination Screening &amp; Release Verdict</h3>
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">
+              <label for="pesticideSelect" class="form-label small fw-semibold">
+                Pesticide Residue Screening <span class="text-danger">*</span>
+              </label>
+              <select id="pesticideSelect" name="pesticide_residue_pass" class="form-select" required>
+                <option value="">-- Select Result --</option>
+                <option value="pass" {% if form_data.get('pesticide_residue_pass') == 'pass' %}selected{% endif %}>Pass (Within Spec)</option>
+                <option value="fail" {% if form_data.get('pesticide_residue_pass') == 'fail' %}selected{% endif %}>Fail (Detected / Exceeded)</option>
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label for="microbialSelect" class="form-label small fw-semibold">
+                Microbial Load Screening <span class="text-danger">*</span>
+              </label>
+              <select id="microbialSelect" name="microbial_pass" class="form-select" required>
+                <option value="">-- Select Result --</option>
+                <option value="pass" {% if form_data.get('microbial_pass') == 'pass' %}selected{% endif %}>Pass (Within Spec)</option>
+                <option value="fail" {% if form_data.get('microbial_pass') == 'fail' %}selected{% endif %}>Fail (Contaminated)</option>
+              </select>
+            </div>
+
+            <div class="col-md-4">
+              <label for="visualSelect" class="form-label small fw-semibold">
+                Visual &amp; Adulteration Check <span class="text-danger">*</span>
+              </label>
+              <select id="visualSelect" name="visual_adulteration_pass" class="form-select" required>
+                <option value="">-- Select Result --</option>
+                <option value="pass" {% if form_data.get('visual_adulteration_pass') == 'pass' %}selected{% endif %}>Pass (Authentic / Clean)</option>
+                <option value="fail" {% if form_data.get('visual_adulteration_pass') == 'fail' %}selected{% endif %}>Fail (Adulterated / Spoiled)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="verdictSelect" class="form-label small fw-semibold">
+                Final Laboratory QA Verdict <span class="text-danger">*</span>
+              </label>
+              <select id="verdictSelect" name="overall_status" class="form-select" required>
+                <option value="">-- Select Final Decision --</option>
+                <option value="passed" {% if form_data.get('overall_status') == 'passed' %}selected{% endif %}>PASSED &mdash; Approve for Manufacturing (qa_passed)</option>
+                <option value="failed" {% if form_data.get('overall_status') == 'failed' %}selected{% endif %}>FAILED &mdash; Reject &amp; Block Manufacturing (qa_failed)</option>
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label for="certFileInput" class="form-label small fw-semibold">
+                Supporting Lab Certificate / Photo (Optional JPEG, PNG, or PDF)
+              </label>
+              <input
+                type="file"
+                id="certFileInput"
+                name="certificate_file"
+                class="form-control"
+                accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+              >
+              <div class="form-text">Private upload stored outside public static directories; SHA-256 anchored.</div>
+            </div>
+
+            <div class="col-12">
+              <label for="qaRemarksInput" class="form-label small fw-semibold">
+                Inspector Remarks &amp; Analytical Observations (Required if Failed)
+              </label>
+              <textarea
+                id="qaRemarksInput"
+                name="remarks"
+                class="form-control"
+                rows="2"
+                maxlength="1000"
+                placeholder="Document chromatographic/microbial notes, or failure reason..."
+              >{{ form_data.get('remarks', '') }}</textarea>
+            </div>
+
+            <div class="col-12">
+              <div class="form-check">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="qaConfirmCheckbox"
+                  name="qa_confirmed"
+                  value="1"
+                  {% if form_data.get('qa_confirmed') %}checked{% endif %}
+                  required
+                >
+                <label class="form-check-label small fw-semibold" for="qaConfirmCheckbox">
+                  I certify that the laboratory analytical values and pass/fail verdict above are verified and immutable once recorded.
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <a href="{{ url_for('quality.qa_queue') }}" class="btn btn-aura-outline-dark">Cancel</a>
+          <button type="submit" id="submitQaBtn" class="btn btn-aura-primary">
+            Submit Official QA Report
+          </button>
+        </div>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const batchSelect = document.getElementById("qaBatchSelect");
+  const metaCode = document.getElementById("qaMetaCode");
+  const metaHerb = document.getElementById("qaMetaHerb");
+  const metaProc = document.getElementById("qaMetaProc");
+  const metaCust = document.getElementById("qaMetaCust");
+  const form = document.getElementById("qualityReportForm");
+  const submitBtn = document.getElementById("submitQaBtn");
+
+  function syncQaBatchMeta() {
+    if (!batchSelect) return;
+    const opt = batchSelect.options[batchSelect.selectedIndex];
+    if (opt && opt.value) {
+      metaCode.textContent = opt.getAttribute("data-code") || "—";
+      metaHerb.textContent = (opt.getAttribute("data-herb") || "") + " (" + (opt.getAttribute("data-botanical") || "") + ")";
+      metaProc.textContent = (opt.getAttribute("data-process") || "") + " • " + (opt.getAttribute("data-qty") || "");
+      metaCust.textContent = opt.getAttribute("data-custodian") || "—";
+    } else {
+      metaCode.textContent = "—";
+      metaHerb.textContent = "—";
+      metaProc.textContent = "—";
+      metaCust.textContent = "—";
+    }
+  }
+
+  if (batchSelect) {
+    batchSelect.addEventListener("change", syncQaBatchMeta);
+    syncQaBatchMeta();
+  }
+
+  if (form && submitBtn) {
+    form.addEventListener("submit", function () {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting QA Report...";
+    });
+  }
+});
+</script>
+{% endblock %}

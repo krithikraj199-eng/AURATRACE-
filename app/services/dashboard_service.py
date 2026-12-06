@@ -545,6 +545,7 @@ def get_quality_dashboard_data(user_id: int) -> dict[str, Any]:
             hb.unit,
             hb.updated_at,
             u_cust.full_name AS custodian_name,
+            pr.processing_id,
             pr.process_type,
             pr.yield_pct
         FROM herb_batches hb
@@ -560,7 +561,9 @@ def get_quality_dashboard_data(user_id: int) -> dict[str, Any]:
     recent_reports = fetch_all(
         """
         SELECT
+            qr.report_id,
             qr.report_code,
+            qr.laboratory_name,
             hb.batch_code,
             h.herb_name,
             qr.moisture_pct,
@@ -622,7 +625,35 @@ def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
 
     approved_batches = fetch_all(
         """
-        SELECT hb.batch_code, h.herb_name, h.botanical_name, hb.remaining_quantity, hb.unit
+        SELECT
+            hb.batch_id,
+            hb.batch_code,
+            h.herb_name,
+            h.botanical_name,
+            hb.processed_quantity,
+            hb.remaining_quantity,
+            hb.unit,
+            (
+                SELECT qr.report_id
+                FROM quality_reports qr
+                WHERE qr.batch_id = hb.batch_id AND qr.overall_status = 'passed'
+                ORDER BY qr.tested_at DESC, qr.report_id DESC
+                LIMIT 1
+            ) AS qa_report_id,
+            (
+                SELECT qr.report_code
+                FROM quality_reports qr
+                WHERE qr.batch_id = hb.batch_id AND qr.overall_status = 'passed'
+                ORDER BY qr.tested_at DESC, qr.report_id DESC
+                LIMIT 1
+            ) AS qa_report_code,
+            (
+                SELECT qr.laboratory_name
+                FROM quality_reports qr
+                WHERE qr.batch_id = hb.batch_id AND qr.overall_status = 'passed'
+                ORDER BY qr.tested_at DESC, qr.report_id DESC
+                LIMIT 1
+            ) AS qa_laboratory_name
         FROM herb_batches hb
         JOIN herbs h ON h.herb_id = hb.herb_id
         WHERE hb.batch_status = 'qa_passed' AND hb.remaining_quantity > 0
@@ -836,6 +867,52 @@ def get_admin_dashboard_data() -> dict[str, Any]:
         """
     )
 
+    qa_summary = fetch_one(
+        """
+        SELECT
+            COUNT(*) AS total_qa_reports,
+            COALESCE(SUM(CASE WHEN overall_status = 'passed' THEN 1 ELSE 0 END), 0) AS qa_passed_count,
+            COALESCE(SUM(CASE WHEN overall_status = 'failed' THEN 1 ELSE 0 END), 0) AS qa_failed_count
+        FROM quality_reports
+        """
+    ) or {}
+
+    qa_passed_stock_units = fetch_all(
+        """
+        SELECT unit, COALESCE(SUM(remaining_quantity), 0) AS qty
+        FROM herb_batches
+        WHERE batch_status = 'qa_passed'
+          AND remaining_quantity > 0
+        GROUP BY unit
+        ORDER BY FIELD(unit, 'kg', 'g', 'ton')
+        """
+    )
+    qa_passed_stock_summary = (
+        " | ".join(f"{_fmt_decimal(r['qty'])} {r['unit']}" for r in qa_passed_stock_units)
+        if qa_passed_stock_units
+        else "0.000 kg"
+    )
+
+    recent_qa_reports = fetch_all(
+        """
+        SELECT
+            qr.report_id,
+            qr.report_code,
+            qr.overall_status,
+            qr.laboratory_name,
+            qr.tested_at,
+            hb.batch_code,
+            h.herb_name,
+            u_qa.full_name AS inspector_name
+        FROM quality_reports qr
+        JOIN herb_batches hb ON hb.batch_id = qr.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u_qa ON u_qa.user_id = qr.inspector_id
+        ORDER BY qr.tested_at DESC, qr.report_id DESC
+        LIMIT 6
+        """
+    )
+
     return {
         "kpis": {
             "total_users": int(user_stats.get("total_users") or 0),
@@ -858,6 +935,10 @@ def get_admin_dashboard_data() -> dict[str, Any]:
             "processed_batches_count": int(proc_summary.get("processed_batches_count") or 0),
             "qa_pending_count": int(proc_summary.get("qa_pending_count") or 0),
             "processed_stock_summary": processed_stock_summary,
+            "total_qa_reports": int(qa_summary.get("total_qa_reports") or 0),
+            "qa_passed_count": int(qa_summary.get("qa_passed_count") or 0),
+            "qa_failed_count": int(qa_summary.get("qa_failed_count") or 0),
+            "qa_passed_stock_summary": qa_passed_stock_summary,
         },
         "pending_users_list": pending_users_list,
         "recent_audits": recent_audits,
@@ -865,6 +946,7 @@ def get_admin_dashboard_data() -> dict[str, Any]:
         "recent_batches": recent_batches,
         "recent_transfers": recent_transfers,
         "recent_processing": recent_processing,
+        "recent_qa_reports": recent_qa_reports,
         "db_health": check_db_health(),
         "chain_health": check_blockchain_health(),
     }

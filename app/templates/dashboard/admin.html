@@ -18,6 +18,9 @@
   <a href="{{ url_for('processor.processing_history') }}" class="btn btn-aura-outline-dark btn-sm">
     Processing Monitor (Read-Only)
   </a>
+  <a href="{{ url_for('quality.reports_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    Quality Monitor (Read-Only)
+  </a>
 </div>
 <div class="aura-action-tile">
   <strong class="d-block">Authorize Wallet Addresses</strong>
@@ -333,6 +336,51 @@
     </div>
   {% else %}
     {{ empty_table_state('settings', 'No Processing Records Logged Yet', 'Facility drying, grading, and extraction runs will appear here in read-only oversight mode.') }}
+  {% endif %}
+</div>
+
+<!-- Read-Only Laboratory Quality Monitor (Day 13 Oversight) -->
+<div class="aura-dash-panel mt-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Laboratory Quality Inspection Monitor</h2>
+      <span class="small text-muted">
+        Reports: {{ data.kpis.total_qa_reports }} &bull; Passed: {{ data.kpis.qa_passed_count }} &bull; Rejected: {{ data.kpis.qa_failed_count }} &bull; QA-Passed Stock: {{ data.kpis.qa_passed_stock_summary }}
+      </span>
+    </div>
+    <a href="{{ url_for('quality.reports_list') }}" class="btn btn-aura-outline-dark btn-sm">View QA Reports</a>
+  </div>
+  {% if data.recent_qa_reports %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Report Code</th>
+            <th scope="col">Batch &amp; Herb</th>
+            <th scope="col">Inspector</th>
+            <th scope="col">Laboratory</th>
+            <th scope="col">Verdict</th>
+            <th scope="col">Inspect</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for qr in data.recent_qa_reports %}
+          <tr>
+            <td><code>{{ qr.report_code }}</code></td>
+            <td><code>{{ qr.batch_code }}</code> ({{ qr.herb_name }})</td>
+            <td class="small">{{ qr.inspector_name }}</td>
+            <td class="small">{{ qr.laboratory_name or 'Authorized Lab' }}</td>
+            <td>{{ batch_status_pill(qr.overall_status) }}</td>
+            <td>
+              <a href="{{ url_for('quality.report_detail', report_id=qr.report_id) }}" class="btn btn-aura-outline-dark btn-sm">Inspect</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state('flask-conical', 'No Quality Reports Logged Yet', 'Laboratory pass/fail contamination reports will appear here in read-only oversight mode.') }}
   {% endif %}
 </div>
 {% endblock %}

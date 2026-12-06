@@ -18,6 +18,9 @@ TRANSFER_EVENT_TYPE = "CUSTODY_TRANSFERRED"
 PROCESSING_SCHEMA_VERSION = "1.0"
 PROCESSING_EVENT_TYPE = "PROCESSING_RECORDED"
 
+QUALITY_SCHEMA_VERSION = "1.0"
+QUALITY_EVENT_TYPE = "QUALITY_INSPECTED"
+
 
 def format_utc_iso_z(dt: datetime) -> str:
     """Normalize a naive-UTC or tz-aware datetime to 'YYYY-MM-DDTHH:MM:SSZ'."""
@@ -389,6 +392,114 @@ def verify_persisted_processing_hash(
         equipment_notes=processing_row.get("equipment_notes"),
         notes=processing_row.get("notes"),
         photo_sha256=processing_row.get("photo_sha256"),
+        schema_version=version,
+    )
+    return recomputed == stored, recomputed, canonical_str
+
+
+def build_canonical_quality_payload(
+    *,
+    event_uuid: str,
+    batch_code: str,
+    report_id: int,
+    report_code: str,
+    inspector_id: int,
+    laboratory_name: str,
+    tested_at: datetime,
+    moisture_pct: Decimal | str,
+    ash_content_pct: Decimal | str,
+    heavy_metals_ppm: Decimal | str,
+    foreign_matter_pct: Decimal | str | None = None,
+    pesticide_residue_pass: bool,
+    microbial_pass: bool,
+    visual_adulteration_pass: bool,
+    overall_status: str,
+    remarks: str | None = None,
+    certificate_sha256: str | None = None,
+    schema_version: str = QUALITY_SCHEMA_VERSION,
+) -> dict[str, Any]:
+    """Construct immutable canonical payload for a laboratory quality inspection verdict (v1.0)."""
+    if schema_version != QUALITY_SCHEMA_VERSION:
+        raise ValueError(f"Unsupported canonical quality schema version: {schema_version}")
+
+    tested_z = format_utc_iso_z(tested_at)
+    payload: dict[str, Any] = {
+        "report_id": int(report_id),
+        "report_code": report_code.strip(),
+        "inspector_id": int(inspector_id),
+        "laboratory_name": laboratory_name.strip(),
+        "tested_at_utc": tested_z,
+        "moisture_pct": format_fixed_decimal(moisture_pct, 2),
+        "ash_content_pct": format_fixed_decimal(ash_content_pct, 2),
+        "heavy_metals_ppm": format_fixed_decimal(heavy_metals_ppm, 3),
+        "foreign_matter_pct": (
+            format_fixed_decimal(foreign_matter_pct, 2)
+            if foreign_matter_pct is not None
+            else None
+        ),
+        "pesticide_residue_pass": bool(pesticide_residue_pass),
+        "microbial_pass": bool(microbial_pass),
+        "visual_adulteration_pass": bool(visual_adulteration_pass),
+        "overall_status": overall_status.strip().lower(),
+        "remarks": (remarks or "").strip() or None,
+        "certificate_sha256": certificate_sha256.strip().lower() if certificate_sha256 else None,
+    }
+
+    return {
+        "schema_version": schema_version,
+        "event_type": QUALITY_EVENT_TYPE,
+        "event_uuid": str(event_uuid).strip().lower(),
+        "batch_code": batch_code.strip(),
+        "actor_id": int(inspector_id),
+        "timestamp_utc": tested_z,
+        "payload": payload,
+    }
+
+
+def hash_quality_event(**kwargs: Any) -> tuple[str, str]:
+    """Return (canonical_json_str, sha256_64char_hex) for a laboratory QA inspection report."""
+    payload = build_canonical_quality_payload(**kwargs)
+    canonical_str = canonicalize_json(payload)
+    digest_hex = compute_sha256_hex(canonical_str.encode("utf-8"))
+    return canonical_str, digest_hex
+
+
+def verify_persisted_quality_hash(
+    *,
+    batch_code: str,
+    report_row: dict[str, Any],
+) -> tuple[bool, str, str]:
+    """Reconstruct canonical JSON from persisted `quality_reports` row and compare SHA-256."""
+    stored = (report_row.get("record_hash") or "").strip().lower()
+    if (
+        not stored
+        or not report_row.get("event_uuid")
+        or report_row.get("tested_at") is None
+        or report_row.get("moisture_pct") is None
+        or report_row.get("ash_content_pct") is None
+        or report_row.get("heavy_metals_ppm") is None
+    ):
+        return False, "", ""
+
+    version = str(report_row.get("hash_schema_version") or QUALITY_SCHEMA_VERSION)
+    canonical_str, recomputed = hash_quality_event(
+        event_uuid=report_row["event_uuid"],
+        batch_code=batch_code,
+        report_id=report_row["report_id"],
+        report_code=report_row["report_code"],
+        inspector_id=report_row["inspector_id"],
+        laboratory_name=report_row.get("laboratory_name") or "",
+        tested_at=report_row["tested_at"],
+        moisture_pct=report_row["moisture_pct"],
+        ash_content_pct=report_row["ash_content_pct"],
+        heavy_metals_ppm=report_row["heavy_metals_ppm"],
+        foreign_matter_pct=report_row.get("foreign_matter_pct"),
+        pesticide_residue_pass=bool(report_row.get("pesticide_residue_pass")),
+        microbial_pass=bool(report_row.get("microbial_pass")),
+        visual_adulteration_pass=bool(report_row.get("visual_adulteration_pass", 1)),
+        overall_status=report_row["overall_status"],
+        remarks=report_row.get("remarks"),
+        certificate_sha256=report_row.get("certificate_sha256"),
         schema_version=version,
     )
     return recomputed == stored, recomputed, canonical_str

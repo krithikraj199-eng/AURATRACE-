@@ -1,0 +1,224 @@
+{% extends "quality/layout.html" %}
+{% from "components/dashboard_macros.html" import batch_status_pill, tx_status_pill %}
+
+{% block title %}QA Report {{ detail.report.report_code }} — AURA TRACE{% endblock %}
+{% block quality_heading %}Quality Report {{ detail.report.report_code }}{% endblock %}
+{% block quality_subheading %}Batch {{ detail.report.batch_code }} &bull; {{ detail.report.herb_name }} ({{ detail.report.botanical_name }}){% endblock %}
+
+{% block quality_main %}
+{% set r = detail.report %}
+
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="{{ url_for('quality.reports_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    &larr; Back to Quality Reports
+  </a>
+  {% if detail.is_admin_readonly %}
+    <span class="aura-status aura-status-info">Read-Only Administrator Oversight</span>
+  {% endif %}
+</div>
+
+<!-- QA Summary Card -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">{{ r.herb_name }} <span class="small fst-italic fw-normal text-muted">({{ r.botanical_name }})</span></h2>
+      <span class="small text-muted">Report Code: <code>{{ r.report_code }}</code> &bull; Batch: <code>{{ r.batch_code }}</code></span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      {{ batch_status_pill(r.overall_status) }}
+      {{ batch_status_pill(r.batch_status) }}
+      {{ tx_status_pill(r.blockchain_status) }}
+    </div>
+  </div>
+
+  <div class="p-4">
+    {% if r.overall_status == 'passed' %}
+      <div class="alert alert-success small mb-4">
+        <strong>Manufacturing Clearance Granted:</strong> Batch <code>{{ r.batch_code }}</code> passed laboratory QA and is unlocked (<code>qa_passed</code>) for Day 14 Ayurvedic formulation with usable stock <strong>{{ r.remaining_quantity }} {{ r.unit }}</strong>.
+      </div>
+    {% else %}
+      <div class="alert alert-danger small mb-4">
+        <strong>Manufacturing Clearance Blocked:</strong> Batch <code>{{ r.batch_code }}</code> failed laboratory QA (<code>qa_failed</code>) and cannot enter finished product manufacturing.
+      </div>
+    {% endif %}
+
+    <div class="row g-4 small">
+      <div class="col-md-6">
+        <h3 class="h6 fw-bold mb-3">Inspector &amp; Batch Metadata</h3>
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Quality Inspector</dt>
+            <dd class="mb-0 fw-semibold">
+              {{ r.inspector_name }}{% if r.inspector_org %} ({{ r.inspector_org }}){% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Testing Laboratory</dt>
+            <dd class="mb-0 fw-semibold">{{ r.laboratory_name or 'Not recorded' }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Laboratory Test Time (UTC)</dt>
+            <dd class="mb-0">{{ r.tested_at }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Batch Custody &amp; Usable Stock</dt>
+            <dd class="mb-0">
+              Custodian: <strong>{{ r.current_custodian_name }}</strong> &bull;
+              Stock: <strong>{{ r.remaining_quantity }} {{ r.unit }}</strong>
+              <span class="text-muted">(Orig: {{ r.original_quantity }} {{ r.unit }})</span>
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="col-md-6">
+        <h3 class="h6 fw-bold mb-3">Analytical Results &amp; Contamination Screening</h3>
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Moisture / Total Ash / Foreign Matter</dt>
+            <dd class="mb-0 fw-semibold">
+              {{ r.moisture_pct ~ '%' if r.moisture_pct is not none else 'N/A' }} /
+              {{ r.ash_content_pct ~ '%' if r.ash_content_pct is not none else 'N/A' }} /
+              {{ r.foreign_matter_pct ~ '%' if r.foreign_matter_pct is not none else 'Unmeasured' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Heavy Metals</dt>
+            <dd class="mb-0 fw-semibold">{{ r.heavy_metals_ppm ~ ' ppm' if r.heavy_metals_ppm is not none else 'N/A' }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Screening Results</dt>
+            <dd class="mb-0 d-flex flex-wrap gap-1 mt-1">
+              <span class="aura-status {{ 'aura-status-success' if r.pesticide_residue_pass else 'aura-status-danger' }}">
+                Pesticide: {{ 'Pass' if r.pesticide_residue_pass else 'Fail' }}
+              </span>
+              <span class="aura-status {{ 'aura-status-success' if r.microbial_pass else 'aura-status-danger' }}">
+                Microbial: {{ 'Pass' if r.microbial_pass else 'Fail' }}
+              </span>
+              <span class="aura-status {{ 'aura-status-success' if r.visual_adulteration_pass else 'aura-status-danger' }}">
+                Visual: {{ 'Pass' if r.visual_adulteration_pass else 'Fail' }}
+              </span>
+            </dd>
+          </div>
+          {% if r.remarks %}
+          <div>
+            <dt class="text-muted fw-normal">Laboratory Remarks</dt>
+            <dd class="mb-0 text-break">{{ r.remarks }}</dd>
+          </div>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SHA-256 Fingerprint & Supporting Evidence -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <h2 class="h6 fw-bold mb-0">SHA-256 Quality Fingerprint</h2>
+        {{ tx_status_pill(r.blockchain_status) }}
+      </div>
+      <div class="p-4 small">
+        <div class="alert alert-light border mb-3">
+          <strong>Status Distinction:</strong> Recorded atomically in MySQL 8.4. Blockchain event remains <code>pending</code> until inspector wallet signing in Days 15&ndash;16.
+        </div>
+        {% if r.record_hash %}
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Event UUID</dt>
+            <dd class="mb-0"><code class="text-break">{{ r.event_uuid }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Canonical SHA-256 Digest</dt>
+            <dd class="mb-0"><code class="text-break">{{ r.record_hash }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Deterministic Re-Hash Check</dt>
+            <dd class="mb-0">
+              {% if detail.hash_verified %}
+                <span class="aura-status aura-status-success">Verified Match (v{{ r.hash_schema_version }})</span>
+              {% else %}
+                <span class="aura-status aura-status-danger">Hash Mismatch</span>
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Blockchain Transaction</dt>
+            <dd class="mb-0 text-muted">
+              {% if r.tx_hash %}
+                <code class="text-break">{{ r.tx_hash }}</code> (Block #{{ r.block_number }})
+              {% else %}
+                Not yet anchored on Ethereum &mdash; awaiting Days 15&ndash;16 wallet submission.
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+        {% else %}
+          <p class="text-muted mb-0">No canonical fingerprint stored for this legacy record.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <h2 class="h6 fw-bold mb-0">Supporting Laboratory Evidence</h2>
+        {% if r.certificate_path %}
+          <span class="aura-status aura-status-success">Secured Upload</span>
+        {% endif %}
+      </div>
+      <div class="p-4 text-center small">
+        {% if r.certificate_path %}
+          {% if detail.cert_is_pdf %}
+            <div class="p-3 border rounded-3 bg-light mb-2">
+              <strong class="d-block mb-2">Verified Laboratory Certificate (PDF)</strong>
+              <a href="{{ url_for('quality.report_certificate', report_id=r.report_id) }}" target="_blank" rel="noopener noreferrer" class="btn btn-aura-outline-dark btn-sm">
+                Open Private PDF Certificate
+              </a>
+            </div>
+          {% else %}
+            <img
+              src="{{ url_for('quality.report_certificate', report_id=r.report_id) }}"
+              alt="Laboratory evidence for report {{ r.report_code }}"
+              class="img-fluid rounded-3 border mb-2"
+              style="max-height: 240px; object-fit: contain;"
+            >
+          {% endif %}
+          <p class="text-muted mb-1">Served privately via authorized QA inspector/admin route.</p>
+          <code class="text-break d-block">{{ r.certificate_sha256 }}</code>
+        {% else %}
+          <div class="py-4 text-muted">
+            No supporting certificate or lab photograph was uploaded.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Complete Batch Traceability Timeline -->
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Complete Batch Traceability Timeline</h2>
+      <span class="small text-muted">Origin &rarr; Custody Handovers &rarr; Processing &rarr; Laboratory Quality Verdict</span>
+    </div>
+  </div>
+  <div class="p-4">
+    <div class="d-grid gap-3">
+      {% for ev in detail.timeline %}
+      <div class="border-start border-4 {% if ev.status in ('disputed', 'qa_failed') %}border-danger{% elif ev.status == 'cancelled' %}border-secondary{% elif ev.status in ('initiated', 'qa_pending') %}border-warning{% else %}border-success{% endif %} ps-3 py-1">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <strong class="small">{{ ev.stage }}</strong>
+          <span class="small text-muted">{{ ev.timestamp }}</span>
+        </div>
+        <p class="small text-muted mb-0 mt-1">{{ ev.details }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
