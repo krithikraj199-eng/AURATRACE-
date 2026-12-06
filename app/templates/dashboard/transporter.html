@@ -1,0 +1,107 @@
+{% extends "dashboard/layout.html" %}
+{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
+
+{% block dashboard_upcoming %}
+<div class="aura-action-tile">
+  <strong class="d-block">Confirm Custody Receipt</strong>
+  <span class="text-muted">Scheduled for Days 11&ndash;12</span>
+</div>
+<div class="aura-action-tile">
+  <strong class="d-block">Dispatch to Processor / QA</strong>
+  <span class="text-muted">Scheduled for Days 11&ndash;12</span>
+</div>
+{% endblock %}
+
+{% block dashboard_main %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('truck', 'Incoming / In-Transit', data.kpis.active_incoming, 'Awaiting receipt confirmation') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('package', 'Batches in Custody', data.kpis.custody_batches_count, 'Currently held for transport') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('check-circle-2', 'Completed Handoffs', data.kpis.completed_handoffs, 'Marked received') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('alert-triangle', 'Disputed Transfers', data.kpis.disputed_count, 'Flagged custody events') }}
+  </div>
+</div>
+
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Recent Custody Transfers</h2>
+      <span class="small text-muted">Append-only transport handoffs involving your account</span>
+    </div>
+    <span class="aura-status aura-status-info">{{ data.recent_transfers|length }} shown</span>
+  </div>
+
+  {% if data.recent_transfers %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Batch Code</th>
+            <th scope="col">Herb</th>
+            <th scope="col">Stage</th>
+            <th scope="col">From &rarr; To</th>
+            <th scope="col">Quantity</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in data.recent_transfers %}
+          <tr>
+            <td><code>{{ row.batch_code }}</code></td>
+            <td>{{ row.herb_name }}</td>
+            <td>{{ row.transfer_stage.replace('_', ' ').title() }}</td>
+            <td>{{ row.from_name }} &rarr; {{ row.to_name }}</td>
+            <td>{{ row.transferred_quantity }} {{ row.unit }}</td>
+            <td>{{ batch_status_pill(row.transfer_status) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state(
+      'truck',
+      'No Custody Transfers Assigned Yet',
+      'Incoming dispatch assignments and completed transport handoffs will appear here once created.'
+    ) }}
+  {% endif %}
+</div>
+
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <h2 class="h5 fw-bold mb-0">Batches Currently in My Custody</h2>
+  </div>
+  {% if data.custody_batches %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Batch Code</th>
+            <th scope="col">Herb</th>
+            <th scope="col">Remaining Stock</th>
+            <th scope="col">Batch Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in data.custody_batches %}
+          <tr>
+            <td><code>{{ b.batch_code }}</code></td>
+            <td>{{ b.herb_name }}</td>
+            <td>{{ b.remaining_quantity }} {{ b.unit }}</td>
+            <td>{{ batch_status_pill(b.batch_status) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state('package', 'No Active Custody Holdings', 'Batches transferred into your custody will display here.') }}
+  {% endif %}
+</div>
+{% endblock %}

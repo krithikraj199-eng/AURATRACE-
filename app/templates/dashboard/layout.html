@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import status_badge %}
+
+{% block title %}{{ role_title }} Dashboard — AURA TRACE{% endblock %}
+
+{% block content %}
+<section class="py-4">
+  <div class="container-xxl">
+    <!-- Operational Header -->
+    <div class="aura-dash-hero mb-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <span class="aura-eyebrow aura-eyebrow-hero mb-2">{{ role_title }} Workspace</span>
+          <h1>{{ role_title }} Dashboard</h1>
+          <p class="small aura-text-ivory-soft mb-0">{{ role_summary }}</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="aura-indicator-pill">
+            <i data-lucide="user-check" width="14" height="14" class="text-warning" aria-hidden="true"></i>
+            {{ user.full_name }}
+          </span>
+          <span class="aura-indicator-pill">
+            <i data-lucide="shield-check" width="14" height="14" class="text-warning" aria-hidden="true"></i>
+            Approved &amp; Active
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Sidebar Profile & Workflow Rail -->
+      <aside class="col-lg-3" aria-label="Workspace Profile and Navigation">
+        <div class="aura-dash-panel p-3 mb-4">
+          <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
+            <i data-lucide="id-card" width="16" height="16" class="text-success" aria-hidden="true"></i>
+            Stakeholder Profile
+          </h2>
+          <dl class="small mb-3 d-grid gap-2">
+            <div>
+              <dt class="text-muted fw-normal">Role Key</dt>
+              <dd class="mb-0"><code>{{ user.role }}</code></dd>
+            </div>
+            <div>
+              <dt class="text-muted fw-normal">Organization</dt>
+              <dd class="mb-0 fw-semibold">{{ user.organization_name or 'Independent Stakeholder' }}</dd>
+            </div>
+            <div>
+              <dt class="text-muted fw-normal">Blockchain Address</dt>
+              <dd class="mb-0">
+                {% if user.wallet_address %}
+                  <code class="text-break">{{ user.wallet_address }}</code>
+                {% else %}
+                  <span class="text-muted">Not linked yet (planned)</span>
+                {% endif %}
+              </dd>
+            </div>
+          </dl>
+
+          <div class="d-grid gap-2">
+            <a href="{{ url_for('main.verify_product') }}" class="btn btn-aura-outline-dark btn-sm">
+              Public Verify Portal
+            </a>
+            {% if user.role == 'administrator' %}
+              <a href="{{ url_for('main.system_status') }}" class="btn btn-aura-outline-dark btn-sm">
+                System Diagnostics
+              </a>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="aura-dash-panel p-3">
+          <h2 class="h6 fw-bold mb-2">Upcoming Modules</h2>
+          <p class="small text-muted mb-3">
+            Interactive workflow forms arrive in subsequent development days:
+          </p>
+          <div class="d-grid gap-2 small">
+            {% block dashboard_upcoming %}{% endblock %}
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Operational Data Area -->
+      <div class="col-lg-9">
+        {% block dashboard_main %}{% endblock %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

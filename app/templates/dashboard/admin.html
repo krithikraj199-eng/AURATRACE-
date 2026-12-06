@@ -1,0 +1,180 @@
+{% extends "dashboard/layout.html" %}
+{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, tx_status_pill, batch_status_pill %}
+
+{% block dashboard_upcoming %}
+<div class="aura-action-tile">
+  <strong class="d-block">Approve / Reject Accounts</strong>
+  <span class="text-muted">Scheduled for Day 8</span>
+</div>
+<div class="aura-action-tile">
+  <strong class="d-block">Authorize Wallet Addresses</strong>
+  <span class="text-muted">Scheduled for Blockchain Sync</span>
+</div>
+{% endblock %}
+
+{% block dashboard_main %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('users', 'Pending Approvals', data.kpis.pending_users, 'Total users: ' ~ data.kpis.total_users ~ ' | Active: ' ~ data.kpis.active_approved_users) }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('sprout', 'Batches / Species', data.kpis.total_batches, 'Catalog herbs: ' ~ data.kpis.total_herbs) }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('package-check', 'Products / QR Codes', data.kpis.total_products ~ ' / ' ~ data.kpis.total_qrs, 'Formulations & tokens') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('shield-check', 'Blockchain Anchors', data.kpis.confirmed_txs, 'Pending: ' ~ data.kpis.pending_txs ~ ' | Failed: ' ~ data.kpis.failed_txs) }}
+  </div>
+</div>
+
+<!-- Live Infrastructure Status Summary (Admin Only) -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Infrastructure &amp; Node Health</h2>
+      <span class="small text-muted">Administrator-only connectivity overview</span>
+    </div>
+    <a href="{{ url_for('main.system_status') }}" class="btn btn-aura-outline-dark btn-sm">Detailed Diagnostics</a>
+  </div>
+  <div class="p-3">
+    <div class="row g-3 small">
+      <div class="col-md-6">
+        <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+          <div>
+            <strong>MySQL 8.4 (Port {{ data.db_health.port }})</strong>
+            <span class="d-block text-muted">Database: {{ data.db_health.get('database', 'auratrace') }}</span>
+          </div>
+          {% if data.db_health.connected %}
+            <span class="aura-status aura-status-success">Connected</span>
+          {% else %}
+            <span class="aura-status aura-status-danger">Disconnected</span>
+          {% endif %}
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="p-3 rounded-3 bg-light border d-flex justify-content-between align-items-center">
+          <div>
+            <strong>Ethereum RPC (Chain {{ data.chain_health.get('chain_id', 'N/A') }})</strong>
+            <span class="d-block text-muted">Contract Deployed: {{ 'Yes' if data.chain_health.get('contract_deployed') else 'No' }}</span>
+          </div>
+          {% if data.chain_health.connected and data.chain_health.get('contract_deployed') %}
+            <span class="aura-status aura-status-success">Ready</span>
+          {% elif data.chain_health.connected %}
+            <span class="aura-status aura-status-warning">Needs Deploy</span>
+          {% else %}
+            <span class="aura-status aura-status-danger">Unreachable</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pending Stakeholder Registrations (Read-Only View for Day 7; Day 8 adds Actions) -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Pending Stakeholder Registrations</h2>
+      <span class="small text-muted">Read-only queue &mdash; approval actions will be enabled on Day 8</span>
+    </div>
+    <span class="aura-status aura-status-warning">{{ data.pending_users_list|length }} pending</span>
+  </div>
+
+  {% if data.pending_users_list %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Requested Role</th>
+            <th scope="col">Organization</th>
+            <th scope="col">Registered</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in data.pending_users_list %}
+          <tr>
+            <td><strong>{{ u.full_name }}</strong></td>
+            <td><code>{{ u.role }}</code></td>
+            <td>{{ u.organization_name or 'Not specified' }}</td>
+            <td>{{ u.created_at }}</td>
+            <td>{{ batch_status_pill(u.approval_status) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state('users', 'No Pending Approvals', 'All stakeholder registrations have been reviewed.') }}
+  {% endif %}
+</div>
+
+<!-- Recent Blockchain Anchors & Audit Logs -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <h2 class="h6 fw-bold mb-0">Recent Blockchain Transactions</h2>
+      </div>
+      {% if data.recent_btx %}
+        <div class="table-responsive">
+          <table class="table aura-table align-middle">
+            <thead>
+              <tr>
+                <th scope="col">Event</th>
+                <th scope="col">Batch</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for tx in data.recent_btx %}
+              <tr>
+                <td>{{ tx.event_type }}</td>
+                <td><code>{{ tx.batch_code or tx.entity_type }}</code></td>
+                <td>{{ tx_status_pill(tx.tx_status) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {{ empty_table_state('shield-check', 'No Blockchain Events Anchored Yet', 'Only real smart-contract submissions and receipts appear here.') }}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <h2 class="h6 fw-bold mb-0">Recent Audit Log Events</h2>
+      </div>
+      {% if data.recent_audits %}
+        <div class="table-responsive">
+          <table class="table aura-table align-middle">
+            <thead>
+              <tr>
+                <th scope="col">Action</th>
+                <th scope="col">Actor</th>
+                <th scope="col">Timestamp</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for a in data.recent_audits %}
+              <tr>
+                <td><code>{{ a.action }}</code></td>
+                <td>{{ a.actor_name or 'System / Public' }}</td>
+                <td>{{ a.created_at }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {{ empty_table_state('activity', 'No Audit Events Yet', 'Authentication and supply-chain audit logs will appear here.') }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends "dashboard/layout.html" %}
+{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
+
+{% block dashboard_upcoming %}
+<div class="aura-action-tile">
+  <strong class="d-block">Create Multi-Herb Formulation</strong>
+  <span class="text-muted">Scheduled for Days 14&ndash;15</span>
+</div>
+<div class="aura-action-tile">
+  <strong class="d-block">Generate Consumer QR Label</strong>
+  <span class="text-muted">Scheduled for Days 16&ndash;17</span>
+</div>
+{% endblock %}
+
+{% block dashboard_main %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('check-square', 'QA-Approved Herb Batches', data.kpis.approved_stock_count, 'With remaining stock') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('package-check', 'Products Manufactured', data.kpis.total_products, 'Released: ' ~ data.kpis.released_count) }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('qr-code', 'QR Codes Generated', data.kpis.total_qrs, 'Consumer lookup tokens') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('scan-line', 'Total QR Scans', data.kpis.total_scans, 'Recorded consumer checks') }}
+  </div>
+</div>
+
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Formulated Ayurvedic Products</h2>
+      <span class="small text-muted">Finished products and linked source batch counts</span>
+    </div>
+    <span class="aura-status aura-status-info">{{ data.recent_products|length }} shown</span>
+  </div>
+
+  {% if data.recent_products %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Product Code</th>
+            <th scope="col">Product &amp; Type</th>
+            <th scope="col">Source Batches</th>
+            <th scope="col">Batch Size</th>
+            <th scope="col">QR Token</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in data.recent_products %}
+          <tr>
+            <td><code>{{ p.product_code }}</code></td>
+            <td>
+              <strong>{{ p.product_name }}</strong>
+              <span class="d-block small text-muted">{{ p.formulation_type }}</span>
+            </td>
+            <td>{{ p.ingredient_count }} herb batch(es)</td>
+            <td>{{ p.batch_size }} {{ p.batch_unit }}</td>
+            <td>
+              {% if p.qr_token %}
+                <code>{{ p.qr_token }}</code>
+              {% else %}
+                <span class="small text-muted">Pending QR</span>
+              {% endif %}
+            </td>
+            <td>{{ batch_status_pill(p.product_status) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state(
+      'package-check',
+      'No Formulated Products Created Yet',
+      'Finished Ayurvedic formulations linking quality-approved herb batches will appear here.'
+    ) }}
+  {% endif %}
+</div>
+
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <h2 class="h5 fw-bold mb-0">Available QA-Approved Herb Stock</h2>
+  </div>
+  {% if data.approved_batches %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Batch Code</th>
+            <th scope="col">Herb Species</th>
+            <th scope="col">Remaining Stock</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in data.approved_batches %}
+          <tr>
+            <td><code>{{ b.batch_code }}</code></td>
+            <td><strong>{{ b.herb_name }}</strong> (<em>{{ b.botanical_name }}</em>)</td>
+            <td>{{ b.remaining_quantity }} {{ b.unit }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state('check-square', 'No QA-Approved Stock Available', 'Only batches that pass quality inspection become eligible for manufacturing.') }}
+  {% endif %}
+</div>
+{% endblock %}

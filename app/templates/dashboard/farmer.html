@@ -1,0 +1,83 @@
+{% extends "dashboard/layout.html" %}
+{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, tx_status_pill, batch_status_pill %}
+
+{% block dashboard_upcoming %}
+<div class="aura-action-tile">
+  <strong class="d-block">Register Herb Batch + GPS</strong>
+  <span class="text-muted">Scheduled for Days 9&ndash;10</span>
+</div>
+<div class="aura-action-tile">
+  <strong class="d-block">Initiate Custody Transfer</strong>
+  <span class="text-muted">Scheduled for Days 11&ndash;12</span>
+</div>
+{% endblock %}
+
+{% block dashboard_main %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('sprout', 'Registered Batches', data.kpis.total_batches, 'Collector herb batches') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('package', 'Batches in Custody', data.kpis.in_custody_count, 'Currently held by you') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('scale', 'Total Collected', data.kpis.total_original_qty, 'Remaining: ' ~ data.kpis.total_remaining_qty) }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('map-pin', 'Geo-Tagged Logs', data.kpis.total_collections, 'GPS: ' ~ data.kpis.gps_count ~ ' | Manual: ' ~ data.kpis.manual_count) }}
+  </div>
+</div>
+
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">My Harvested Herb Batches</h2>
+      <span class="small text-muted">Live records from MySQL <code>herb_batches</code> &amp; <code>collection_records</code></span>
+    </div>
+    <span class="aura-status aura-status-info">{{ data.recent_batches|length }} shown</span>
+  </div>
+
+  {% if data.recent_batches %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Batch Code</th>
+            <th scope="col">Herb Species</th>
+            <th scope="col">Region &amp; Capture</th>
+            <th scope="col">Original / Remaining</th>
+            <th scope="col">Status</th>
+            <th scope="col">Blockchain</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in data.recent_batches %}
+          <tr>
+            <td><code>{{ row.batch_code }}</code></td>
+            <td>
+              <strong>{{ row.herb_name }}</strong>
+              <span class="d-block small fst-italic text-muted">{{ row.botanical_name }}</span>
+            </td>
+            <td>
+              {{ row.collection_region or 'Not logged' }}
+              {% if row.location_capture_method %}
+                <span class="d-block small text-muted">Method: {{ row.location_capture_method|upper }}</span>
+              {% endif %}
+            </td>
+            <td>{{ row.original_quantity }} / {{ row.remaining_quantity }} {{ row.unit }}</td>
+            <td>{{ batch_status_pill(row.batch_status) }}</td>
+            <td>{{ tx_status_pill(row.blockchain_status) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state(
+      'sprout',
+      'No Herb Batches Registered Yet',
+      'Harvested batches and geo-tagged collection records assigned to your collector account will appear here once registered.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

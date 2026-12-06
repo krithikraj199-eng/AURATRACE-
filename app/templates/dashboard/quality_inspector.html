@@ -1,0 +1,110 @@
+{% extends "dashboard/layout.html" %}
+{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
+
+{% block dashboard_upcoming %}
+<div class="aura-action-tile">
+  <strong class="d-block">Submit QA Lab Verdict</strong>
+  <span class="text-muted">Scheduled for Days 12&ndash;13</span>
+</div>
+<div class="aura-action-tile">
+  <strong class="d-block">Anchor QA Hash On-Chain</strong>
+  <span class="text-muted">Scheduled for Days 12&ndash;13</span>
+</div>
+{% endblock %}
+
+{% block dashboard_main %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('clock', 'Pending QA Queue', data.kpis.pending_qa_count, 'Batches awaiting inspection') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('flask-conical', 'Reports Issued', data.kpis.total_reports, 'Signed by your account') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('check-circle-2', 'Approved Batches', data.kpis.passed_count, 'Eligible for manufacturing') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('x-circle', 'Rejected Batches', data.kpis.failed_count, 'Blocked from formulations') }}
+  </div>
+</div>
+
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Batches Awaiting Laboratory Inspection</h2>
+      <span class="small text-muted">Batches currently marked <code>qa_pending</code></span>
+    </div>
+    <span class="aura-status aura-status-warning">{{ data.pending_batches|length }} queued</span>
+  </div>
+
+  {% if data.pending_batches %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Batch Code</th>
+            <th scope="col">Herb Species</th>
+            <th scope="col">Available Stock</th>
+            <th scope="col">Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in data.pending_batches %}
+          <tr>
+            <td><code>{{ b.batch_code }}</code></td>
+            <td>
+              <strong>{{ b.herb_name }}</strong>
+              <span class="d-block small fst-italic text-muted">{{ b.botanical_name }}</span>
+            </td>
+            <td>{{ b.remaining_quantity }} {{ b.unit }}</td>
+            <td>{{ b.updated_at }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state(
+      'clock',
+      'No Batches Pending Quality Inspection',
+      'Processed batches submitted for laboratory testing will appear in this queue.'
+    ) }}
+  {% endif %}
+</div>
+
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <h2 class="h5 fw-bold mb-0">My Issued Quality Reports</h2>
+  </div>
+  {% if data.recent_reports %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Report Code</th>
+            <th scope="col">Batch</th>
+            <th scope="col">Moisture</th>
+            <th scope="col">Heavy Metals</th>
+            <th scope="col">Verdict</th>
+            <th scope="col">Tested At</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in data.recent_reports %}
+          <tr>
+            <td><code>{{ r.report_code }}</code></td>
+            <td><code>{{ r.batch_code }}</code> ({{ r.herb_name }})</td>
+            <td>{{ r.moisture_pct ~ '%' if r.moisture_pct is not none else 'N/A' }}</td>
+            <td>{{ r.heavy_metals_ppm ~ ' ppm' if r.heavy_metals_ppm is not none else 'N/A' }}</td>
+            <td>{{ batch_status_pill(r.overall_status) }}</td>
+            <td>{{ r.tested_at }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state('flask-conical', 'No Quality Reports Issued Yet', 'Laboratory reports you submit will be archived here.') }}
+  {% endif %}
+</div>
+{% endblock %}

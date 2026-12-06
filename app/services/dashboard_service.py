@@ -1,0 +1,460 @@
+"""Read-only parameterized MySQL 8.4 dashboard queries for all six stakeholder roles."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Any
+
+from app.blockchain import check_blockchain_health
+from app.db import check_db_health, fetch_all, fetch_one
+
+
+def _fmt_decimal(val: Any) -> str:
+    """Format Decimal/numeric totals cleanly to 2 or 3 decimal places without float drift."""
+    if val is None:
+        return "0.000"
+    if isinstance(val, Decimal):
+        return f"{val:.3f}"
+    return f"{Decimal(str(val)):.3f}"
+
+
+def get_farmer_dashboard_data(user_id: int) -> dict[str, Any]:
+    """Fetch real collection, batch stock, and geo-tagging stats for a collector."""
+    batch_stats = fetch_one(
+        """
+        SELECT
+            COUNT(*) AS total_batches,
+            COALESCE(SUM(CASE WHEN current_custodian_id = %s THEN 1 ELSE 0 END), 0) AS in_custody_count,
+            COALESCE(SUM(original_quantity), 0) AS total_original_qty,
+            COALESCE(SUM(remaining_quantity), 0) AS total_remaining_qty
+        FROM herb_batches
+        WHERE collector_id = %s
+        """,
+        (user_id, user_id),
+    ) or {}
+
+    geo_stats = fetch_one(
+        """
+        SELECT
+            COUNT(*) AS total_collections,
+            COALESCE(SUM(CASE WHEN location_capture_method = 'gps' THEN 1 ELSE 0 END), 0) AS gps_count,
+            COALESCE(SUM(CASE WHEN location_capture_method = 'manual' THEN 1 ELSE 0 END), 0) AS manual_count
+        FROM collection_records
+        WHERE collector_id = %s
+        """,
+        (user_id,),
+    ) or {}
+
+    recent_batches = fetch_all(
+        """
+        SELECT
+            hb.batch_id,
+            hb.batch_code,
+            h.herb_name,
+            h.botanical_name,
+            hb.original_quantity,
+            hb.remaining_quantity,
+            hb.unit,
+            hb.batch_status,
+            hb.created_at,
+            cr.collection_region,
+            cr.location_capture_method,
+            (
+                SELECT bt.tx_status
+                FROM blockchain_transactions bt
+                WHERE bt.batch_code = hb.batch_code
+                ORDER BY bt.tx_record_id DESC
+                LIMIT 1
+            ) AS blockchain_status
+        FROM herb_batches hb
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        LEFT JOIN collection_records cr ON cr.batch_id = hb.batch_id
+        WHERE hb.collector_id = %s
+        ORDER BY hb.created_at DESC, hb.batch_id DESC
+        LIMIT 8
+        """,
+        (user_id,),
+    )
+
+    return {
+        "kpis": {
+            "total_batches": int(batch_stats.get("total_batches") or 0),
+            "in_custody_count": int(batch_stats.get("in_custody_count") or 0),
+            "total_original_qty": _fmt_decimal(batch_stats.get("total_original_qty")),
+            "total_remaining_qty": _fmt_decimal(batch_stats.get("total_remaining_qty")),
+            "total_collections": int(geo_stats.get("total_collections") or 0),
+            "gps_count": int(geo_stats.get("gps_count") or 0),
+            "manual_count": int(geo_stats.get("manual_count") or 0),
+        },
+        "recent_batches": recent_batches,
+    }
+
+
+def get_transporter_dashboard_data(user_id: int) -> dict[str, Any]:
+    """Fetch incoming transfers, custody batches, and handoff history for a transporter."""
+    transfer_stats = fetch_one(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN to_user_id = %s AND transfer_status IN ('initiated', 'in_transit') THEN 1 ELSE 0 END), 0) AS active_incoming,
+            COALESCE(SUM(CASE WHEN (from_user_id = %s OR to_user_id = %s) AND transfer_status = 'received' THEN 1 ELSE 0 END), 0) AS completed_handoffs,
+            COALESCE(SUM(CASE WHEN (from_user_id = %s OR to_user_id = %s) AND transfer_status = 'disputed' THEN 1 ELSE 0 END), 0) AS disputed_count,
+            COALESCE(SUM(CASE WHEN from_user_id = %s THEN 1 ELSE 0 END), 0) AS dispatched_count
+        FROM custody_transfers
+        WHERE from_user_id = %s OR to_user_id = %s
+        """,
+        (user_id, user_id, user_id, user_id, user_id, user_id, user_id, user_id),
+    ) or {}
+
+    custody_row = fetch_one(
+        "SELECT COUNT(*) AS cnt FROM herb_batches WHERE current_custodian_id = %s",
+        (user_id,),
+    ) or {}
+
+    recent_transfers = fetch_all(
+        """
+        SELECT
+            ct.transfer_id,
+            hb.batch_code,
+            h.herb_name,
+            ct.transfer_stage,
+            ct.transferred_quantity,
+            ct.unit,
+            ct.transfer_status,
+            ct.transport_vehicle,
+            ct.dispatch_time,
+            ct.received_time,
+            u_from.full_name AS from_name,
+            u_to.full_name AS to_name
+        FROM custody_transfers ct
+        JOIN herb_batches hb ON hb.batch_id = ct.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u_from ON u_from.user_id = ct.from_user_id
+        JOIN users u_to ON u_to.user_id = ct.to_user_id
+        WHERE ct.from_user_id = %s OR ct.to_user_id = %s
+        ORDER BY ct.dispatch_time DESC, ct.transfer_id DESC
+        LIMIT 8
+        """,
+        (user_id, user_id),
+    )
+
+    custody_batches = fetch_all(
+        """
+        SELECT hb.batch_code, h.herb_name, hb.remaining_quantity, hb.unit, hb.batch_status
+        FROM herb_batches hb
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        WHERE hb.current_custodian_id = %s
+        ORDER BY hb.updated_at DESC
+        LIMIT 6
+        """,
+        (user_id,),
+    )
+
+    return {
+        "kpis": {
+            "active_incoming": int(transfer_stats.get("active_incoming") or 0),
+            "custody_batches_count": int(custody_row.get("cnt") or 0),
+            "completed_handoffs": int(transfer_stats.get("completed_handoffs") or 0),
+            "disputed_count": int(transfer_stats.get("disputed_count") or 0),
+        },
+        "recent_transfers": recent_transfers,
+        "custody_batches": custody_batches,
+    }
+
+
+def get_processor_dashboard_data(user_id: int) -> dict[str, Any]:
+    """Fetch processing yields, batches in custody, and logs for a processor."""
+    proc_stats = fetch_one(
+        """
+        SELECT
+            COUNT(*) AS total_runs,
+            COALESCE(SUM(input_quantity), 0) AS total_input_qty,
+            COALESCE(SUM(output_quantity), 0) AS total_output_qty,
+            AVG(moisture_after_pct) AS avg_moisture
+        FROM processing_records
+        WHERE processor_id = %s
+        """,
+        (user_id,),
+    ) or {}
+
+    custody_row = fetch_one(
+        "SELECT COUNT(*) AS cnt FROM herb_batches WHERE current_custodian_id = %s",
+        (user_id,),
+    ) or {}
+
+    recent_runs = fetch_all(
+        """
+        SELECT
+            pr.processing_id,
+            hb.batch_code,
+            h.herb_name,
+            pr.process_type,
+            pr.input_quantity,
+            pr.output_quantity,
+            pr.unit,
+            pr.moisture_after_pct,
+            pr.facility_location,
+            pr.processed_at
+        FROM processing_records pr
+        JOIN herb_batches hb ON hb.batch_id = pr.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        WHERE pr.processor_id = %s
+        ORDER BY pr.processed_at DESC, pr.processing_id DESC
+        LIMIT 8
+        """,
+        (user_id,),
+    )
+
+    custody_batches = fetch_all(
+        """
+        SELECT hb.batch_code, h.herb_name, hb.original_quantity, hb.processed_quantity, hb.remaining_quantity, hb.unit, hb.batch_status
+        FROM herb_batches hb
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        WHERE hb.current_custodian_id = %s
+        ORDER BY hb.updated_at DESC
+        LIMIT 6
+        """,
+        (user_id,),
+    )
+
+    avg_m = proc_stats.get("avg_moisture")
+    return {
+        "kpis": {
+            "custody_batches_count": int(custody_row.get("cnt") or 0),
+            "total_runs": int(proc_stats.get("total_runs") or 0),
+            "total_input_qty": _fmt_decimal(proc_stats.get("total_input_qty")),
+            "total_output_qty": _fmt_decimal(proc_stats.get("total_output_qty")),
+            "avg_moisture": f"{Decimal(str(avg_m)):.2f}%" if avg_m is not None else "N/A",
+        },
+        "recent_runs": recent_runs,
+        "custody_batches": custody_batches,
+    }
+
+
+def get_quality_dashboard_data(user_id: int) -> dict[str, Any]:
+    """Fetch pending QA queue and lab inspection verdicts for a quality inspector."""
+    qa_stats = fetch_one(
+        """
+        SELECT
+            COUNT(*) AS total_reports,
+            COALESCE(SUM(CASE WHEN overall_status = 'passed' THEN 1 ELSE 0 END), 0) AS passed_count,
+            COALESCE(SUM(CASE WHEN overall_status = 'failed' THEN 1 ELSE 0 END), 0) AS failed_count,
+            COALESCE(SUM(CASE WHEN overall_status IN ('pending', 'conditional') THEN 1 ELSE 0 END), 0) AS review_count
+        FROM quality_reports
+        WHERE inspector_id = %s
+        """,
+        (user_id,),
+    ) or {}
+
+    pending_row = fetch_one(
+        "SELECT COUNT(*) AS cnt FROM herb_batches WHERE batch_status = 'qa_pending'"
+    ) or {}
+
+    pending_batches = fetch_all(
+        """
+        SELECT hb.batch_code, h.herb_name, h.botanical_name, hb.remaining_quantity, hb.unit, hb.updated_at
+        FROM herb_batches hb
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        WHERE hb.batch_status = 'qa_pending'
+        ORDER BY hb.updated_at ASC
+        LIMIT 6
+        """,
+    )
+
+    recent_reports = fetch_all(
+        """
+        SELECT
+            qr.report_code,
+            hb.batch_code,
+            h.herb_name,
+            qr.moisture_pct,
+            qr.heavy_metals_ppm,
+            qr.pesticide_residue_pass,
+            qr.microbial_pass,
+            qr.overall_status,
+            qr.tested_at
+        FROM quality_reports qr
+        JOIN herb_batches hb ON hb.batch_id = qr.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        WHERE qr.inspector_id = %s
+        ORDER BY qr.tested_at DESC, qr.report_id DESC
+        LIMIT 8
+        """,
+        (user_id,),
+    )
+
+    return {
+        "kpis": {
+            "pending_qa_count": int(pending_row.get("cnt") or 0),
+            "total_reports": int(qa_stats.get("total_reports") or 0),
+            "passed_count": int(qa_stats.get("passed_count") or 0),
+            "failed_count": int(qa_stats.get("failed_count") or 0),
+        },
+        "pending_batches": pending_batches,
+        "recent_reports": recent_reports,
+    }
+
+
+def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
+    """Fetch approved herb stock, formulated products, and QR metrics for a manufacturer."""
+    prod_stats = fetch_one(
+        """
+        SELECT
+            COUNT(*) AS total_products,
+            COALESCE(SUM(CASE WHEN product_status = 'released' THEN 1 ELSE 0 END), 0) AS released_count
+        FROM products
+        WHERE manufacturer_id = %s
+        """,
+        (user_id,),
+    ) or {}
+
+    qr_stats = fetch_one(
+        """
+        SELECT
+            COUNT(*) AS total_qrs,
+            COALESCE(SUM(qr.scan_count), 0) AS total_scans
+        FROM qr_codes qr
+        JOIN products p ON p.product_id = qr.product_id
+        WHERE p.manufacturer_id = %s
+        """,
+        (user_id,),
+    ) or {}
+
+    approved_row = fetch_one(
+        "SELECT COUNT(*) AS cnt FROM herb_batches WHERE batch_status = 'qa_passed' AND remaining_quantity > 0"
+    ) or {}
+
+    approved_batches = fetch_all(
+        """
+        SELECT hb.batch_code, h.herb_name, h.botanical_name, hb.remaining_quantity, hb.unit
+        FROM herb_batches hb
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        WHERE hb.batch_status = 'qa_passed' AND hb.remaining_quantity > 0
+        ORDER BY hb.updated_at DESC
+        LIMIT 6
+        """,
+    )
+
+    recent_products = fetch_all(
+        """
+        SELECT
+            p.product_id,
+            p.product_code,
+            p.product_name,
+            p.formulation_type,
+            p.batch_size,
+            p.batch_unit,
+            p.manufacture_date,
+            p.expiry_date,
+            p.product_status,
+            (SELECT COUNT(*) FROM product_ingredients pi WHERE pi.product_id = p.product_id) AS ingredient_count,
+            (SELECT qr.qr_token FROM qr_codes qr WHERE qr.product_id = p.product_id ORDER BY qr.qr_id DESC LIMIT 1) AS qr_token
+        FROM products p
+        WHERE p.manufacturer_id = %s
+        ORDER BY p.created_at DESC, p.product_id DESC
+        LIMIT 8
+        """,
+        (user_id,),
+    )
+
+    return {
+        "kpis": {
+            "approved_stock_count": int(approved_row.get("cnt") or 0),
+            "total_products": int(prod_stats.get("total_products") or 0),
+            "released_count": int(prod_stats.get("released_count") or 0),
+            "total_qrs": int(qr_stats.get("total_qrs") or 0),
+            "total_scans": int(qr_stats.get("total_scans") or 0),
+        },
+        "approved_batches": approved_batches,
+        "recent_products": recent_products,
+    }
+
+
+def get_admin_dashboard_data() -> dict[str, Any]:
+    """Fetch platform-wide user, supply-chain, blockchain, and audit summaries (read-only)."""
+    user_stats = fetch_one(
+        """
+        SELECT
+            COUNT(*) AS total_users,
+            COALESCE(SUM(CASE WHEN approval_status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_users,
+            COALESCE(SUM(CASE WHEN approval_status = 'approved' AND is_active = 1 THEN 1 ELSE 0 END), 0) AS active_approved_users,
+            COALESCE(SUM(CASE WHEN is_active = 0 OR approval_status = 'rejected' THEN 1 ELSE 0 END), 0) AS inactive_or_rejected
+        FROM users
+        """
+    ) or {}
+
+    supply_stats = fetch_one(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM herbs) AS total_herbs,
+            (SELECT COUNT(*) FROM herb_batches) AS total_batches,
+            (SELECT COUNT(*) FROM products) AS total_products,
+            (SELECT COUNT(*) FROM qr_codes) AS total_qrs
+        """
+    ) or {}
+
+    chain_tx_stats = fetch_one(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN tx_status = 'pending' THEN 1 ELSE 0 END), 0) AS pending_txs,
+            COALESCE(SUM(CASE WHEN tx_status = 'confirmed' THEN 1 ELSE 0 END), 0) AS confirmed_txs,
+            COALESCE(SUM(CASE WHEN tx_status = 'failed' THEN 1 ELSE 0 END), 0) AS failed_txs
+        FROM blockchain_transactions
+        """
+    ) or {}
+
+    pending_users_list = fetch_all(
+        """
+        SELECT user_id, full_name, role, organization_name, approval_status, created_at
+        FROM users
+        WHERE approval_status = 'pending'
+        ORDER BY created_at DESC
+        LIMIT 8
+        """
+    )
+
+    recent_audits = fetch_all(
+        """
+        SELECT
+            al.audit_id,
+            al.action,
+            al.entity_type,
+            al.entity_id,
+            al.created_at,
+            u.full_name AS actor_name,
+            u.role AS actor_role
+        FROM audit_logs al
+        LEFT JOIN users u ON u.user_id = al.actor_user_id
+        ORDER BY al.created_at DESC, al.audit_id DESC
+        LIMIT 8
+        """
+    )
+
+    recent_btx = fetch_all(
+        """
+        SELECT event_uuid, entity_type, batch_code, event_type, tx_status, tx_hash, block_number, created_at
+        FROM blockchain_transactions
+        ORDER BY created_at DESC, tx_record_id DESC
+        LIMIT 6
+        """
+    )
+
+    return {
+        "kpis": {
+            "total_users": int(user_stats.get("total_users") or 0),
+            "pending_users": int(user_stats.get("pending_users") or 0),
+            "active_approved_users": int(user_stats.get("active_approved_users") or 0),
+            "inactive_or_rejected": int(user_stats.get("inactive_or_rejected") or 0),
+            "total_herbs": int(supply_stats.get("total_herbs") or 0),
+            "total_batches": int(supply_stats.get("total_batches") or 0),
+            "total_products": int(supply_stats.get("total_products") or 0),
+            "total_qrs": int(supply_stats.get("total_qrs") or 0),
+            "pending_txs": int(chain_tx_stats.get("pending_txs") or 0),
+            "confirmed_txs": int(chain_tx_stats.get("confirmed_txs") or 0),
+            "failed_txs": int(chain_tx_stats.get("failed_txs") or 0),
+        },
+        "pending_users_list": pending_users_list,
+        "recent_audits": recent_audits,
+        "recent_btx": recent_btx,
+        "db_health": check_db_health(),
+        "chain_health": check_blockchain_health(),
+    }

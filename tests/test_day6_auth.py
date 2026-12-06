@@ -251,7 +251,7 @@ class Day6AuthTests(unittest.TestCase):
 
         dash = self.client.get("/dashboard/quality-inspector")
         self.assertEqual(dash.status_code, 200)
-        self.assertIn(b"Quality Inspector Dashboard Foundation", dash.data)
+        self.assertIn(b"Quality Inspector Dashboard", dash.data)
         self.assertIn(b"Logout", dash.data)
 
     def test_11_and_12_wrong_password_and_nonexistent_generic_failure(self) -> None:

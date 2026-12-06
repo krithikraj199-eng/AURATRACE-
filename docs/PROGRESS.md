@@ -41,4 +41,24 @@
 - **Browser Testing & Screenshots (`docs/screenshots/day6/`):**
   - Verified live `/register` validation, pending flash, pending `/login` warning, approved `/dashboard/farmer` redirect, authenticated navbar, `/dashboard/manufacturer` `403`, `360x800`/`390x844` mobile drawer & overflow, and `POST /logout` (`0` unexpected console errors; all password inputs masked in screenshots).
 - **Known Limitations:** Role dashboards are Day 6 foundation stubs; full dashboards begin Day 7 and admin approval UI on Day 8.
-- **Next Milestone:** Day 7 — Role-based operational dashboards and herb batch workflows (awaiting user approval).
+
+## Day 7 — Role-Based Operational Dashboards (Completed)
+- **Step 0 Post-Restart Environment Recovery:**
+  - Verified Git branch `main` (`6dee33a`), Python `3.11.9` virtual environment, MySQL 8.4 (`127.0.0.1:3307`, 12 tables + `approval_status` migration intact, `0` stale `blockchain_transactions` rows).
+  - Restarted Hardhat local RPC (`8545`, `chainId: 31337`), redeployed `AuraTraceRegistry` (`0x5FbDB2315678afecb367f032d93F642f64180aa3`, bytecode verified), restarted Flask (`5000`), and verified `GET /` (`200`) and `GET /health` (`200`).
+- **Role Dashboard Data Layer & UI Implementation:**
+  - Created `app/services/dashboard_service.py` with parameterized read-only MySQL 8.4 queries (`get_farmer_dashboard_data`, `get_transporter_dashboard_data`, `get_processor_dashboard_data`, `get_quality_dashboard_data`, `get_manufacturer_dashboard_data`, `get_admin_dashboard_data`).
+  - Built reusable dashboard shell (`app/templates/dashboard/layout.html`), Jinja2 macros (`app/templates/components/dashboard_macros.html`), operational styles (`app/static/css/auratrace.css`), and six role-specific workspaces (`farmer.html`, `transporter.html`, `processor.html`, `quality_inspector.html`, `manufacturer.html`, `admin.html`).
+  - Wired all 6 `@role_required(...)` endpoints in `app/routes/dashboard.py`, maintaining read-only Day 7 scope on the Admin pending registration queue (approval/reject actions reserved for Day 8) and zero fabricated metrics or fake blockchain hashes.
+  - Updated `tests/test_day6_auth.py` (`test_10`) heading assertion from `Quality Inspector Dashboard Foundation` to `Quality Inspector Dashboard` and removed legacy `app/templates/dashboard/role_home.html`.
+- **Automated & Regression Results:**
+  - `tests.test_day7_dashboards`: `10/10` passed (unauthenticated redirects, `6x5` cross-role `403` isolation, empty states, real MySQL data & user scoping for all 6 roles, read-only admin guard, session/secret hygiene).
+  - `tests.test_day3_database`: `6/6` passed.
+  - `tests.test_day4_web3`: `3/3` passed.
+  - `tests.test_day5_frontend`: `6/6` passed.
+  - `tests.test_day6_auth`: `22/22` passed.
+  - `npx hardhat test`: `25 passing (3 solidity, 22 mocha)`.
+- **Browser Testing & Screenshots (`docs/screenshots/day7/`):**
+  - Chrome DevTools MCP could not attach (`DevToolsActivePort` missing / unexpected 403), so all six live dashboards were verified via isolated Playwright Chromium against `http://127.0.0.1:5000` at desktop (`1440x900`) and mobile (`390x844` farmer, `360x800` admin) viewports with `0` horizontal overflow, `0` console errors, `0` failed requests, verified `403` cross-role isolation UI, and clean removal of all temporary `browser_day7_` DB records afterward.
+- **Known Limitations:** Admin approval/rejection action controls begin Day 8; interactive herb batch, custody, processing, QA, and formulation write forms begin on Days 9–17.
+- **Next Milestone:** Day 8 — Administrator stakeholder approval, rejection, and account activation controls (awaiting user approval).

@@ -1,0 +1,49 @@
+{% macro kpi_card(icon_name, label, value, subtext='') %}
+<article class="aura-kpi-card">
+  <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+    <span class="small fw-semibold text-muted">{{ label }}</span>
+    <span class="aura-icon-badge" style="width: 2.25rem; height: 2.25rem;" aria-hidden="true">
+      <i data-lucide="{{ icon_name }}" width="16" height="16"></i>
+    </span>
+  </div>
+  <div class="aura-kpi-value">{{ value }}</div>
+  {% if subtext %}
+    <div class="small text-muted mt-1">{{ subtext }}</div>
+  {% endif %}
+</article>
+{% endmacro %}
+
+{% macro empty_table_state(icon_name, title, message) %}
+<div class="text-center py-4 px-3">
+  <span class="aura-icon-badge mb-2" aria-hidden="true">
+    <i data-lucide="{{ icon_name }}" width="20" height="20"></i>
+  </span>
+  <h3 class="h6 fw-bold mb-1">{{ title }}</h3>
+  <p class="small text-muted mb-0 mx-auto" style="max-width: 44ch;">{{ message }}</p>
+</div>
+{% endmacro %}
+
+{% macro tx_status_pill(tx_status) %}
+  {% if tx_status == 'confirmed' %}
+    <span class="aura-status aura-status-success">Confirmed</span>
+  {% elif tx_status == 'pending' %}
+    <span class="aura-status aura-status-warning">Pending</span>
+  {% elif tx_status == 'failed' %}
+    <span class="aura-status aura-status-danger">Failed</span>
+  {% else %}
+    <span class="aura-status aura-status-neutral">Not Anchored</span>
+  {% endif %}
+{% endmacro %}
+
+{% macro batch_status_pill(status_val) %}
+  {% set label = status_val.replace('_', ' ').title() if status_val else 'Unknown' %}
+  {% if status_val in ('qa_passed', 'manufactured', 'received', 'passed', 'released', 'approved') %}
+    <span class="aura-status aura-status-success">{{ label }}</span>
+  {% elif status_val in ('qa_failed', 'disputed', 'failed', 'recalled', 'rejected') %}
+    <span class="aura-status aura-status-danger">{{ label }}</span>
+  {% elif status_val in ('qa_pending', 'in_transit', 'initiated', 'pending', 'conditional') %}
+    <span class="aura-status aura-status-warning">{{ label }}</span>
+  {% else %}
+    <span class="aura-status aura-status-info">{{ label }}</span>
+  {% endif %}
+{% endmacro %}

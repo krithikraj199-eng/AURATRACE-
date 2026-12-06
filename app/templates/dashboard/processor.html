@@ -1,0 +1,107 @@
+{% extends "dashboard/layout.html" %}
+{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
+
+{% block dashboard_upcoming %}
+<div class="aura-action-tile">
+  <strong class="d-block">Log Drying / Extraction</strong>
+  <span class="text-muted">Scheduled for Days 11&ndash;12</span>
+</div>
+<div class="aura-action-tile">
+  <strong class="d-block">Submit Batch for QA</strong>
+  <span class="text-muted">Scheduled for Days 11&ndash;12</span>
+</div>
+{% endblock %}
+
+{% block dashboard_main %}
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('package', 'Batches in Custody', data.kpis.custody_batches_count, 'Ready for processing') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('settings', 'Processing Runs', data.kpis.total_runs, 'Recorded operations') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('scale', 'Input / Output Yield', data.kpis.total_input_qty ~ ' / ' ~ data.kpis.total_output_qty, 'Cumulative kg/unit logs') }}
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    {{ kpi_card('droplets', 'Avg Post Moisture', data.kpis.avg_moisture, 'Across logged runs') }}
+  </div>
+</div>
+
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Recent Processing Records</h2>
+      <span class="small text-muted">Cleaning, drying, grading, powdering, and extraction events</span>
+    </div>
+    <span class="aura-status aura-status-info">{{ data.recent_runs|length }} shown</span>
+  </div>
+
+  {% if data.recent_runs %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Batch Code</th>
+            <th scope="col">Herb</th>
+            <th scope="col">Process</th>
+            <th scope="col">Input &rarr; Output</th>
+            <th scope="col">Moisture</th>
+            <th scope="col">Facility</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in data.recent_runs %}
+          <tr>
+            <td><code>{{ row.batch_code }}</code></td>
+            <td>{{ row.herb_name }}</td>
+            <td>{{ row.process_type|title }}</td>
+            <td>{{ row.input_quantity }} &rarr; {{ row.output_quantity }} {{ row.unit }}</td>
+            <td>{{ row.moisture_after_pct ~ '%' if row.moisture_after_pct is not none else 'N/A' }}</td>
+            <td>{{ row.facility_location }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state(
+      'settings',
+      'No Processing Events Logged Yet',
+      'Drying, grading, and extraction runs recorded by your facility will appear here.'
+    ) }}
+  {% endif %}
+</div>
+
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <h2 class="h5 fw-bold mb-0">Batches Currently in Facility Custody</h2>
+  </div>
+  {% if data.custody_batches %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Batch Code</th>
+            <th scope="col">Herb</th>
+            <th scope="col">Original / Processed / Remaining</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in data.custody_batches %}
+          <tr>
+            <td><code>{{ b.batch_code }}</code></td>
+            <td>{{ b.herb_name }}</td>
+            <td>{{ b.original_quantity }} / {{ b.processed_quantity }} / {{ b.remaining_quantity }} {{ b.unit }}</td>
+            <td>{{ batch_status_pill(b.batch_status) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state('package', 'No Batches in Facility Custody', 'Batches transferred to your processing unit will appear here.') }}
+  {% endif %}
+</div>
+{% endblock %}
