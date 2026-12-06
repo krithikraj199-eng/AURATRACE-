@@ -2,9 +2,20 @@
 {% from "components/dashboard_macros.html" import kpi_card, empty_table_state, tx_status_pill, batch_status_pill %}
 
 {% block dashboard_upcoming %}
+<div class="d-grid gap-2 mb-2">
+  <a href="{{ url_for('farmer.register_batch') }}" class="btn btn-aura-primary btn-sm">
+    + Register Herb Batch
+  </a>
+  <a href="{{ url_for('farmer.batches_directory') }}" class="btn btn-aura-outline-dark btn-sm">
+    My Herb Batches ({{ data.kpis.total_batches }})
+  </a>
+  <a href="{{ url_for('farmer.collection_logs') }}" class="btn btn-aura-outline-dark btn-sm">
+    Collection Records ({{ data.kpis.total_collections }})
+  </a>
+</div>
 <div class="aura-action-tile">
-  <strong class="d-block">Register Herb Batch + GPS</strong>
-  <span class="text-muted">Scheduled for Days 9&ndash;10</span>
+  <strong class="d-block">Live GPS &amp; Leaflet Maps</strong>
+  <span class="text-muted">Scheduled for Day 10</span>
 </div>
 <div class="aura-action-tile">
   <strong class="d-block">Initiate Custody Transfer</strong>
@@ -34,7 +45,11 @@
       <h2 class="h5 fw-bold mb-0">My Harvested Herb Batches</h2>
       <span class="small text-muted">Live records from MySQL <code>herb_batches</code> &amp; <code>collection_records</code></span>
     </div>
-    <span class="aura-status aura-status-info">{{ data.recent_batches|length }} shown</span>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="aura-status aura-status-info">{{ data.recent_batches|length }} shown</span>
+      <a href="{{ url_for('farmer.register_batch') }}" class="btn btn-aura-primary btn-sm">Register Herb Batch</a>
+      <a href="{{ url_for('farmer.batches_directory') }}" class="btn btn-aura-outline-dark btn-sm">View All</a>
+    </div>
   </div>
 
   {% if data.recent_batches %}
@@ -48,6 +63,7 @@
             <th scope="col">Original / Remaining</th>
             <th scope="col">Status</th>
             <th scope="col">Blockchain</th>
+            <th scope="col">Details</th>
           </tr>
         </thead>
         <tbody>
@@ -67,6 +83,11 @@
             <td>{{ row.original_quantity }} / {{ row.remaining_quantity }} {{ row.unit }}</td>
             <td>{{ batch_status_pill(row.batch_status) }}</td>
             <td>{{ tx_status_pill(row.blockchain_status) }}</td>
+            <td>
+              <a href="{{ url_for('farmer.batch_detail', batch_code=row.batch_code) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">
+                View
+              </a>
+            </td>
           </tr>
           {% endfor %}
         </tbody>

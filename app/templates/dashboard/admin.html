@@ -196,4 +196,45 @@
     </div>
   </div>
 </div>
+
+<!-- Read-Only Recent Herb Batch Registrations (Step 15 Monitoring) -->
+<div class="aura-dash-panel mt-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Recent Herb Batch Registrations</h2>
+      <span class="small text-muted">Read-only collector batch overview &mdash; no administrative modification or deletion</span>
+    </div>
+    <span class="aura-status aura-status-info">{{ data.recent_batches|length }} shown</span>
+  </div>
+  {% if data.recent_batches %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Batch Code</th>
+            <th scope="col">Herb</th>
+            <th scope="col">Collector</th>
+            <th scope="col">Original / Remaining</th>
+            <th scope="col">Status</th>
+            <th scope="col">Registered</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for hb in data.recent_batches %}
+          <tr>
+            <td><code>{{ hb.batch_code }}</code></td>
+            <td>{{ hb.herb_name }}</td>
+            <td>{{ hb.collector_name }}</td>
+            <td class="text-nowrap">{{ hb.original_quantity }} / {{ hb.remaining_quantity }} {{ hb.unit }}</td>
+            <td>{{ batch_status_pill(hb.batch_status) }}</td>
+            <td class="small text-nowrap">{{ hb.created_at }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state('sprout', 'No Herb Batches Registered Yet', 'Newly collected batches from approved farmers will appear here for monitoring.') }}
+  {% endif %}
+</div>
 {% endblock %}

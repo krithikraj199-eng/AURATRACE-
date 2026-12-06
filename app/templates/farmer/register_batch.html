@@ -1,0 +1,337 @@
+{% extends "farmer/layout.html" %}
+
+{% block title %}Register Herb Batch — AURA TRACE{% endblock %}
+{% block farmer_heading %}Register New Herb Batch{% endblock %}
+{% block farmer_subheading %}Record origin harvest details in MySQL and prepare an immutable SHA-256 fingerprint for future anchoring.{% endblock %}
+
+{% block farmer_main %}
+<form
+  id="herbRegistrationForm"
+  method="POST"
+  action="{{ url_for('farmer.register_batch') }}"
+  enctype="multipart/form-data"
+  novalidate
+>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="submission_token" value="{{ submission_token }}">
+  <input type="hidden" name="location_capture_method" value="manual">
+
+  <!-- Section A: Botanical Information -->
+  <div class="aura-dash-panel mb-4">
+    <div class="aura-dash-panel-header">
+      <div>
+        <h2 class="h5 fw-bold mb-0">Section A &mdash; Botanical Information</h2>
+        <span class="small text-muted">Curated medicinal catalog verified from MySQL <code>herbs</code></span>
+      </div>
+      <span class="aura-status aura-status-info">Step 1 of 4</span>
+    </div>
+    <div class="p-4">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label for="herbSelect" class="form-label small fw-semibold">
+            Medicinal Herb <span class="text-danger">*</span>
+          </label>
+          <select id="herbSelect" name="herb_id" class="form-select" required>
+            <option value="">-- Select a medicinal herb --</option>
+            {% for h in herbs %}
+              <option
+                value="{{ h.herb_id }}"
+                data-botanical="{{ h.botanical_name }}"
+                data-part="{{ h.ayurvedic_part }}"
+                data-unit="{{ h.standard_unit }}"
+                {% if form_data.get('herb_id')|string == h.herb_id|string %}selected{% endif %}
+              >
+                {{ h.herb_name }} ({{ h.botanical_name }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-md-6">
+          <label for="collectionType" class="form-label small fw-semibold">
+            Collection Type <span class="text-danger">*</span>
+          </label>
+          <select id="collectionType" name="collection_type" class="form-select" required>
+            {% for ct in collection_types %}
+              <option value="{{ ct }}" {% if form_data.get('collection_type', 'cultivated') == ct %}selected{% endif %}>
+                {{ collection_type_labels.get(ct, ct) }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-12">
+          <div class="p-3 rounded-3 bg-light border d-flex flex-column flex-sm-row justify-content-between gap-2 small">
+            <div>
+              <span class="text-muted d-block">Botanical Species (Auto-filled)</span>
+              <strong id="botanicalDisplay" class="fst-italic">Select an herb above</strong>
+            </div>
+            <div>
+              <span class="text-muted d-block">Catalog Ayurvedic Part</span>
+              <strong id="partDisplay">&mdash;</strong>
+            </div>
+            <div>
+              <span class="text-muted d-block">Catalog Note</span>
+              <span class="text-muted">Initial catalog selection; not an exhaustive medical claim.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section B: Collection Information -->
+  <div class="aura-dash-panel mb-4">
+    <div class="aura-dash-panel-header">
+      <div>
+        <h2 class="h5 fw-bold mb-0">Section B &mdash; Collection Information</h2>
+        <span class="small text-muted">Harvest timestamp (UTC) and exact decimal stock weights</span>
+      </div>
+      <span class="aura-status aura-status-info">Step 2 of 4</span>
+    </div>
+    <div class="p-4">
+      <div class="row g-3">
+        <div class="col-md-5">
+          <label for="collectionDate" class="form-label small fw-semibold">
+            Collection Date &amp; Time (UTC) <span class="text-danger">*</span>
+          </label>
+          <input
+            type="datetime-local"
+            id="collectionDate"
+            name="collection_date"
+            class="form-control"
+            value="{{ form_data.get('collection_date', '') }}"
+            required
+          >
+        </div>
+
+        <div class="col-sm-7 col-md-4">
+          <label for="originalQuantity" class="form-label small fw-semibold">
+            Original Quantity <span class="text-danger">*</span>
+          </label>
+          <input
+            type="number"
+            id="originalQuantity"
+            name="original_quantity"
+            class="form-control"
+            step="0.001"
+            min="0.001"
+            placeholder="e.g. 50.000"
+            value="{{ form_data.get('original_quantity', '') }}"
+            required
+          >
+        </div>
+
+        <div class="col-sm-5 col-md-3">
+          <label for="unitSelect" class="form-label small fw-semibold">
+            Measurement Unit <span class="text-danger">*</span>
+          </label>
+          <select id="unitSelect" name="unit" class="form-select" required>
+            {% for u in allowed_units %}
+              <option value="{{ u }}" {% if form_data.get('unit', 'kg') == u %}selected{% endif %}>{{ u }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section C: Collection Location (Manual) -->
+  <div class="aura-dash-panel mb-4">
+    <div class="aura-dash-panel-header">
+      <div>
+        <h2 class="h5 fw-bold mb-0">Section C &mdash; Collection Location</h2>
+        <span class="small text-muted">Capture Mode: <strong>Manual Entry</strong> (Automatic GPS &amp; Leaflet maps arrive Day 10)</span>
+      </div>
+      <span class="aura-status aura-status-warning">Manual Capture</span>
+    </div>
+    <div class="p-4">
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label for="collectionRegion" class="form-label small fw-semibold">
+            Collection Region / District <span class="text-danger">*</span>
+          </label>
+          <input
+            type="text"
+            id="collectionRegion"
+            name="collection_region"
+            class="form-control"
+            maxlength="120"
+            placeholder="e.g. Wayanad District, Kerala"
+            value="{{ form_data.get('collection_region', '') }}"
+            required
+          >
+        </div>
+
+        <div class="col-md-6">
+          <label for="localityInput" class="form-label small fw-semibold">
+            Village / Locality (Optional)
+          </label>
+          <input
+            type="text"
+            id="localityInput"
+            name="locality"
+            class="form-control"
+            maxlength="60"
+            placeholder="e.g. Kalpetta Sector"
+            value="{{ form_data.get('locality', '') }}"
+          >
+        </div>
+
+        <div class="col-sm-6 col-md-4">
+          <label for="latitudeInput" class="form-label small fw-semibold">
+            Latitude (-90 to 90) <span class="text-danger">*</span>
+          </label>
+          <input
+            type="number"
+            id="latitudeInput"
+            name="latitude"
+            class="form-control"
+            step="0.0000001"
+            min="-90"
+            max="90"
+            placeholder="e.g. 11.6854000"
+            value="{{ form_data.get('latitude', '') }}"
+            required
+          >
+        </div>
+
+        <div class="col-sm-6 col-md-4">
+          <label for="longitudeInput" class="form-label small fw-semibold">
+            Longitude (-180 to 180) <span class="text-danger">*</span>
+          </label>
+          <input
+            type="number"
+            id="longitudeInput"
+            name="longitude"
+            class="form-control"
+            step="0.0000001"
+            min="-180"
+            max="180"
+            placeholder="e.g. 76.1320000"
+            value="{{ form_data.get('longitude', '') }}"
+            required
+          >
+        </div>
+
+        <div class="col-md-4">
+          <label for="accuracyInput" class="form-label small fw-semibold">
+            Location Accuracy (m, Optional)
+          </label>
+          <input
+            type="number"
+            id="accuracyInput"
+            name="location_accuracy_m"
+            class="form-control"
+            step="0.01"
+            min="0"
+            placeholder="Leave blank if unmeasured"
+            value="{{ form_data.get('location_accuracy_m', '') }}"
+          >
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section D: Supporting Evidence -->
+  <div class="aura-dash-panel mb-4">
+    <div class="aura-dash-panel-header">
+      <div>
+        <h2 class="h5 fw-bold mb-0">Section D &mdash; Supporting Evidence &amp; Confirmation</h2>
+        <span class="small text-muted">Optional JPEG/PNG photograph (max 5 MB, EXIF/GPS tags auto-stripped)</span>
+      </div>
+      <span class="aura-status aura-status-info">Step 4 of 4</span>
+    </div>
+    <div class="p-4">
+      <div class="row g-3">
+        <div class="col-12">
+          <label for="collectionPhoto" class="form-label small fw-semibold">
+            Harvest Photograph (Optional &mdash; JPEG or PNG, max 5 MB)
+          </label>
+          <input
+            type="file"
+            id="collectionPhoto"
+            name="collection_photo"
+            class="form-control"
+            accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+          >
+          <div class="form-text">
+            Stored outside public static folders and served only to the owning collector. Camera EXIF &amp; GPS metadata are stripped before hashing.
+          </div>
+        </div>
+
+        <div class="col-12">
+          <label for="notesInput" class="form-label small fw-semibold">
+            Harvest Notes &amp; Remarks (Optional)
+          </label>
+          <textarea
+            id="notesInput"
+            name="notes"
+            rows="3"
+            maxlength="1000"
+            class="form-control"
+            placeholder="Optional harvest weather, drying preparation, or collection observations (max 1000 chars)"
+          >{{ form_data.get('notes', '') }}</textarea>
+        </div>
+
+        <div class="col-12">
+          <div class="form-check">
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="confirmAccuracy"
+              name="confirm_accuracy"
+              value="on"
+              {% if form_data.get('confirm_accuracy') %}checked{% endif %}
+              required
+            >
+            <label class="form-check-label small fw-medium" for="confirmAccuracy">
+              I confirm that the botanical species, quantity, and manual collection details entered above are accurate to my knowledge.
+            </label>
+          </div>
+        </div>
+
+        <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2">
+          <a href="{{ url_for('farmer.batches_directory') }}" class="btn btn-aura-outline-dark">
+            Cancel
+          </a>
+          <button type="submit" id="registerSubmitBtn" class="btn btn-aura-primary px-4">
+            Register Herb Batch
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const select = document.getElementById("herbSelect");
+  const botEl = document.getElementById("botanicalDisplay");
+  const partEl = document.getElementById("partDisplay");
+  const form = document.getElementById("herbRegistrationForm");
+  const submitBtn = document.getElementById("registerSubmitBtn");
+
+  function syncHerbMeta() {
+    if (!select) return;
+    const opt = select.options[select.selectedIndex];
+    const bot = opt ? opt.getAttribute("data-botanical") : "";
+    const part = opt ? opt.getAttribute("data-part") : "";
+    botEl.textContent = bot || "Select an herb above";
+    partEl.textContent = part || "—";
+  }
+
+  if (select) {
+    select.addEventListener("change", syncHerbMeta);
+    syncHerbMeta();
+  }
+
+  if (form && submitBtn) {
+    form.addEventListener("submit", function () {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Submitting Batch...";
+    });
+  }
+});
+</script>
+{% endblock %}

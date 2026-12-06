@@ -293,7 +293,8 @@ def reject_stakeholder(
             UPDATE users
             SET approval_status = 'rejected',
                 approved_by = %s,
-                approved_at = %s
+                approved_at = %s,
+                session_version = session_version + 1
             WHERE user_id = %s
               AND approval_status = 'pending'
             """,
@@ -356,7 +357,8 @@ def suspend_stakeholder(
         cursor.execute(
             """
             UPDATE users
-            SET is_active = 0
+            SET is_active = 0,
+                session_version = session_version + 1
             WHERE user_id = %s
               AND approval_status = 'approved'
               AND is_active = 1

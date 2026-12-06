@@ -33,6 +33,36 @@ def get_farmer_dashboard_data(user_id: int) -> dict[str, Any]:
         (user_id, user_id),
     ) or {}
 
+    unit_rows = fetch_all(
+        """
+        SELECT
+            unit,
+            COUNT(*) AS batch_count,
+            COALESCE(SUM(original_quantity), 0) AS orig_qty,
+            COALESCE(SUM(remaining_quantity), 0) AS rem_qty
+        FROM herb_batches
+        WHERE collector_id = %s
+        GROUP BY unit
+        ORDER BY FIELD(unit, 'kg', 'g', 'ton')
+        """,
+        (user_id,),
+    )
+    unit_summaries = [
+        {
+            "unit": r["unit"],
+            "batch_count": int(r["batch_count"] or 0),
+            "original": _fmt_decimal(r["orig_qty"]),
+            "remaining": _fmt_decimal(r["rem_qty"]),
+        }
+        for r in unit_rows
+    ]
+    if unit_summaries:
+        orig_summary = " | ".join(f"{u['original']} {u['unit']}" for u in unit_summaries)
+        rem_summary = " | ".join(f"{u['remaining']} {u['unit']}" for u in unit_summaries)
+    else:
+        orig_summary = "0.000 kg"
+        rem_summary = "0.000 kg"
+
     geo_stats = fetch_one(
         """
         SELECT
@@ -80,12 +110,13 @@ def get_farmer_dashboard_data(user_id: int) -> dict[str, Any]:
         "kpis": {
             "total_batches": int(batch_stats.get("total_batches") or 0),
             "in_custody_count": int(batch_stats.get("in_custody_count") or 0),
-            "total_original_qty": _fmt_decimal(batch_stats.get("total_original_qty")),
-            "total_remaining_qty": _fmt_decimal(batch_stats.get("total_remaining_qty")),
+            "total_original_qty": orig_summary,
+            "total_remaining_qty": rem_summary,
             "total_collections": int(geo_stats.get("total_collections") or 0),
             "gps_count": int(geo_stats.get("gps_count") or 0),
             "manual_count": int(geo_stats.get("manual_count") or 0),
         },
+        "unit_summaries": unit_summaries,
         "recent_batches": recent_batches,
     }
 
@@ -438,6 +469,25 @@ def get_admin_dashboard_data() -> dict[str, Any]:
         """
     )
 
+    recent_batches = fetch_all(
+        """
+        SELECT
+            hb.batch_code,
+            h.herb_name,
+            u.full_name AS collector_name,
+            hb.original_quantity,
+            hb.remaining_quantity,
+            hb.unit,
+            hb.batch_status,
+            hb.created_at
+        FROM herb_batches hb
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u ON u.user_id = hb.collector_id
+        ORDER BY hb.created_at DESC, hb.batch_id DESC
+        LIMIT 6
+        """
+    )
+
     return {
         "kpis": {
             "total_users": int(user_stats.get("total_users") or 0),
@@ -455,6 +505,7 @@ def get_admin_dashboard_data() -> dict[str, Any]:
         "pending_users_list": pending_users_list,
         "recent_audits": recent_audits,
         "recent_btx": recent_btx,
+        "recent_batches": recent_batches,
         "db_health": check_db_health(),
         "chain_health": check_blockchain_health(),
     }

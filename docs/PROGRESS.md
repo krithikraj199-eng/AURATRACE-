@@ -82,4 +82,29 @@
 - **Browser Testing & Screenshots (`docs/screenshots/day8/`):**
   - Verified live 15-step registration -> pending block -> admin approval -> farmer login -> live suspension & mid-session revocation -> reactivation -> rejected account -> audit logs workflow in isolated Playwright Chromium (`1440x900` desktop, `768x1024` tablet, `390x844` and `360x800` mobile) with `0` horizontal overflow, `0` console errors, `0` unexpected network errors, and clean cleanup of temporary `browser_day8_` DB records.
 - **Known Limitations:** Web approval grants MySQL authentication only (does not auto-assign Ethereum private keys or contract roles); login rate limiter uses in-memory storage; `create-admin` CLI preserves single-CLI provisioning rules.
-- **Next Milestone:** Day 9 — Herb harvest batch registration with Leaflet.js GPS capture and SHA-256 hashing (awaiting user approval).
+
+## Day 9 — Herb Batch Registration & Botanical Collection Module (Completed)
+- **Botanical Catalog & Safe Migration:**
+  - Created `app/services/catalog_service.py` and `.\venv\Scripts\flask.exe --app run.py seed-herbs` CLI command idempotently seeding 10 curated Ayurvedic herb species (*Ashwagandha, Tulsi, Neem, Turmeric, Amla, Brahmi, Giloy, Shatavari, Mulethi, Bhringraj*).
+  - Added versioned Migration `003_user_session_version.sql` (`users.session_version`) and enforced `session_version` verification in `load_logged_in_user()` so pre-suspension cookies cannot silently regain access after admin reactivation.
+- **Collection Validation, Canonical SHA-256 & Upload Security:**
+  - Created `app/services/hashing.py` (`schema_version="1.0"`, sorted-key UTF-8 JSON, exact `Decimal` / UTC `"Z"` normalization, optional `photo_sha256`, 64-char SHA-256 hex digest).
+  - Created `app/services/upload_security.py` validating genuine Pillow JPEG/PNG bytes (max `5 MB`, max `6000x6000`), stripping all EXIF/GPS metadata, preventing path traversal, storing privately in `uploads/collections/`, and cleaning up files on SQL rollback.
+  - Created `app/services/collection_service.py` enforcing `Decimal` bounds, finite values, future-date prevention, `manual` capture mode lock, unique `AT-HB-YYYYMMDD-XXXXXX` codes, and single-transaction atomic inserts across `herb_batches`, `collection_records`, `blockchain_transactions` (`tx_status='pending'`, null `tx_hash`), and `audit_logs`.
+- **Farmer Blueprint, Templates & Dashboard Updates:**
+  - Built `@role_required("farmer_collector")` routes in `app/routes/farmer.py` (`/farmer/batches`, `/farmer/batches/new`, `/farmer/batches/<batch_code>`, `/farmer/batches/<batch_code>/photo`, `/farmer/collections`) with single-use session submission tokens, CSRF, and strict cross-collector `403` ownership checks.
+  - Activated Farmer Dashboard links and unit-compatible quantity grouping (`kg`, `g`, `ton`) in `app/services/dashboard_service.py` + `app/templates/dashboard/farmer.html`, and read-only recent batch monitoring in `app/templates/dashboard/admin.html`.
+- **Documentation Added/Updated:** Created `docs/HERB_COLLECTION.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/BLOCKCHAIN_ARCHITECTURE.md`, `docs/ARCHITECTURE.md`, `README.md`, and `docs/PROGRESS.md`.
+- **Automated & Regression Results:**
+  - `tests.test_day9_collection`: `8/8` test groups (`35` scenarios) passed.
+  - `tests.test_day3_database`: `6/6` passed.
+  - `tests.test_day4_web3`: `3/3` passed.
+  - `tests.test_day5_frontend`: `6/6` passed.
+  - `tests.test_day6_auth`: `22/22` passed.
+  - `tests.test_day7_dashboards`: `10/10` passed.
+  - `tests.test_day8_admin`: `8/8` (`30` scenarios) passed.
+  - `npx hardhat test`: `25 passing (3 solidity, 22 mocha)`.
+- **Browser Testing & Screenshots (`docs/screenshots/day9/`):**
+  - Verified live registration -> EXIF-stripped photo upload -> batch directory -> batch details -> dashboard updates -> `400` validation -> `403` cross-collector isolation -> mobile `360x800` / `390x844` / tablet `768x1024` responsiveness (`0` overflow, `0` console errors, `0` unexpected network errors) and cleaned all temporary `browser_day9_*` DB rows & uploaded files.
+- **Known Limitations:** Capture method is restricted to `manual` until Day 10 browser GPS & Leaflet maps; blockchain registration remains `pending` until collector wallet authorization and smart-contract submission in Days 15–16.
+- **Next Milestone:** Day 10 — Browser GPS Geolocation Capture & Interactive Leaflet.js Map Verification (awaiting user approval).

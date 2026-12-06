@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% from "components/dashboard_macros.html" import batch_status_pill, tx_status_pill %}
+
+{% block content %}
+<section class="py-4">
+  <div class="container-xxl">
+    <!-- Farmer Header -->
+    <div class="aura-dash-hero mb-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <span class="aura-eyebrow aura-eyebrow-hero mb-2">Collector Botanical Origin Console</span>
+          <h1>{% block farmer_heading %}Herb Collection Console{% endblock %}</h1>
+          <p class="small aura-text-ivory-soft mb-0">
+            {% block farmer_subheading %}Register origin harvests, verify SHA-256 fingerprints, and manage collector batches.{% endblock %}
+          </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="aura-indicator-pill">
+            <i data-lucide="sprout" width="14" height="14" class="text-warning" aria-hidden="true"></i>
+            {{ current_user.full_name }}
+          </span>
+          <a href="{{ url_for('dashboard.farmer_home') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+            Overview Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Forest-Green Sidebar Navigation -->
+      <aside class="col-lg-3" aria-label="Collector Navigation">
+        <div class="aura-admin-sidebar mb-4">
+          <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-light border-opacity-10">
+            <span class="small fw-semibold text-uppercase tracking-wide">Collector Menu</span>
+            <span class="badge bg-warning text-dark">Collector</span>
+          </div>
+
+          <nav class="d-grid gap-2" aria-label="Collector Console Links">
+            <a
+              href="{{ url_for('dashboard.farmer_home') }}"
+              class="aura-admin-nav-link {% if farmer_section == 'overview' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="layout-dashboard" width="16" height="16" aria-hidden="true"></i>
+                Overview Dashboard
+              </span>
+            </a>
+            <a
+              href="{{ url_for('farmer.register_batch') }}"
+              class="aura-admin-nav-link {% if farmer_section == 'register' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="plus-circle" width="16" height="16" aria-hidden="true"></i>
+                Register Herb Batch
+              </span>
+            </a>
+            <a
+              href="{{ url_for('farmer.batches_directory') }}"
+              class="aura-admin-nav-link {% if farmer_section == 'batches' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="package" width="16" height="16" aria-hidden="true"></i>
+                My Herb Batches
+              </span>
+            </a>
+            <a
+              href="{{ url_for('farmer.collection_logs') }}"
+              class="aura-admin-nav-link {% if farmer_section == 'collections' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="map-pin" width="16" height="16" aria-hidden="true"></i>
+                Collection Records
+              </span>
+            </a>
+            <a href="{{ url_for('main.verify_product') }}" class="aura-admin-nav-link">
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="shield-check" width="16" height="16" aria-hidden="true"></i>
+                Public Verify Portal
+              </span>
+            </a>
+          </nav>
+
+          <hr class="border-light border-opacity-25 my-3">
+
+          <div class="small aura-text-ivory-soft">
+            <strong class="d-block text-white mb-1">Collection Capture Policy</strong>
+            <p class="mb-2">
+              Day 9 records are stored in MySQL with a pending SHA-256 fingerprint using <strong>manual location coordinates</strong>.
+            </p>
+            <p class="mb-0">
+              Live GPS capture, Leaflet maps, and signed on-chain transactions arrive in upcoming milestones.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Workspace -->
+      <div class="col-lg-9">
+        {% block farmer_main %}{% endblock %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

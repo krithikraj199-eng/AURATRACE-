@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS `users` (
   `approval_status` ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
   `approved_by` BIGINT UNSIGNED NULL,
   `approved_at` DATETIME NULL,
+  `session_version` INT UNSIGNED NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`user_id`),

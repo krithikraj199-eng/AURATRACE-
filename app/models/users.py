@@ -83,7 +83,7 @@ def get_user_by_id(user_id: int) -> dict | None:
         SELECT user_id, full_name, email, phone, role,
                organization_name, license_number, wallet_address,
                is_active, approval_status, approved_by, approved_at,
-               created_at, updated_at
+               session_version, created_at, updated_at
         FROM users
         WHERE user_id = %s
     """
@@ -96,7 +96,7 @@ def get_user_by_email(email: str) -> dict | None:
         SELECT user_id, full_name, email, phone, role,
                organization_name, license_number, wallet_address,
                password_hash, is_active, approval_status, approved_by, approved_at,
-               created_at, updated_at
+               session_version, created_at, updated_at
         FROM users
         WHERE email = %s
     """
@@ -134,11 +134,14 @@ def set_user_approval_status(
 
 
 def set_user_active_status(user_id: int, is_active: bool) -> None:
-    """Enable or disable a user account (`is_active`)."""
-    execute_statement(
-        "UPDATE users SET is_active = %s WHERE user_id = %s",
-        (1 if is_active else 0, user_id),
-    )
+    """Enable or disable a user account (`is_active`) and bump session_version when disabled."""
+    if is_active:
+        execute_statement("UPDATE users SET is_active = 1 WHERE user_id = %s", (user_id,))
+    else:
+        execute_statement(
+            "UPDATE users SET is_active = 0, session_version = session_version + 1 WHERE user_id = %s",
+            (user_id,),
+        )
 
 
 def count_administrators() -> int:

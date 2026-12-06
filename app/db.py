@@ -13,6 +13,7 @@ from mysql.connector import Error
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "001_initial_schema.sql"
 MIGRATION_002_PATH = BASE_DIR / "database" / "migrations" / "002_user_approval_status.sql"
+MIGRATION_003_PATH = BASE_DIR / "database" / "migrations" / "003_user_session_version.sql"
 
 
 class DatabaseError(Exception):
@@ -151,6 +152,27 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                     upper_mig = mig_stmt.upper()
                     if "DROP DATABASE" in upper_mig or "DROP TABLE" in upper_mig or "TRUNCATE " in upper_mig:
                         raise DatabaseError("Refusing destructive SQL statement in migration 002.")
+                    cursor.execute(mig_stmt)
+
+        # Apply versioned Migration 003 safely if `session_version` column is not yet present
+        if sql_file_path is None and MIGRATION_003_PATH.exists():
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = 'auratrace'
+                  AND TABLE_NAME = 'users'
+                  AND COLUMN_NAME = 'session_version'
+                """
+            )
+            has_session_ver = cursor.fetchone()[0] > 0
+            if not has_session_ver:
+                for mig_stmt in _split_sql_statements(
+                    MIGRATION_003_PATH.read_text(encoding="utf-8")
+                ):
+                    upper_mig = mig_stmt.upper()
+                    if "DROP DATABASE" in upper_mig or "DROP TABLE" in upper_mig or "TRUNCATE " in upper_mig:
+                        raise DatabaseError("Refusing destructive SQL statement in migration 003.")
                     cursor.execute(mig_stmt)
 
         cursor.execute("SHOW TABLES")

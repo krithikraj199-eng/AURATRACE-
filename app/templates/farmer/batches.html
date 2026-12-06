@@ -1,0 +1,176 @@
+{% extends "farmer/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, batch_status_pill, tx_status_pill %}
+
+{% block title %}My Herb Batches — AURA TRACE{% endblock %}
+{% block farmer_heading %}My Registered Herb Batches{% endblock %}
+{% block farmer_subheading %}Filter and inspect raw botanical batches owned by your collector account.{% endblock %}
+
+{% block farmer_main %}
+<!-- Compatible Unit Inventory Summary -->
+{% if result.unit_totals %}
+<div class="row g-3 mb-4">
+  {% for u in result.unit_totals %}
+  <div class="col-sm-6 col-md-4">
+    <article class="aura-kpi-card">
+      <span class="small fw-semibold text-muted">Total Inventory ({{ u.unit }})</span>
+      <div class="aura-kpi-value">{{ u.total_original }} {{ u.unit }}</div>
+      <div class="small text-muted mt-1">
+        Remaining: {{ u.total_remaining }} {{ u.unit }} &bull; {{ u.batch_count }} batch(es)
+      </div>
+    </article>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Filter Toolbar -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <h2 class="h6 fw-bold mb-0">Search &amp; Filter Batches</h2>
+    <div class="d-flex gap-2">
+      {% if filters.search or filters.herb_id or filters.batch_status or filters.date_from or filters.date_to %}
+        <a href="{{ url_for('farmer.batches_directory') }}" class="btn btn-aura-outline-dark btn-sm">Reset</a>
+      {% endif %}
+      <a href="{{ url_for('farmer.register_batch') }}" class="btn btn-aura-primary btn-sm">+ Register Batch</a>
+    </div>
+  </div>
+  <div class="p-3">
+    <form method="GET" action="{{ url_for('farmer.batches_directory') }}" class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label for="searchBatch" class="form-label small fw-semibold mb-1">Batch Code / Herb</label>
+        <input
+          type="text"
+          id="searchBatch"
+          name="search"
+          class="form-control form-control-sm"
+          value="{{ filters.search }}"
+          placeholder="AT-HB-... or herb"
+        >
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <label for="herbFilter" class="form-label small fw-semibold mb-1">Species</label>
+        <select id="herbFilter" name="herb_id" class="form-select form-select-sm">
+          <option value="">All Herbs</option>
+          {% for h in herbs %}
+            <option value="{{ h.herb_id }}" {% if filters.herb_id == (h.herb_id|string) %}selected{% endif %}>
+              {{ h.herb_name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="statusFilter" class="form-label small fw-semibold mb-1">Batch Status</label>
+        <select id="statusFilter" name="batch_status" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          {% for st in allowed_statuses %}
+            <option value="{{ st }}" {% if filters.batch_status == st %}selected{% endif %}>
+              {{ st.replace('_', ' ')|title }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="dateFrom" class="form-label small fw-semibold mb-1">From Date</label>
+        <input type="date" id="dateFrom" name="date_from" class="form-control form-control-sm" value="{{ filters.date_from }}">
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="dateTo" class="form-label small fw-semibold mb-1">To Date</label>
+        <input type="date" id="dateTo" name="date_to" class="form-control form-control-sm" value="{{ filters.date_to }}">
+      </div>
+      <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2 small">
+          <label for="sortBy" class="text-muted mb-0">Sort:</label>
+          <select id="sortBy" name="sort_by" class="form-select form-select-sm" style="width: auto;">
+            <option value="created_at" {% if filters.sort_by == 'created_at' %}selected{% endif %}>Registration Time</option>
+            <option value="collection_date" {% if filters.sort_by == 'collection_date' %}selected{% endif %}>Collection Date</option>
+            <option value="herb_name" {% if filters.sort_by == 'herb_name' %}selected{% endif %}>Herb Name</option>
+            <option value="original_quantity" {% if filters.sort_by == 'original_quantity' %}selected{% endif %}>Quantity</option>
+            <option value="batch_code" {% if filters.sort_by == 'batch_code' %}selected{% endif %}>Batch Code</option>
+          </select>
+          <select name="sort_dir" aria-label="Sort direction" class="form-select form-select-sm" style="width: auto;">
+            <option value="desc" {% if filters.sort_dir == 'desc' %}selected{% endif %}>Descending</option>
+            <option value="asc" {% if filters.sort_dir == 'asc' %}selected{% endif %}>Ascending</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-aura-primary btn-sm">Apply Filters</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Batches Table -->
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Collector Batch Directory</h2>
+      <span class="small text-muted">Showing {{ result.batches|length }} of {{ result.total_items }} batches belonging to your account</span>
+    </div>
+  </div>
+
+  {% if result.batches %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Batch Code</th>
+            <th scope="col">Herb Species</th>
+            <th scope="col">Collection Date &amp; Region</th>
+            <th scope="col">Original / Remaining</th>
+            <th scope="col">Batch Status</th>
+            <th scope="col">Blockchain</th>
+            <th scope="col">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in result.batches %}
+          <tr>
+            <td><code>{{ row.batch_code }}</code></td>
+            <td>
+              <strong>{{ row.herb_name }}</strong>
+              <span class="d-block small fst-italic text-muted">{{ row.botanical_name }}</span>
+            </td>
+            <td class="small">
+              <span class="d-block">{{ row.collection_date or row.created_at }}</span>
+              <span class="text-muted">{{ row.collection_region or 'Not logged' }}</span>
+            </td>
+            <td class="text-nowrap">{{ row.original_quantity }} / {{ row.remaining_quantity }} {{ row.unit }}</td>
+            <td>{{ batch_status_pill(row.batch_status) }}</td>
+            <td>{{ tx_status_pill(row.blockchain_status) }}</td>
+            <td>
+              <a href="{{ url_for('farmer.batch_detail', batch_code=row.batch_code) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">
+                View Details
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if result.total_pages > 1 %}
+      <nav class="p-3 border-top d-flex justify-content-between align-items-center" aria-label="Batches pagination">
+        <span class="small text-muted">Page {{ result.page }} of {{ result.total_pages }}</span>
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item {% if result.page <= 1 %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('farmer.batches_directory', page=result.page - 1, search=filters.search, herb_id=filters.herb_id, batch_status=filters.batch_status, date_from=filters.date_from, date_to=filters.date_to, sort_by=filters.sort_by, sort_dir=filters.sort_dir) }}">Previous</a>
+          </li>
+          {% for p in range(1, result.total_pages + 1) %}
+            <li class="page-item {% if p == result.page %}active{% endif %}">
+              <a class="page-link" href="{{ url_for('farmer.batches_directory', page=p, search=filters.search, herb_id=filters.herb_id, batch_status=filters.batch_status, date_from=filters.date_from, date_to=filters.date_to, sort_by=filters.sort_by, sort_dir=filters.sort_dir) }}">{{ p }}</a>
+            </li>
+          {% endfor %}
+          <li class="page-item {% if result.page >= result.total_pages %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('farmer.batches_directory', page=result.page + 1, search=filters.search, herb_id=filters.herb_id, batch_status=filters.batch_status, date_from=filters.date_from, date_to=filters.date_to, sort_by=filters.sort_by, sort_dir=filters.sort_dir) }}">Next</a>
+          </li>
+        </ul>
+      </nav>
+    {% endif %}
+  {% else %}
+    {{ empty_table_state(
+      'sprout',
+      'No Matching Herb Batches Found',
+      'Register your first medicinal herb batch or adjust your search filters.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

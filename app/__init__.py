@@ -15,6 +15,7 @@ from app.models import count_administrators, create_user, get_user_by_email, get
 from app.routes.admin import admin_bp
 from app.routes.auth import auth_bp
 from app.routes.dashboard import dashboard_bp
+from app.routes.farmer import farmer_bp
 from app.routes.main import main_bp
 
 csrf = CSRFProtect()
@@ -31,16 +32,22 @@ def create_app(config_class=Config):
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(farmer_bp)
 
     @app.before_request
     def load_logged_in_user():
-        """Reload authenticated user from MySQL on every request; revoke if inactive."""
+        """Reload authenticated user from MySQL on every request; revoke if inactive or session_version stale."""
         g.current_user = None
         user_id = session.get("user_id")
         if user_id is None:
             return
         user = get_user_by_id(user_id)
-        if not user or not user.get("is_active") or user.get("approval_status") != "approved":
+        if (
+            not user
+            or not user.get("is_active")
+            or user.get("approval_status") != "approved"
+            or session.get("session_version") != user.get("session_version", 1)
+        ):
             session.clear()
             return
         g.current_user = user
@@ -66,6 +73,17 @@ def create_app(config_class=Config):
         """Safely initialize the MySQL 8.4 auratrace schema without destroying data."""
         tables = init_database_schema()
         click.echo(f"Initialized auratrace schema ({len(tables)} tables): {', '.join(tables)}")
+
+    @app.cli.command("seed-herbs")
+    def seed_herbs_command():
+        """Idempotently seed the 10 curated Ayurvedic medicinal herbs without overwriting data."""
+        from app.services.catalog_service import seed_botanical_catalog
+
+        stats = seed_botanical_catalog()
+        click.echo(
+            f"Botanical catalog ready: inserted={stats['inserted']}, "
+            f"existing={stats['existing']}, total_curated={stats['total_curated']}"
+        )
 
     @app.cli.command("create-admin")
     def create_admin_command():

@@ -7,6 +7,8 @@
 - **Migration & Schema Files:**
   - [database/schema.sql](../database/schema.sql) — Full standalone idempotent DDL
   - [database/migrations/001_initial_schema.sql](../database/migrations/001_initial_schema.sql) — Initial 12-table migration
+  - [database/migrations/002_user_approval_status.sql](../database/migrations/002_user_approval_status.sql) — Stakeholder approval tracking columns
+  - [database/migrations/003_user_session_version.sql](../database/migrations/003_user_session_version.sql) — Session invalidation version counter
   - [database/init_db.py](../database/init_db.py) — Repeatable Python initialization runner
 
 ---
@@ -58,6 +60,7 @@ Column | Data Type | Constraints
 `approval_status` | `ENUM('pending','approved','rejected')` | `NOT NULL`, `DEFAULT 'pending'`
 `approved_by` | `BIGINT UNSIGNED` | `NULL`, `FK -> users(user_id)`
 `approved_at` | `DATETIME` | `NULL`
+`session_version` | `INT UNSIGNED` | `NOT NULL`, `DEFAULT 1`
 `created_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT CURRENT_TIMESTAMP`
 `updated_at` | `TIMESTAMP` | `NOT NULL`, `DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`
 

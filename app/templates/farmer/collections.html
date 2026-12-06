@@ -1,0 +1,110 @@
+{% extends "farmer/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, batch_status_pill %}
+
+{% block title %}Collection Records — AURA TRACE{% endblock %}
+{% block farmer_heading %}Botanical Collection Records{% endblock %}
+{% block farmer_subheading %}Origin harvest coordinates, capture mode, and immutable SHA-256 reference logs.{% endblock %}
+
+{% block farmer_main %}
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <h2 class="h6 fw-bold mb-0">Search Origin Logs</h2>
+    <a href="{{ url_for('farmer.register_batch') }}" class="btn btn-aura-primary btn-sm">+ Register Batch</a>
+  </div>
+  <div class="p-3">
+    <form method="GET" action="{{ url_for('farmer.collection_logs') }}" class="d-flex flex-wrap gap-2">
+      <input
+        type="text"
+        name="search"
+        class="form-control form-control-sm"
+        style="max-width: 320px;"
+        value="{{ search }}"
+        placeholder="Search batch code, herb, or region..."
+      >
+      <button type="submit" class="btn btn-aura-primary btn-sm">Search</button>
+      {% if search %}
+        <a href="{{ url_for('farmer.collection_logs') }}" class="btn btn-aura-outline-dark btn-sm">Clear</a>
+      {% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <h2 class="h5 fw-bold mb-0">Harvest Origin Logs</h2>
+    <span class="aura-status aura-status-info">{{ result.total_items }} total</span>
+  </div>
+
+  {% if result.collections %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Batch &amp; Herb</th>
+            <th scope="col">Collection Type</th>
+            <th scope="col">Date (UTC)</th>
+            <th scope="col">Region &amp; Coordinates</th>
+            <th scope="col">Method</th>
+            <th scope="col">Status</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in result.collections %}
+          <tr>
+            <td>
+              <code>{{ c.batch_code }}</code>
+              <span class="d-block fw-semibold small">{{ c.herb_name }}</span>
+            </td>
+            <td class="small">{{ collection_type_labels.get(c.collection_type, c.collection_type) }}</td>
+            <td class="small text-nowrap">{{ c.collection_date }}</td>
+            <td class="small">
+              <span class="d-block">{{ c.collection_region }}</span>
+              <code class="text-muted">{{ c.latitude }}, {{ c.longitude }}</code>
+            </td>
+            <td>
+              {% if c.location_capture_method == 'gps' %}
+                <span class="aura-status aura-status-success">GPS</span>
+              {% else %}
+                <span class="aura-status aura-status-warning">MANUAL</span>
+              {% endif %}
+            </td>
+            <td>{{ batch_status_pill(c.batch_status) }}</td>
+            <td>
+              <a href="{{ url_for('farmer.batch_detail', batch_code=c.batch_code) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">
+                Inspect
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if result.total_pages > 1 %}
+      <nav class="p-3 border-top d-flex justify-content-between align-items-center" aria-label="Collections pagination">
+        <span class="small text-muted">Page {{ result.page }} of {{ result.total_pages }}</span>
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item {% if result.page <= 1 %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('farmer.collection_logs', page=result.page - 1, search=search) }}">Previous</a>
+          </li>
+          {% for p in range(1, result.total_pages + 1) %}
+            <li class="page-item {% if p == result.page %}active{% endif %}">
+              <a class="page-link" href="{{ url_for('farmer.collection_logs', page=p, search=search) }}">{{ p }}</a>
+            </li>
+          {% endfor %}
+          <li class="page-item {% if result.page >= result.total_pages %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('farmer.collection_logs', page=result.page + 1, search=search) }}">Next</a>
+          </li>
+        </ul>
+      </nav>
+    {% endif %}
+  {% else %}
+    {{ empty_table_state(
+      'map-pin',
+      'No Botanical Collection Records Yet',
+      'Register an herb batch to capture your first harvest origin record.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

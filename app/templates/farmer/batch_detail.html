@@ -1,0 +1,205 @@
+{% extends "farmer/layout.html" %}
+{% from "components/dashboard_macros.html" import batch_status_pill, tx_status_pill %}
+
+{% block title %}Batch {{ detail.batch.batch_code }} — AURA TRACE{% endblock %}
+{% block farmer_heading %}Herb Batch {{ detail.batch.batch_code }}{% endblock %}
+{% block farmer_subheading %}Origin botanical details, collector custody, SHA-256 fingerprint, and pending blockchain status.{% endblock %}
+
+{% block farmer_main %}
+{% set b = detail.batch %}
+{% set c = detail.collection %}
+{% set tx = detail.blockchain_tx %}
+
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="{{ url_for('farmer.batches_directory') }}" class="btn btn-aura-outline-dark btn-sm">
+    &larr; Back to My Herb Batches
+  </a>
+  <a href="{{ url_for('farmer.register_batch') }}" class="btn btn-aura-primary btn-sm">
+    + Register Another Batch
+  </a>
+</div>
+
+<!-- Database vs Blockchain Status Summary Banner -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">{{ b.herb_name }} <span class="small fst-italic fw-normal text-muted">({{ b.botanical_name }})</span></h2>
+      <span class="small text-muted">Batch Code: <code>{{ b.batch_code }}</code> &bull; Registered: {{ b.created_at }}</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="aura-status aura-status-success">Database Registered</span>
+      {{ batch_status_pill(b.batch_status) }}
+      {{ tx_status_pill(tx.tx_status if tx else none) }}
+    </div>
+  </div>
+
+  <div class="p-4">
+    <div class="row g-4 small">
+      <div class="col-md-6">
+        <h3 class="h6 fw-bold mb-3">Botanical &amp; Inventory State</h3>
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Catalog Plant Part</dt>
+            <dd class="mb-0 fw-semibold">{{ b.ayurvedic_part }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Collection Type</dt>
+            <dd class="mb-0">
+              {{ collection_type_labels.get(c.collection_type, c.collection_type) if c else 'Not recorded' }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Original / Processed / Remaining Quantity</dt>
+            <dd class="mb-0 fw-semibold">
+              {{ b.original_quantity }} / {{ b.processed_quantity }} / {{ b.remaining_quantity }} {{ b.unit }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Current Custody &amp; Collector</dt>
+            <dd class="mb-0">
+              Collector: <strong>{{ b.collector_name }}</strong>
+              {% if b.collector_org %}({{ b.collector_org }}){% endif %}
+              &bull; Custodian: <strong>{{ b.custodian_name }}</strong>
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="col-md-6">
+        <h3 class="h6 fw-bold mb-3">Origin Timestamp &amp; Coordinates</h3>
+        {% if c %}
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Collection Timestamp (UTC)</dt>
+            <dd class="mb-0 fw-semibold">{{ c.collection_date }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Collection Region</dt>
+            <dd class="mb-0 fw-semibold">{{ c.collection_region }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Capture Method &amp; Authorized Coordinates</dt>
+            <dd class="mb-0">
+              <span class="aura-status aura-status-warning me-1">{{ c.location_capture_method|upper }}</span>
+              <code>{{ c.latitude }}, {{ c.longitude }}</code>
+              {% if c.location_accuracy_m is not none %}
+                <span class="text-muted ms-1">(&plusmn;{{ c.location_accuracy_m }} m)</span>
+              {% endif %}
+            </dd>
+          </div>
+          {% if c.notes %}
+          <div>
+            <dt class="text-muted fw-normal">Collector Notes</dt>
+            <dd class="mb-0 text-break">{{ c.notes }}</dd>
+          </div>
+          {% endif %}
+        </dl>
+        {% else %}
+          <p class="text-muted mb-0">No collection origin record found.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Photograph Evidence & Blockchain Integrity Row -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <h2 class="h6 fw-bold mb-0">Pending Blockchain Anchor (SHA-256)</h2>
+        {{ tx_status_pill(tx.tx_status if tx else none) }}
+      </div>
+      <div class="p-4 small">
+        <div class="alert alert-light border mb-3">
+          <strong>Status Distinction:</strong> This batch is <strong>Database Registered</strong> in MySQL 8.4. Its canonical SHA-256 fingerprint is prepared and queued as <code>pending</code> until collector wallet authorization and smart-contract submission run on Days 15&ndash;16.
+        </div>
+        {% if tx %}
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Event UUID</dt>
+            <dd class="mb-0"><code class="text-break">{{ tx.event_uuid }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Immutable Record Hash (SHA-256, 64 hex chars)</dt>
+            <dd class="mb-0"><code class="text-break">{{ tx.data_hash }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Transaction Hash / Block</dt>
+            <dd class="mb-0 text-muted">
+              {% if tx.tx_hash %}
+                <code class="text-break">{{ tx.tx_hash }}</code> (Block #{{ tx.block_number }})
+              {% else %}
+                Not yet anchored on Ethereum &mdash; awaiting authorized wallet transaction.
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+        {% else %}
+          <p class="text-muted mb-0">No blockchain anchor record queued.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <h2 class="h6 fw-bold mb-0">Collection Photograph Evidence</h2>
+        {% if c and c.photo_path %}
+          <span class="aura-status aura-status-success">EXIF Stripped</span>
+        {% endif %}
+      </div>
+      <div class="p-4 text-center">
+        {% if c and c.photo_path %}
+          <img
+            src="{{ url_for('farmer.batch_photo', batch_code=b.batch_code) }}"
+            alt="Harvest evidence for batch {{ b.batch_code }}"
+            class="img-fluid rounded-3 border mb-2"
+            style="max-height: 260px; object-fit: contain;"
+          >
+          <p class="small text-muted mb-0">
+            Served privately via collector-authorized route. Metadata removed prior to SHA-256 computation.
+          </p>
+        {% else %}
+          <div class="py-4 text-muted small">
+            No collection photograph was attached during batch registration.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Traceability Timeline -->
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Traceability Timeline</h2>
+      <span class="small text-muted">Shows actual verified database events first; future stages are clearly labeled as planned</span>
+    </div>
+  </div>
+  <div class="p-4">
+    <div class="d-grid gap-3">
+      {% for ev in detail.timeline %}
+      <div class="border-start border-4 border-success ps-3 py-1">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <strong class="small">{{ ev.stage }}</strong>
+          <span class="aura-status aura-status-success">Completed ({{ ev.timestamp }})</span>
+        </div>
+        <p class="small text-muted mb-0 mt-1">{{ ev.details }}</p>
+      </div>
+      {% endfor %}
+
+      {% for stage_title, milestone_label in detail.planned_stages %}
+      <div class="border-start border-4 border-secondary border-opacity-25 ps-3 py-1 opacity-75">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span class="small fw-medium">{{ stage_title }}</span>
+          <span class="aura-status aura-status-suspended">{{ milestone_label }} (Planned)</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -92,13 +92,13 @@ Public Consumer | **No registration required.** Anyone can call all `view` verif
 
 > **SHA-256 vs Keccak-256:** Python computes record fingerprints using **SHA-256** (`hashlib.sha256(...).digest()`, 32 bytes stored in Solidity `bytes32`). Solidity uses Ethereum's **Keccak-256** internally only for string-to-mapping key hashing (`keccak256(bytes(id))`). These are distinct cryptographic hash functions and are never mixed. *(Python-la create panra SHA-256 fingerprint-ah exact 32 bytes-ah `bytes32`-la store panrom; Solidity mapping keys-ku mattum Keccak-256 use aagum.)*
 
-### Canonical Serialization Rules (Future Python-to-Solidity Integration)
-1. **Encoding:** Strict UTF-8, JSON serialized with sorted keys (`json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`).
-2. **Field Ordering:** Guaranteed by `sort_keys=True` across fixed top-level keys (`event_uuid`, `entity_type`, `batch_code`, `timestamp_utc`, `actor_id`, `payload`).
-3. **Decimal Quantities:** Formatted as fixed 3-decimal strings (e.g., `"50.000"`, never IEEE floats) matching MySQL `DECIMAL(12, 3)`.
-4. **Timestamps:** UTC ISO-8601 ending in `Z` (e.g., `"2026-12-05T09:30:00Z"`).
-5. **Event Identifiers:** UUIDv4 string (`blockchain_transactions.event_uuid`) matching `eventId` on-chain.
-6. **File Hash References:** Binary attachments (photos, lab PDFs) are hashed off-chain (`sha256` hex string included in canonical JSON) rather than uploading files on-chain.
+### Canonical Serialization Rules (`app/services/hashing.py` & Future Solidity Integration)
+1. **Encoding & Version:** `schema_version = "1.0"`, strict UTF-8, compact JSON serialized with sorted keys (`json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)`).
+2. **Field Ordering:** Guaranteed by `sort_keys=True` across top-level keys (`actor_id`, `batch_code`, `event_type`, `event_uuid`, `payload`, `schema_version`, `timestamp_utc`) and nested origin payload keys (`botanical_id`, `botanical_name`, `collection_region`, `collection_timestamp_utc`, `collection_type`, `latitude`, `location_capture_method`, `longitude`, `photo_sha256`, `quantity`, `unit`). Mutable stock fields and filesystem paths are excluded.
+3. **Decimal Quantities & Coordinates:** Formatted as fixed decimal strings (`"50.000"` for `DECIMAL(12, 3)` quantities; `"11.6854000"` for `DECIMAL(10, 7)` coordinates, never IEEE floats).
+4. **Timestamps:** UTC ISO-8601 ending in `Z` (e.g., `"2026-12-06T09:30:00Z"`).
+5. **Event Identifiers:** UUIDv4 string (`blockchain_transactions.event_uuid`) matching `eventId` on-chain (`pending` until authorized wallet submission in Days 15–16).
+6. **File Hash References:** Sanitized EXIF-stripped collection photographs are hashed off-chain (`photo_sha256` hex string included in canonical JSON) rather than storing images on-chain.
 
 ---
 

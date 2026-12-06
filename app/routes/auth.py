@@ -209,10 +209,11 @@ def login():
             )
         return render_template("login.html", email=email, next_url=next_url), 403
 
-    # Authentication succeeded: clear failures, wipe any prior session, set minimal user_id
+    # Authentication succeeded: clear failures, wipe any prior session, set minimal user_id + session_version
     login_rate_limiter.reset_account(ip_addr, email)
     session.clear()
     session["user_id"] = user["user_id"]
+    session["session_version"] = user.get("session_version", 1)
     session.permanent = True
 
     log_audit_event(
