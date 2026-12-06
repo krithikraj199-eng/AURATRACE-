@@ -323,6 +323,8 @@ def get_processor_dashboard_data(user_id: int) -> dict[str, Any]:
             pr.process_type,
             pr.input_quantity,
             pr.output_quantity,
+            pr.weight_reduction,
+            pr.yield_pct,
             pr.unit,
             pr.moisture_after_pct,
             pr.facility_location,
@@ -337,9 +339,91 @@ def get_processor_dashboard_data(user_id: int) -> dict[str, Any]:
         (user_id,),
     )
 
+    unit_rows = fetch_all(
+        """
+        SELECT
+            unit,
+            COUNT(*) AS runs_count,
+            COALESCE(SUM(input_quantity), 0) AS total_in,
+            COALESCE(SUM(output_quantity), 0) AS total_out
+        FROM processing_records
+        WHERE processor_id = %s
+        GROUP BY unit
+        ORDER BY FIELD(unit, 'kg', 'g', 'ton')
+        """,
+        (user_id,),
+    )
+    unit_summaries = []
+    for ur in unit_rows:
+        t_in = Decimal(str(ur["total_in"] or 0))
+        t_out = Decimal(str(ur["total_out"] or 0))
+        t_red = t_in - t_out
+        y_pct = ((t_out / t_in) * Decimal("100")).quantize(Decimal("0.01")) if t_in > 0 else Decimal("0.00")
+        unit_summaries.append(
+            {
+                "unit": ur["unit"],
+                "runs_count": int(ur["runs_count"] or 0),
+                "input": _fmt_decimal(t_in),
+                "output": _fmt_decimal(t_out),
+                "reduction": _fmt_decimal(t_red),
+                "yield_pct": f"{y_pct:.2f}%",
+            }
+        )
+
+    if unit_summaries:
+        input_summary = " | ".join(f"{u['input']} {u['unit']}" for u in unit_summaries)
+        output_summary = " | ".join(f"{u['output']} {u['unit']}" for u in unit_summaries)
+        reduction_summary = " | ".join(f"{u['reduction']} {u['unit']}" for u in unit_summaries)
+        if len(unit_summaries) == 1:
+            weighted_yield_display = unit_summaries[0]["yield_pct"]
+        else:
+            weighted_yield_display = " | ".join(f"{u['yield_pct']} ({u['unit']})" for u in unit_summaries)
+    else:
+        input_summary = "0.000 kg"
+        output_summary = "0.000 kg"
+        reduction_summary = "0.000 kg"
+        weighted_yield_display = "N/A"
+
+    elig_row = fetch_one(
+        """
+        SELECT COUNT(*) AS cnt
+        FROM herb_batches hb
+        WHERE hb.current_custodian_id = %s
+          AND hb.batch_status = 'in_transit'
+          AND hb.remaining_quantity > 0
+          AND EXISTS (
+              SELECT 1 FROM custody_transfers ct_ok
+              WHERE ct_ok.batch_id = hb.batch_id
+                AND ct_ok.to_user_id = %s
+                AND ct_ok.transfer_status = 'received'
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM custody_transfers ct_u
+              WHERE ct_u.batch_id = hb.batch_id
+                AND ct_u.transfer_status IN ('initiated', 'in_transit', 'disputed')
+          )
+          AND NOT EXISTS (
+              SELECT 1 FROM processing_records pr_d
+              WHERE pr_d.batch_id = hb.batch_id
+          )
+        """,
+        (user_id, user_id),
+    ) or {}
+
+    qa_ready_row = fetch_one(
+        """
+        SELECT COUNT(*) AS cnt
+        FROM herb_batches hb
+        WHERE hb.current_custodian_id = %s
+          AND hb.batch_status = 'qa_pending'
+        """,
+        (user_id,),
+    ) or {}
+
     custody_batches = fetch_all(
         """
         SELECT
+            hb.batch_id,
             hb.batch_code,
             h.herb_name,
             hb.original_quantity,
@@ -347,7 +431,33 @@ def get_processor_dashboard_data(user_id: int) -> dict[str, Any]:
             hb.remaining_quantity,
             hb.unit,
             hb.batch_status,
-            u_col.full_name AS collector_name
+            u_col.full_name AS collector_name,
+            (
+                SELECT pr2.processing_id
+                FROM processing_records pr2
+                WHERE pr2.batch_id = hb.batch_id
+                ORDER BY pr2.processing_id DESC
+                LIMIT 1
+            ) AS processing_id,
+            (
+                hb.batch_status = 'in_transit'
+                AND hb.remaining_quantity > 0
+                AND EXISTS (
+                    SELECT 1 FROM custody_transfers ct_ok
+                    WHERE ct_ok.batch_id = hb.batch_id
+                      AND ct_ok.to_user_id = %s
+                      AND ct_ok.transfer_status = 'received'
+                )
+                AND NOT EXISTS (
+                    SELECT 1 FROM custody_transfers ct_u
+                    WHERE ct_u.batch_id = hb.batch_id
+                      AND ct_u.transfer_status IN ('initiated', 'in_transit', 'disputed')
+                )
+                AND NOT EXISTS (
+                    SELECT 1 FROM processing_records pr_d
+                    WHERE pr_d.batch_id = hb.batch_id
+                )
+            ) AS is_eligible_for_processing
         FROM herb_batches hb
         JOIN herbs h ON h.herb_id = hb.herb_id
         JOIN users u_col ON u_col.user_id = hb.collector_id
@@ -355,7 +465,7 @@ def get_processor_dashboard_data(user_id: int) -> dict[str, Any]:
         ORDER BY hb.updated_at DESC
         LIMIT 6
         """,
-        (user_id,),
+        (user_id, user_id),
     )
 
     pending_incoming = fetch_all(
@@ -388,11 +498,18 @@ def get_processor_dashboard_data(user_id: int) -> dict[str, Any]:
         "kpis": {
             "custody_batches_count": int(custody_row.get("cnt") or 0),
             "pending_incoming_count": len(pending_incoming),
+            "eligible_batches_count": int(elig_row.get("cnt") or 0),
+            "qa_pending_count": int(qa_ready_row.get("cnt") or 0),
             "total_runs": int(proc_stats.get("total_runs") or 0),
             "total_input_qty": _fmt_decimal(proc_stats.get("total_input_qty")),
             "total_output_qty": _fmt_decimal(proc_stats.get("total_output_qty")),
+            "input_summary": input_summary,
+            "output_summary": output_summary,
+            "reduction_summary": reduction_summary,
+            "weighted_yield_display": weighted_yield_display,
             "avg_moisture": f"{Decimal(str(avg_m)):.2f}%" if avg_m is not None else "N/A",
         },
+        "unit_summaries": unit_summaries,
         "pending_incoming": pending_incoming,
         "recent_runs": recent_runs,
         "custody_batches": custody_batches,
@@ -420,12 +537,23 @@ def get_quality_dashboard_data(user_id: int) -> dict[str, Any]:
 
     pending_batches = fetch_all(
         """
-        SELECT hb.batch_code, h.herb_name, h.botanical_name, hb.remaining_quantity, hb.unit, hb.updated_at
+        SELECT
+            hb.batch_code,
+            h.herb_name,
+            h.botanical_name,
+            hb.remaining_quantity,
+            hb.unit,
+            hb.updated_at,
+            u_cust.full_name AS custodian_name,
+            pr.process_type,
+            pr.yield_pct
         FROM herb_batches hb
         JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u_cust ON u_cust.user_id = hb.current_custodian_id
+        LEFT JOIN processing_records pr ON pr.batch_id = hb.batch_id
         WHERE hb.batch_status = 'qa_pending'
         ORDER BY hb.updated_at ASC
-        LIMIT 6
+        LIMIT 8
         """,
     )
 
@@ -661,6 +789,53 @@ def get_admin_dashboard_data() -> dict[str, Any]:
         """
     )
 
+    proc_summary = fetch_one(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM processing_records) AS total_processing,
+            (SELECT COUNT(DISTINCT batch_id) FROM processing_records) AS processed_batches_count,
+            (SELECT COUNT(*) FROM herb_batches WHERE batch_status = 'qa_pending') AS qa_pending_count
+        """
+    ) or {}
+
+    proc_stock_units = fetch_all(
+        """
+        SELECT unit, COALESCE(SUM(remaining_quantity), 0) AS qty
+        FROM herb_batches
+        WHERE processed_quantity > 0
+          AND remaining_quantity > 0
+        GROUP BY unit
+        ORDER BY FIELD(unit, 'kg', 'g', 'ton')
+        """
+    )
+    processed_stock_summary = (
+        " | ".join(f"{_fmt_decimal(r['qty'])} {r['unit']}" for r in proc_stock_units)
+        if proc_stock_units
+        else "0.000 kg"
+    )
+
+    recent_processing = fetch_all(
+        """
+        SELECT
+            pr.processing_id,
+            pr.process_type,
+            pr.input_quantity,
+            pr.output_quantity,
+            pr.yield_pct,
+            pr.unit,
+            pr.processed_at,
+            hb.batch_code,
+            h.herb_name,
+            u_p.full_name AS processor_name
+        FROM processing_records pr
+        JOIN herb_batches hb ON hb.batch_id = pr.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u_p ON u_p.user_id = pr.processor_id
+        ORDER BY pr.processed_at DESC, pr.processing_id DESC
+        LIMIT 6
+        """
+    )
+
     return {
         "kpis": {
             "total_users": int(user_stats.get("total_users") or 0),
@@ -679,12 +854,17 @@ def get_admin_dashboard_data() -> dict[str, Any]:
             "received_transfers": int(custody_summary.get("received_count") or 0),
             "disputed_transfers": int(custody_summary.get("disputed_count") or 0),
             "cancelled_transfers": int(custody_summary.get("cancelled_count") or 0),
+            "total_processing": int(proc_summary.get("total_processing") or 0),
+            "processed_batches_count": int(proc_summary.get("processed_batches_count") or 0),
+            "qa_pending_count": int(proc_summary.get("qa_pending_count") or 0),
+            "processed_stock_summary": processed_stock_summary,
         },
         "pending_users_list": pending_users_list,
         "recent_audits": recent_audits,
         "recent_btx": recent_btx,
         "recent_batches": recent_batches,
         "recent_transfers": recent_transfers,
+        "recent_processing": recent_processing,
         "db_health": check_db_health(),
         "chain_health": check_blockchain_health(),
     }

@@ -809,9 +809,12 @@ def get_collector_batch_detail(batch_code: str, viewer_user_id: int, viewer_role
     )
 
     planned_stages = [
-        ("Processing & Laboratory QA Inspection", "Planned for Days 12–13"),
         ("On-Chain Contract Anchoring & Manufacturing", "Planned for Days 14–16"),
     ]
+    if batch["batch_status"] != "qa_pending":
+        planned_stages.insert(0, ("Processing & Laboratory QA Inspection", "Planned for Days 12–13"))
+    else:
+        planned_stages.insert(0, ("Laboratory QA Verdict", "Scheduled for Day 13"))
     if not transfers:
         planned_stages.insert(0, ("Custody Handoff & Transport", "Ready to Initiate (Day 11)"))
 

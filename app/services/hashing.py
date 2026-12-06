@@ -15,6 +15,9 @@ COLLECTION_EVENT_TYPE = "BATCH_REGISTERED"
 TRANSFER_SCHEMA_VERSION = "1.0"
 TRANSFER_EVENT_TYPE = "CUSTODY_TRANSFERRED"
 
+PROCESSING_SCHEMA_VERSION = "1.0"
+PROCESSING_EVENT_TYPE = "PROCESSING_RECORDED"
+
 
 def format_utc_iso_z(dt: datetime) -> str:
     """Normalize a naive-UTC or tz-aware datetime to 'YYYY-MM-DDTHH:MM:SSZ'."""
@@ -268,6 +271,124 @@ def verify_persisted_transfer_hash(
         dispatch_time=transfer_row["dispatch_time"],
         received_time=transfer_row["received_time"],
         remarks=transfer_row.get("remarks"),
+        schema_version=version,
+    )
+    return recomputed == stored, recomputed, canonical_str
+
+
+def build_canonical_processing_payload(
+    *,
+    event_uuid: str,
+    batch_code: str,
+    processing_id: int,
+    processor_id: int,
+    process_type: str,
+    facility_location: str,
+    started_at: datetime,
+    processed_at: datetime,
+    input_quantity: Decimal | str | int,
+    output_quantity: Decimal | str | int,
+    weight_reduction: Decimal | str | int,
+    yield_pct: Decimal | str | int,
+    unit: str,
+    moisture_before_pct: Decimal | str | None = None,
+    moisture_after_pct: Decimal | str | None = None,
+    loss_reason: str | None = None,
+    equipment_notes: str | None = None,
+    notes: str | None = None,
+    photo_sha256: str | None = None,
+    schema_version: str = PROCESSING_SCHEMA_VERSION,
+) -> dict[str, Any]:
+    """Construct immutable canonical payload for a completed Day 12 processing operation (v1.0)."""
+    if schema_version != PROCESSING_SCHEMA_VERSION:
+        raise ValueError(f"Unsupported canonical processing schema version: {schema_version}")
+
+    completed_z = format_utc_iso_z(processed_at)
+    started_z = format_utc_iso_z(started_at)
+
+    payload: dict[str, Any] = {
+        "processing_id": int(processing_id),
+        "processor_id": int(processor_id),
+        "process_type": process_type.strip(),
+        "facility_location": facility_location.strip(),
+        "started_at_utc": started_z,
+        "completed_at_utc": completed_z,
+        "input_quantity": format_fixed_decimal(input_quantity, 3),
+        "output_quantity": format_fixed_decimal(output_quantity, 3),
+        "weight_reduction": format_fixed_decimal(weight_reduction, 3),
+        "yield_pct": format_fixed_decimal(yield_pct, 2),
+        "unit": unit.strip(),
+        "moisture_before_pct": (
+            format_fixed_decimal(moisture_before_pct, 2)
+            if moisture_before_pct is not None
+            else None
+        ),
+        "moisture_after_pct": (
+            format_fixed_decimal(moisture_after_pct, 2)
+            if moisture_after_pct is not None
+            else None
+        ),
+        "loss_reason": (loss_reason or "").strip() or None,
+        "equipment_notes": (equipment_notes or "").strip() or None,
+        "notes": (notes or "").strip() or None,
+        "photo_sha256": photo_sha256.strip().lower() if photo_sha256 else None,
+    }
+
+    return {
+        "schema_version": schema_version,
+        "event_type": PROCESSING_EVENT_TYPE,
+        "event_uuid": str(event_uuid).strip().lower(),
+        "batch_code": batch_code.strip(),
+        "actor_id": int(processor_id),
+        "timestamp_utc": completed_z,
+        "payload": payload,
+    }
+
+
+def hash_processing_event(**kwargs: Any) -> tuple[str, str]:
+    """Return (canonical_json_str, sha256_64char_hex) for a botanical processing event."""
+    payload = build_canonical_processing_payload(**kwargs)
+    canonical_str = canonicalize_json(payload)
+    digest_hex = compute_sha256_hex(canonical_str.encode("utf-8"))
+    return canonical_str, digest_hex
+
+
+def verify_persisted_processing_hash(
+    *,
+    batch_code: str,
+    processing_row: dict[str, Any],
+) -> tuple[bool, str, str]:
+    """Reconstruct canonical JSON from persisted `processing_records` row and compare SHA-256."""
+    stored = (processing_row.get("record_hash") or "").strip().lower()
+    if (
+        not stored
+        or not processing_row.get("event_uuid")
+        or processing_row.get("started_at") is None
+        or processing_row.get("processed_at") is None
+    ):
+        return False, "", ""
+
+    version = str(processing_row.get("hash_schema_version") or PROCESSING_SCHEMA_VERSION)
+    canonical_str, recomputed = hash_processing_event(
+        event_uuid=processing_row["event_uuid"],
+        batch_code=batch_code,
+        processing_id=processing_row["processing_id"],
+        processor_id=processing_row["processor_id"],
+        process_type=processing_row["process_type"],
+        facility_location=processing_row["facility_location"],
+        started_at=processing_row["started_at"],
+        processed_at=processing_row["processed_at"],
+        input_quantity=processing_row["input_quantity"],
+        output_quantity=processing_row["output_quantity"],
+        weight_reduction=processing_row["weight_reduction"],
+        yield_pct=processing_row["yield_pct"],
+        unit=processing_row["unit"],
+        moisture_before_pct=processing_row.get("moisture_before_pct"),
+        moisture_after_pct=processing_row.get("moisture_after_pct"),
+        loss_reason=processing_row.get("loss_reason"),
+        equipment_notes=processing_row.get("equipment_notes"),
+        notes=processing_row.get("notes"),
+        photo_sha256=processing_row.get("photo_sha256"),
         schema_version=version,
     )
     return recomputed == stored, recomputed, canonical_str

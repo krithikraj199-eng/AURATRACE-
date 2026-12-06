@@ -18,6 +18,7 @@ from app.routes.custody import custody_bp
 from app.routes.dashboard import dashboard_bp
 from app.routes.farmer import farmer_bp
 from app.routes.main import main_bp
+from app.routes.processor import processor_bp
 
 csrf = CSRFProtect()
 
@@ -35,6 +36,7 @@ def create_app(config_class=Config):
     app.register_blueprint(admin_bp)
     app.register_blueprint(farmer_bp)
     app.register_blueprint(custody_bp)
+    app.register_blueprint(processor_bp)
 
     @app.before_request
     def load_logged_in_user():

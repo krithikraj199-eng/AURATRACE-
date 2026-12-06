@@ -1,0 +1,143 @@
+{% extends "processor/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, batch_status_pill %}
+
+{% block title %}Received Batches — AURA TRACE{% endblock %}
+{% block processor_heading %}Received Facility Batches{% endblock %}
+{% block processor_subheading %}Accepted herb shipments held in your processing facility custody and processing eligibility.{% endblock %}
+
+{% block processor_main %}
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Batches in Facility Custody</h2>
+      <span class="small text-muted">{{ listing.total_items }} matching batch(es)</span>
+    </div>
+    <a href="{{ url_for('processor.new_processing') }}" class="btn btn-aura-primary btn-sm">
+      + Record Processing Run
+    </a>
+  </div>
+
+  <!-- Search / Filter / Sort Toolbar -->
+  <div class="p-3 border-bottom bg-light">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label for="batchSearch" class="form-label small fw-semibold mb-1">Search Code or Herb</label>
+        <input
+          type="text"
+          id="batchSearch"
+          name="search"
+          class="form-control form-control-sm"
+          placeholder="e.g. AURA-2026, Ashwagandha"
+          value="{{ search }}"
+        >
+      </div>
+      <div class="col-md-3">
+        <label for="eligibilityFilter" class="form-label small fw-semibold mb-1">Eligibility</label>
+        <select id="eligibilityFilter" name="eligibility" class="form-select form-select-sm">
+          <option value="all" {% if eligibility_filter == 'all' %}selected{% endif %}>All Held Batches</option>
+          <option value="eligible" {% if eligibility_filter == 'eligible' %}selected{% endif %}>Ready to Process</option>
+          <option value="processed" {% if eligibility_filter == 'processed' %}selected{% endif %}>Already Processed</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label for="sortBySelect" class="form-label small fw-semibold mb-1">Sort By</label>
+        <select id="sortBySelect" name="sort_by" class="form-select form-select-sm">
+          <option value="received_at" {% if sort_by == 'received_at' %}selected{% endif %}>Received Date</option>
+          <option value="batch_code" {% if sort_by == 'batch_code' %}selected{% endif %}>Batch Code</option>
+          <option value="herb_name" {% if sort_by == 'herb_name' %}selected{% endif %}>Herb Name</option>
+          <option value="quantity" {% if sort_by == 'quantity' %}selected{% endif %}>Available Stock</option>
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-aura-primary btn-sm flex-grow-1">Apply</button>
+        <a href="{{ url_for('processor.received_batches') }}" class="btn btn-aura-outline-dark btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  {% if listing.batches %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col">Batch Code</th>
+            <th scope="col">Herb Species</th>
+            <th scope="col">Received Date</th>
+            <th scope="col">Stock (Avail / Orig)</th>
+            <th scope="col">Previous Custodian</th>
+            <th scope="col">Status</th>
+            <th scope="col">Eligibility</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in listing.batches %}
+          <tr>
+            <td><code>{{ b.batch_code }}</code></td>
+            <td>
+              <strong>{{ b.herb_name }}</strong>
+              <span class="d-block small fst-italic text-muted">{{ b.botanical_name }}</span>
+            </td>
+            <td class="small text-nowrap">{{ b.received_at or 'Not accepted' }}</td>
+            <td class="text-nowrap">
+              <strong>{{ b.remaining_quantity }} {{ b.unit }}</strong>
+              <span class="d-block small text-muted">Orig: {{ b.original_quantity }} {{ b.unit }}</span>
+            </td>
+            <td class="small">{{ b.previous_custodian or 'Unknown' }}</td>
+            <td>{{ batch_status_pill(b.batch_status) }}</td>
+            <td class="small">
+              {% if b.is_eligible_for_processing %}
+                <span class="aura-status aura-status-success">Ready to Process</span>
+              {% elif b.processing_id %}
+                <span class="aura-status aura-status-info">Processed (#{{ b.processing_id }})</span>
+              {% elif b.has_open_transfer %}
+                <span class="aura-status aura-status-warning">Open Transfer</span>
+              {% else %}
+                <span class="aura-status aura-status-suspended">Ineligible</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if b.is_eligible_for_processing %}
+                <a href="{{ url_for('processor.new_processing', batch_code=b.batch_code) }}" class="btn btn-aura-primary btn-sm text-nowrap">
+                  Process Batch
+                </a>
+              {% elif b.processing_id %}
+                <a href="{{ url_for('processor.processing_detail', record_id=b.processing_id) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">
+                  View Log
+                </a>
+              {% else %}
+                <span class="small text-muted">Unavailable</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if listing.total_pages > 1 %}
+    <nav class="p-3 border-top d-flex justify-content-between align-items-center" aria-label="Received batches pagination">
+      <span class="small text-muted">Page {{ listing.page }} of {{ listing.total_pages }}</span>
+      <ul class="pagination pagination-sm mb-0">
+        {% if listing.page > 1 %}
+        <li class="page-item">
+          <a class="page-link" href="{{ url_for('processor.received_batches', page=listing.page - 1, search=search, eligibility=eligibility_filter, sort_by=sort_by, sort_dir=sort_dir) }}">Previous</a>
+        </li>
+        {% endif %}
+        {% if listing.page < listing.total_pages %}
+        <li class="page-item">
+          <a class="page-link" href="{{ url_for('processor.received_batches', page=listing.page + 1, search=search, eligibility=eligibility_filter, sort_by=sort_by, sort_dir=sort_dir) }}">Next</a>
+        </li>
+        {% endif %}
+      </ul>
+    </nav>
+    {% endif %}
+  {% else %}
+    {{ empty_table_state(
+      'package',
+      'No Received Batches Found',
+      'Accept an incoming transporter delivery first before logging botanical processing.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

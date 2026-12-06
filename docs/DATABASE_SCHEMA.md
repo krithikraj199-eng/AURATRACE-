@@ -140,12 +140,13 @@ Append-only supply-chain handoff log between distinct stakeholders, extended saf
 Columns: `transfer_id`, `batch_id`, `event_uuid` (`CHAR(36)`), `from_user_id`, `to_user_id`, `transfer_stage` (`ENUM`), `transferred_quantity` (`DECIMAL(12,3)`), `unit`, `handover_region` (`VARCHAR(160)`), `transfer_latitude` (`DECIMAL(10,7)`), `transfer_longitude` (`DECIMAL(10,7)`), `location_accuracy_m` (`DECIMAL(10,2)`), `location_capture_method` (`ENUM('gps','manual')`), `location_captured_at` (`DATETIME`), `transport_vehicle`, `dispatch_time`, `received_time`, `transfer_status` (`ENUM('initiated','in_transit','received','disputed','cancelled')`), `remarks`, `decision_reason`, `decided_by`, `decided_at`, `record_hash`, `hash_schema_version` (`VARCHAR(16)`), `created_at`, `updated_at`.
 
 ### 6. `processing_records`
-Records cleaning, drying, grading, powdering, extraction, and packaging operations.
+Records cleaning, drying, sorting, grading, cutting, grinding, powdering, extraction, packaging, and other botanical processing operations, extended safely in Migration `006_processing_governance.sql` with `event_uuid`, yield/reduction accounting, optional pre/post moisture, start timestamp, EXIF-stripped photo SHA-256 references, and canonical `hash_schema_version`.
 - **Primary Key:** `processing_id`
+- **Unique Key:** `uq_processing_event_uuid` (`event_uuid`)
 - **Foreign Keys:** `batch_id -> herb_batches(batch_id)`, `processor_id -> users(user_id)`
-- **Checks:** `input_quantity > 0`, `output_quantity > 0 AND output_quantity <= input_quantity`, `moisture_after_pct` in `[0, 100]`
+- **Checks:** `input_quantity > 0`, `output_quantity > 0 AND output_quantity <= input_quantity`, `weight_reduction >= 0`, `yield_pct > 0 AND yield_pct <= 100`, `moisture_before_pct` and `moisture_after_pct` in `[0, 100]`
 
-Columns: `processing_id`, `batch_id`, `processor_id`, `process_type` (`ENUM`), `input_quantity` (`DECIMAL(12,3)`), `output_quantity` (`DECIMAL(12,3)`), `unit`, `moisture_after_pct` (`DECIMAL(5,2)`), `facility_location`, `processed_at`, `notes`, `record_hash`, `created_at`, `updated_at`.
+Columns: `processing_id`, `batch_id`, `event_uuid` (`CHAR(36)`), `processor_id`, `process_type` (`ENUM('cleaning','drying','sorting','grading','cutting','grinding','powdering','extraction','packaging','other')`), `input_quantity` (`DECIMAL(12,3)`), `output_quantity` (`DECIMAL(12,3)`), `weight_reduction` (`DECIMAL(12,3)`), `yield_pct` (`DECIMAL(6,2)`), `unit`, `moisture_before_pct` (`DECIMAL(5,2)`), `moisture_after_pct` (`DECIMAL(5,2)`), `facility_location`, `loss_reason`, `equipment_notes`, `started_at`, `processed_at`, `notes`, `photo_path`, `photo_sha256` (`CHAR(64)`), `record_hash`, `hash_schema_version` (`VARCHAR(16)`), `created_at`, `updated_at`.
 
 ### 7. `quality_reports`
 Laboratory inspection and contaminant test records.

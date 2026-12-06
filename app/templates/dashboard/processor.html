@@ -3,36 +3,41 @@
 
 {% block dashboard_upcoming %}
 <div class="d-grid gap-2 mb-2">
-  <a href="{{ url_for('custody.incoming_transfers') }}" class="btn btn-aura-primary btn-sm">
+  <a href="{{ url_for('custody.incoming_transfers') }}" class="btn btn-aura-outline-dark btn-sm">
     Incoming Receipts ({{ data.kpis.pending_incoming_count }})
+  </a>
+  <a href="{{ url_for('processor.received_batches') }}" class="btn btn-aura-outline-dark btn-sm">
+    Received Batches ({{ data.kpis.eligible_batches_count }} Ready)
+  </a>
+  <a href="{{ url_for('processor.new_processing') }}" class="btn btn-aura-primary btn-sm">
+    + Record Processing Run
+  </a>
+  <a href="{{ url_for('processor.processing_history') }}" class="btn btn-aura-outline-dark btn-sm">
+    Processing History ({{ data.kpis.total_runs }})
   </a>
   <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">
     Custody Transfer History
   </a>
 </div>
 <div class="aura-action-tile">
-  <strong class="d-block">Log Drying / Extraction</strong>
-  <span class="text-muted">Scheduled for Days 12&ndash;13</span>
-</div>
-<div class="aura-action-tile">
-  <strong class="d-block">Submit Batch for QA</strong>
-  <span class="text-muted">Scheduled for Days 12&ndash;13</span>
+  <strong class="d-block">Laboratory QA Inspection</strong>
+  <span class="text-muted">Scheduled for Day 13 ({{ data.kpis.qa_pending_count }} queued)</span>
 </div>
 {% endblock %}
 
 {% block dashboard_main %}
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-xl-3">
-    {{ kpi_card('package', 'Batches in Custody', data.kpis.custody_batches_count, 'Incoming pending: ' ~ data.kpis.pending_incoming_count) }}
+    {{ kpi_card('package', 'Batches in Custody', data.kpis.custody_batches_count, 'Ready to process: ' ~ data.kpis.eligible_batches_count ~ ' | QA queued: ' ~ data.kpis.qa_pending_count) }}
   </div>
   <div class="col-sm-6 col-xl-3">
-    {{ kpi_card('settings', 'Processing Runs', data.kpis.total_runs, 'Recorded operations') }}
+    {{ kpi_card('settings', 'Processing Runs', data.kpis.total_runs, 'Weighted yield: ' ~ data.kpis.weighted_yield_display) }}
   </div>
   <div class="col-sm-6 col-xl-3">
-    {{ kpi_card('scale', 'Input / Output Yield', data.kpis.total_input_qty ~ ' / ' ~ data.kpis.total_output_qty, 'Cumulative kg/unit logs') }}
+    {{ kpi_card('scale', 'Input / Output Yield', data.kpis.input_summary ~ ' / ' ~ data.kpis.output_summary, 'Reduction: ' ~ data.kpis.reduction_summary) }}
   </div>
   <div class="col-sm-6 col-xl-3">
-    {{ kpi_card('droplets', 'Avg Post Moisture', data.kpis.avg_moisture, 'Across logged runs') }}
+    {{ kpi_card('droplets', 'Avg Post Moisture', data.kpis.avg_moisture, 'Incoming pending: ' ~ data.kpis.pending_incoming_count) }}
   </div>
 </div>
 
@@ -97,9 +102,13 @@
   <div class="aura-dash-panel-header">
     <div>
       <h2 class="h5 fw-bold mb-0">Recent Processing Records</h2>
-      <span class="small text-muted">Cleaning, drying, grading, powdering, and extraction events</span>
+      <span class="small text-muted">Cleaning, drying, grinding, powdering, and extraction events</span>
     </div>
-    <span class="aura-status aura-status-info">{{ data.recent_runs|length }} shown</span>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="aura-status aura-status-info">{{ data.recent_runs|length }} shown</span>
+      <a href="{{ url_for('processor.new_processing') }}" class="btn btn-aura-primary btn-sm">Record Processing</a>
+      <a href="{{ url_for('processor.processing_history') }}" class="btn btn-aura-outline-dark btn-sm">View All</a>
+    </div>
   </div>
 
   {% if data.recent_runs %}
@@ -111,8 +120,9 @@
             <th scope="col">Herb</th>
             <th scope="col">Process</th>
             <th scope="col">Input &rarr; Output</th>
-            <th scope="col">Moisture</th>
+            <th scope="col">Yield / Moisture</th>
             <th scope="col">Facility</th>
+            <th scope="col">Details</th>
           </tr>
         </thead>
         <tbody>
@@ -121,9 +131,17 @@
             <td><code>{{ row.batch_code }}</code></td>
             <td>{{ row.herb_name }}</td>
             <td>{{ row.process_type|title }}</td>
-            <td>{{ row.input_quantity }} &rarr; {{ row.output_quantity }} {{ row.unit }}</td>
-            <td>{{ row.moisture_after_pct ~ '%' if row.moisture_after_pct is not none else 'N/A' }}</td>
-            <td>{{ row.facility_location }}</td>
+            <td class="text-nowrap">{{ row.input_quantity }} &rarr; {{ row.output_quantity }} {{ row.unit }}</td>
+            <td class="small">
+              <strong>{{ row.yield_pct ~ '%' if row.yield_pct is not none else 'N/A' }}</strong>
+              <span class="d-block text-muted">Moisture: {{ row.moisture_after_pct ~ '%' if row.moisture_after_pct is not none else 'N/A' }}</span>
+            </td>
+            <td class="small">{{ row.facility_location }}</td>
+            <td>
+              <a href="{{ url_for('processor.processing_detail', record_id=row.processing_id) }}" class="btn btn-aura-outline-dark btn-sm">
+                View
+              </a>
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -140,8 +158,11 @@
 
 <div class="aura-dash-panel">
   <div class="aura-dash-panel-header">
-    <h2 class="h5 fw-bold mb-0">Batches Currently in Facility Custody</h2>
-    <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">Custody History</a>
+    <div>
+      <h2 class="h5 fw-bold mb-0">Batches Currently in Facility Custody</h2>
+      <span class="small text-muted">Available processed stock &amp; unprocessed received lots</span>
+    </div>
+    <a href="{{ url_for('processor.received_batches') }}" class="btn btn-aura-outline-dark btn-sm">Received Directory</a>
   </div>
   {% if data.custody_batches %}
     <div class="table-responsive">
@@ -153,6 +174,7 @@
             <th scope="col">Origin Collector</th>
             <th scope="col">Original / Processed / Remaining</th>
             <th scope="col">Status</th>
+            <th scope="col">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -161,8 +183,21 @@
             <td><code>{{ b.batch_code }}</code></td>
             <td>{{ b.herb_name }}</td>
             <td class="small">{{ b.collector_name }}</td>
-            <td>{{ b.original_quantity }} / {{ b.processed_quantity }} / {{ b.remaining_quantity }} {{ b.unit }}</td>
+            <td class="text-nowrap">{{ b.original_quantity }} / {{ b.processed_quantity }} / <strong>{{ b.remaining_quantity }}</strong> {{ b.unit }}</td>
             <td>{{ batch_status_pill(b.batch_status) }}</td>
+            <td>
+              {% if b.is_eligible_for_processing %}
+                <a href="{{ url_for('processor.new_processing', batch_code=b.batch_code) }}" class="btn btn-aura-primary btn-sm text-nowrap">
+                  Process Batch
+                </a>
+              {% elif b.processing_id %}
+                <a href="{{ url_for('processor.processing_detail', record_id=b.processing_id) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">
+                  View Log
+                </a>
+              {% else %}
+                <span class="small text-muted">&mdash;</span>
+              {% endif %}
+            </td>
           </tr>
           {% endfor %}
         </tbody>

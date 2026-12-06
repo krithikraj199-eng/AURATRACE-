@@ -976,6 +976,48 @@ def build_batch_custody_timeline(batch: dict[str, Any], collection: dict[str, An
                 }
             )
 
+    proc_records = fetch_all(
+        """
+        SELECT pr.*, u_p.full_name AS processor_name, bt.tx_status AS blockchain_status
+        FROM processing_records pr
+        JOIN users u_p ON u_p.user_id = pr.processor_id
+        LEFT JOIN blockchain_transactions bt
+               ON bt.entity_type = 'processing_record'
+              AND bt.entity_id = pr.processing_id
+        WHERE pr.batch_id = %s
+        ORDER BY pr.processed_at ASC, pr.processing_id ASC
+        """,
+        (batch["batch_id"],),
+    )
+    for pr in proc_records:
+        yield_txt = f" ({pr['yield_pct']}% yield)" if pr.get("yield_pct") is not None else ""
+        timeline.append(
+            {
+                "stage": f"Processing #{pr['processing_id']} Completed ({pr['process_type'].title()})",
+                "status": "completed",
+                "timestamp": pr["processed_at"],
+                "details": (
+                    f"{pr['processor_name']} processed {pr['input_quantity']} {pr['unit']} -> "
+                    f"{pr['output_quantity']} {pr['unit']}{yield_txt} at {pr['facility_location']}. "
+                    f"Pending SHA-256 blockchain anchor ({pr.get('blockchain_status') or 'pending'})."
+                ),
+            }
+        )
+
+    batch_state_row = fetch_one(
+        "SELECT batch_status, updated_at FROM herb_batches WHERE batch_id = %s",
+        (batch["batch_id"],),
+    )
+    if batch_state_row and batch_state_row["batch_status"] == "qa_pending":
+        timeline.append(
+            {
+                "stage": "Quality Inspection Pending",
+                "status": "qa_pending",
+                "timestamp": batch_state_row["updated_at"],
+                "details": "Batch is queued in Quality Inspector dashboard awaiting Day 13 laboratory inspection.",
+            }
+        )
+
     return timeline, transfers
 
 

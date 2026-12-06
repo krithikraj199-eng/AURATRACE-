@@ -14,6 +14,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 UPLOADS_ROOT = BASE_DIR / "uploads"
 COLLECTIONS_DIR = UPLOADS_ROOT / "collections"
+PROCESSING_DIR = UPLOADS_ROOT / "processing"
+ALLOWED_UPLOAD_SUBDIRS = ("collections", "processing")
 
 MAX_PHOTO_BYTES = 5 * 1024 * 1024  # 5 MiB
 MAX_IMAGE_WIDTH = 6000
@@ -26,7 +28,7 @@ ALLOWED_PIL_FORMATS = {
     "PNG": ("png", "image/png"),
 }
 
-SAFE_PHOTO_REF_RE = re.compile(r"^collections/[a-f0-9]{32}\.(jpg|png)$")
+SAFE_PHOTO_REF_RE = re.compile(r"^(collections|processing)/[a-f0-9]{32}\.(jpg|png)$")
 
 
 class UploadValidationError(Exception):
@@ -48,8 +50,10 @@ class PreparedPhoto:
     mime_type: str
 
 
-def sanitize_and_prepare_photo(file_storage) -> PreparedPhoto | None:
+def sanitize_and_prepare_photo(file_storage, *, subdir: str = "collections") -> PreparedPhoto | None:
     """Validate real image bytes, strip EXIF/GPS metadata, and compute SHA-256."""
+    if subdir not in ALLOWED_UPLOAD_SUBDIRS:
+        raise UploadValidationError("Unsupported private upload bucket.", 400)
     if file_storage is None or not getattr(file_storage, "filename", ""):
         return None
 
@@ -110,7 +114,7 @@ def sanitize_and_prepare_photo(file_storage) -> PreparedPhoto | None:
     finally:
         Image.MAX_IMAGE_PIXELS = previous_max
 
-    safe_rel = f"collections/{uuid.uuid4().hex}.{ext}"
+    safe_rel = f"{subdir}/{uuid.uuid4().hex}.{ext}"
     digest_hex = hashlib.sha256(clean_bytes).hexdigest()
     return PreparedPhoto(
         relative_path=safe_rel,
@@ -121,14 +125,18 @@ def sanitize_and_prepare_photo(file_storage) -> PreparedPhoto | None:
 
 
 def resolve_safe_photo_path(relative_path: str | None) -> Path | None:
-    """Resolve a stored relative upload path inside `uploads/collections/`, blocking traversal."""
+    """Resolve a stored relative upload path inside `uploads/{collections,processing}/`, blocking traversal."""
     if not relative_path or not SAFE_PHOTO_REF_RE.match(relative_path):
         return None
+    bucket = relative_path.split("/", 1)[0]
+    if bucket not in ALLOWED_UPLOAD_SUBDIRS:
+        return None
     UPLOADS_ROOT.mkdir(parents=True, exist_ok=True)
-    COLLECTIONS_DIR.mkdir(parents=True, exist_ok=True)
+    bucket_root = (UPLOADS_ROOT / bucket)
+    bucket_root.mkdir(parents=True, exist_ok=True)
     candidate = (UPLOADS_ROOT / relative_path).resolve()
-    collections_root = COLLECTIONS_DIR.resolve()
-    if not candidate.is_relative_to(collections_root):
+    resolved_bucket_root = bucket_root.resolve()
+    if not candidate.is_relative_to(resolved_bucket_root):
         return None
     return candidate
 

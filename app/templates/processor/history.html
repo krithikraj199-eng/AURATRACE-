@@ -1,0 +1,130 @@
+{% extends "processor/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, batch_status_pill, tx_status_pill %}
+
+{% block title %}Processing History — AURA TRACE{% endblock %}
+{% block processor_heading %}Botanical Processing History{% endblock %}
+{% block processor_subheading %}Immutable facility processing records, yield percentages, and pending blockchain anchor state.{% endblock %}
+
+{% block processor_main %}
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Completed Processing Records</h2>
+      <span class="small text-muted">{{ listing.total_items }} record(s) found</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      {% if current_user.role == 'administrator' %}
+        <span class="aura-status aura-status-info">Read-Only Oversight</span>
+      {% else %}
+        <a href="{{ url_for('processor.new_processing') }}" class="btn btn-aura-primary btn-sm">+ Record Processing</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Search & Method Filter Toolbar -->
+  <div class="p-3 border-bottom bg-light">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label for="procSearch" class="form-label small fw-semibold mb-1">Search Batch Code, Herb, or Facility</label>
+        <input
+          type="text"
+          id="procSearch"
+          name="search"
+          class="form-control form-control-sm"
+          placeholder="e.g. AURA-2026, Ashwagandha, Kochi"
+          value="{{ search }}"
+        >
+      </div>
+      <div class="col-md-4">
+        <label for="processTypeFilter" class="form-label small fw-semibold mb-1">Processing Method</label>
+        <select id="processTypeFilter" name="process_type" class="form-select form-select-sm">
+          <option value="">All Methods</option>
+          {% for pt in allowed_process_types %}
+          <option value="{{ pt }}" {% if process_type == pt %}selected{% endif %}>
+            {{ process_type_labels.get(pt, pt|title) }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-aura-primary btn-sm flex-grow-1">Apply</button>
+        <a href="{{ url_for('processor.processing_history') }}" class="btn btn-aura-outline-dark btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  {% if listing.records %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col">Ref</th>
+            <th scope="col">Batch &amp; Herb</th>
+            <th scope="col">Method</th>
+            <th scope="col">Input &rarr; Output</th>
+            <th scope="col">Yield</th>
+            <th scope="col">Completed</th>
+            <th scope="col">Processor</th>
+            <th scope="col">Status</th>
+            <th scope="col">Anchor</th>
+            <th scope="col">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in listing.records %}
+          <tr>
+            <td><code>#{{ r.processing_id }}</code></td>
+            <td>
+              <code>{{ r.batch_code }}</code>
+              <span class="d-block small fw-semibold">{{ r.herb_name }}</span>
+            </td>
+            <td class="small">{{ r.process_type|title }}</td>
+            <td class="text-nowrap small">{{ r.input_quantity }} &rarr; <strong>{{ r.output_quantity }}</strong> {{ r.unit }}</td>
+            <td class="small fw-semibold">
+              {% if r.yield_pct is not none %}
+                {{ r.yield_pct }}%
+              {% else %}
+                N/A
+              {% endif %}
+            </td>
+            <td class="small text-nowrap">{{ r.processed_at }}</td>
+            <td class="small">{{ r.processor_name }}</td>
+            <td>{{ batch_status_pill(r.batch_status) }}</td>
+            <td>{{ tx_status_pill(r.blockchain_status) }}</td>
+            <td>
+              <a href="{{ url_for('processor.processing_detail', record_id=r.processing_id) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">
+                View
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if listing.total_pages > 1 %}
+    <nav class="p-3 border-top d-flex justify-content-between align-items-center" aria-label="Processing pagination">
+      <span class="small text-muted">Page {{ listing.page }} of {{ listing.total_pages }}</span>
+      <ul class="pagination pagination-sm mb-0">
+        {% if listing.page > 1 %}
+        <li class="page-item">
+          <a class="page-link" href="{{ url_for('processor.processing_history', page=listing.page - 1, search=search, process_type=process_type) }}">Previous</a>
+        </li>
+        {% endif %}
+        {% if listing.page < listing.total_pages %}
+        <li class="page-item">
+          <a class="page-link" href="{{ url_for('processor.processing_history', page=listing.page + 1, search=search, process_type=process_type) }}">Next</a>
+        </li>
+        {% endif %}
+      </ul>
+    </nav>
+    {% endif %}
+  {% else %}
+    {{ empty_table_state(
+      'settings',
+      'No Processing Records Found',
+      'Completed cleaning, drying, grinding, or extraction logs will appear here once submitted.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

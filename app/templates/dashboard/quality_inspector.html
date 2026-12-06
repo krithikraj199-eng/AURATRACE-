@@ -44,7 +44,9 @@
           <tr>
             <th scope="col">Batch Code</th>
             <th scope="col">Herb Species</th>
+            <th scope="col">Processing Method &amp; Yield</th>
             <th scope="col">Available Stock</th>
+            <th scope="col">Current Custodian</th>
             <th scope="col">Updated</th>
           </tr>
         </thead>
@@ -56,8 +58,17 @@
               <strong>{{ b.herb_name }}</strong>
               <span class="d-block small fst-italic text-muted">{{ b.botanical_name }}</span>
             </td>
+            <td class="small">
+              {% if b.process_type %}
+                {{ b.process_type|title }}
+                {% if b.yield_pct is not none %}({{ b.yield_pct }}% yield){% endif %}
+              {% else %}
+                <span class="text-muted">Pre-Day 12 seed / Pending</span>
+              {% endif %}
+            </td>
             <td>{{ b.remaining_quantity }} {{ b.unit }}</td>
-            <td>{{ b.updated_at }}</td>
+            <td class="small">{{ b.custodian_name }}</td>
+            <td class="small text-nowrap">{{ b.updated_at }}</td>
           </tr>
           {% endfor %}
         </tbody>

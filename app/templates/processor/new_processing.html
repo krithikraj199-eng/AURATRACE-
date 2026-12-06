@@ -1,0 +1,448 @@
+{% extends "processor/layout.html" %}
+
+{% block title %}Record Processing — AURA TRACE{% endblock %}
+{% block processor_heading %}Record Botanical Processing{% endblock %}
+{% block processor_subheading %}Log whole-batch cleaning, drying, powdering, or extraction with authoritative Decimal yield accounting.{% endblock %}
+
+{% block processor_main %}
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Botanical Processing Registration Form</h2>
+      <span class="small text-muted">Processed batches move to <code>qa_pending</code> without altering original harvested records</span>
+    </div>
+    <span class="aura-status aura-status-info">Whole-Batch Run</span>
+  </div>
+
+  <div class="p-4">
+    {% if not eligible_batches %}
+      <div class="alert alert-warning small mb-3">
+        <strong>No Eligible Received Batches Available:</strong> Only accepted, unprocessed batches in <code>in_transit</code> facility custody with positive stock can be processed.
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('custody.incoming_transfers') }}" class="btn btn-aura-primary btn-sm">Check Incoming Deliveries</a>
+        <a href="{{ url_for('processor.received_batches') }}" class="btn btn-aura-outline-dark btn-sm">View Held Batches</a>
+      </div>
+    {% else %}
+      <form
+        method="post"
+        action="{{ url_for('processor.new_processing') }}"
+        enctype="multipart/form-data"
+        id="processingForm"
+        novalidate
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="submission_token" value="{{ submission_token }}">
+
+        <!-- Section A: Batch Information -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <h3 class="h6 fw-bold mb-3">Section A &mdash; Received Batch Information</h3>
+          <div class="row g-3">
+            <div class="col-md-12">
+              <label for="batchSelect" class="form-label small fw-semibold">
+                Eligible Received Batch <span class="text-danger">*</span>
+              </label>
+              <select id="batchSelect" name="batch_id" class="form-select" required>
+                <option value="">-- Select Eligible Received Batch --</option>
+                {% for b in eligible_batches %}
+                <option
+                  value="{{ b.batch_id }}"
+                  data-code="{{ b.batch_code }}"
+                  data-herb="{{ b.herb_name }}"
+                  data-botanical="{{ b.botanical_name }}"
+                  data-qty="{{ b.remaining_quantity }}"
+                  data-unit="{{ b.unit }}"
+                  data-status="{{ b.batch_status }}"
+                  data-received="{{ b.received_at }}"
+                  {% if (form_data.get('batch_id')|string) == (b.batch_id|string) %}selected{% endif %}
+                >
+                  {{ b.batch_code }} &mdash; {{ b.herb_name }} ({{ b.botanical_name }}) &bull; {{ b.remaining_quantity }} {{ b.unit }}
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="col-sm-6 col-md-3">
+              <span class="d-block small text-muted">Selected Batch Code</span>
+              <strong id="metaBatchCode" class="small">&mdash;</strong>
+            </div>
+            <div class="col-sm-6 col-md-4">
+              <span class="d-block small text-muted">Herb &amp; Botanical Name</span>
+              <strong id="metaHerbName" class="small">&mdash;</strong>
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <span class="d-block small text-muted">Available Stock</span>
+              <strong id="metaAvailableQty" class="small">&mdash;</strong>
+            </div>
+            <div class="col-sm-6 col-md-2">
+              <span class="d-block small text-muted">Current Status</span>
+              <strong id="metaBatchStatus" class="small">&mdash;</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section B: Processing Information -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <h3 class="h6 fw-bold mb-3">Section B &mdash; Processing Method &amp; Timestamps</h3>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="processTypeSelect" class="form-label small fw-semibold">
+                Processing Method <span class="text-danger">*</span>
+              </label>
+              <select id="processTypeSelect" name="process_type" class="form-select" required>
+                <option value="">-- Select Processing Method --</option>
+                {% for pt in allowed_process_types %}
+                <option value="{{ pt }}" {% if form_data.get('process_type') == pt %}selected{% endif %}>
+                  {{ process_type_labels.get(pt, pt|title) }}
+                </option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Records the operator-declared physical operation; does not claim lab certification.</div>
+            </div>
+
+            <div class="col-md-6">
+              <label for="facilityInput" class="form-label small fw-semibold">
+                Processing Facility Name / Reference <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="facilityInput"
+                name="facility_location"
+                class="form-control"
+                maxlength="160"
+                placeholder="e.g. Kochi GMP Drying & Grinding Unit"
+                value="{{ form_data.get('facility_location', '') }}"
+                required
+              >
+            </div>
+
+            <div class="col-md-6">
+              <label for="startedAtInput" class="form-label small fw-semibold">
+                Processing Start Timestamp (UTC) <span class="text-danger">*</span>
+              </label>
+              <input
+                type="datetime-local"
+                id="startedAtInput"
+                name="started_at"
+                step="1"
+                class="form-control"
+                value="{{ form_data.get('started_at', '') }}"
+                required
+              >
+            </div>
+
+            <div class="col-md-6">
+              <label for="completedAtInput" class="form-label small fw-semibold">
+                Processing Completion Timestamp (UTC) <span class="text-danger">*</span>
+              </label>
+              <input
+                type="datetime-local"
+                id="completedAtInput"
+                name="processed_at"
+                step="1"
+                class="form-control"
+                value="{{ form_data.get('processed_at', '') }}"
+                required
+              >
+            </div>
+
+            <div class="col-12">
+              <label for="equipmentNotesInput" class="form-label small fw-semibold">
+                Equipment / Method Description (Optional)
+              </label>
+              <input
+                type="text"
+                id="equipmentNotesInput"
+                name="equipment_notes"
+                class="form-control"
+                maxlength="255"
+                placeholder="e.g. Solar tray dehydration chamber at 42 C for 14 hours"
+                value="{{ form_data.get('equipment_notes', '') }}"
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- Section C: Quantity & Live Yield Preview -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <h3 class="h6 fw-bold mb-3">Section C &mdash; Whole-Batch Quantity &amp; Yield Accounting</h3>
+          <div class="row g-3 mb-3">
+            <div class="col-sm-6 col-md-4">
+              <label for="inputQtyField" class="form-label small fw-semibold">
+                Input Quantity (Trusted Batch Stock) <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="inputQtyField"
+                name="input_quantity"
+                class="form-control bg-light"
+                value="{{ form_data.get('input_quantity', '') }}"
+                readonly
+              >
+            </div>
+
+            <div class="col-sm-6 col-md-5">
+              <label for="outputQtyField" class="form-label small fw-semibold">
+                Processed Output Quantity <span class="text-danger">*</span>
+              </label>
+              <input
+                type="number"
+                id="outputQtyField"
+                name="output_quantity"
+                class="form-control"
+                step="0.001"
+                min="0.001"
+                placeholder="e.g. 35.000"
+                value="{{ form_data.get('output_quantity', '') }}"
+                required
+              >
+            </div>
+
+            <div class="col-md-3">
+              <label for="unitField" class="form-label small fw-semibold">Unit</label>
+              <input
+                type="text"
+                id="unitField"
+                name="unit"
+                class="form-control bg-light"
+                value="{{ form_data.get('unit', '') }}"
+                readonly
+              >
+            </div>
+          </div>
+
+          <!-- Authoritative preview box (display only; server computes exact Decimal math) -->
+          <div class="p-3 rounded-3 bg-light border mb-3">
+            <div class="row g-3 text-center small">
+              <div class="col-md-4">
+                <span class="d-block text-muted">Estimated Processing Yield (%)</span>
+                <strong id="previewYieldPct" class="fs-5 text-success">&mdash;</strong>
+              </div>
+              <div class="col-md-4">
+                <span class="d-block text-muted">Estimated Weight Reduction</span>
+                <strong id="previewWeightLoss" class="fs-5">&mdash;</strong>
+              </div>
+              <div class="col-md-4">
+                <span class="d-block text-muted">Weight Reduction (%)</span>
+                <strong id="previewLossPct" class="fs-5">&mdash;</strong>
+              </div>
+            </div>
+            <div id="previewErrorMsg" class="small text-danger mt-2 text-center d-none"></div>
+          </div>
+
+          <div>
+            <label for="lossReasonInput" class="form-label small fw-semibold">
+              Reason for Material or Moisture Loss (Optional)
+            </label>
+            <input
+              type="text"
+              id="lossReasonInput"
+              name="loss_reason"
+              class="form-control"
+              maxlength="255"
+              placeholder="e.g. Natural moisture evaporation and fibrous stem trimming"
+              value="{{ form_data.get('loss_reason', '') }}"
+            >
+          </div>
+        </div>
+
+        <!-- Section D: Supporting Information -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <h3 class="h6 fw-bold mb-3">Section D &mdash; Optional Moisture, Photograph &amp; Observations</h3>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label for="moistureBeforeInput" class="form-label small fw-semibold">
+                Pre-Processing Moisture (%) (Optional)
+              </label>
+              <input
+                type="number"
+                id="moistureBeforeInput"
+                name="moisture_before_pct"
+                class="form-control"
+                step="0.01"
+                min="0"
+                max="100"
+                placeholder="Leave blank if unmeasured"
+                value="{{ form_data.get('moisture_before_pct', '') }}"
+              >
+            </div>
+
+            <div class="col-md-4">
+              <label for="moistureAfterInput" class="form-label small fw-semibold">
+                Post-Processing Moisture (%) (Optional)
+              </label>
+              <input
+                type="number"
+                id="moistureAfterInput"
+                name="moisture_after_pct"
+                class="form-control"
+                step="0.01"
+                min="0"
+                max="100"
+                placeholder="Leave blank if unmeasured"
+                value="{{ form_data.get('moisture_after_pct', '') }}"
+              >
+            </div>
+
+            <div class="col-md-4">
+              <label for="processingPhotoInput" class="form-label small fw-semibold">
+                Processing Photo Evidence (Optional JPEG/PNG)
+              </label>
+              <input
+                type="file"
+                id="processingPhotoInput"
+                name="processing_photo"
+                class="form-control"
+                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+              >
+              <div class="form-text">EXIF/GPS metadata stripped automatically before private storage.</div>
+            </div>
+
+            <div class="col-12">
+              <label for="notesInput" class="form-label small fw-semibold">
+                Processing Remarks &amp; Observations (Optional)
+              </label>
+              <textarea
+                id="notesInput"
+                name="notes"
+                class="form-control"
+                rows="2"
+                maxlength="1000"
+                placeholder="Operator observations, visual aroma/color check, bulk sack count..."
+              >{{ form_data.get('notes', '') }}</textarea>
+            </div>
+
+            <div class="col-12">
+              <div class="form-check">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="processingConfirmCheckbox"
+                  name="processing_confirmed"
+                  value="1"
+                  {% if form_data.get('processing_confirmed') %}checked{% endif %}
+                  required
+                >
+                <label class="form-check-label small fw-semibold" for="processingConfirmCheckbox">
+                  I confirm that the submitted quantities, timestamps, and optional measurements accurately represent this completed whole-batch processing run.
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <a href="{{ url_for('processor.received_batches') }}" class="btn btn-aura-outline-dark">Cancel</a>
+          <button type="submit" id="submitProcessingBtn" class="btn btn-aura-primary">
+            Submit Processing Record
+          </button>
+        </div>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const batchSelect = document.getElementById("batchSelect");
+  const inputQty = document.getElementById("inputQtyField");
+  const outputQty = document.getElementById("outputQtyField");
+  const unitField = document.getElementById("unitField");
+  const metaCode = document.getElementById("metaBatchCode");
+  const metaHerb = document.getElementById("metaHerbName");
+  const metaQty = document.getElementById("metaAvailableQty");
+  const metaStatus = document.getElementById("metaBatchStatus");
+
+  const previewYield = document.getElementById("previewYieldPct");
+  const previewLoss = document.getElementById("previewWeightLoss");
+  const previewLossPct = document.getElementById("previewLossPct");
+  const previewError = document.getElementById("previewErrorMsg");
+
+  const form = document.getElementById("processingForm");
+  const submitBtn = document.getElementById("submitProcessingBtn");
+
+  function updateYieldPreview() {
+    if (!inputQty || !outputQty || !previewYield || !previewLoss || !previewLossPct) return;
+    const inVal = parseFloat(inputQty.value);
+    const outVal = parseFloat(outputQty.value);
+    const unit = unitField ? unitField.value : "";
+
+    if (!Number.isFinite(inVal) || inVal <= 0 || !Number.isFinite(outVal)) {
+      previewYield.textContent = "—";
+      previewLoss.textContent = "—";
+      previewLossPct.textContent = "—";
+      if (previewError) previewError.classList.add("d-none");
+      return;
+    }
+
+    if (outVal <= 0 || outVal > inVal) {
+      previewYield.textContent = "Invalid";
+      previewLoss.textContent = "Invalid";
+      previewLossPct.textContent = "Invalid";
+      if (previewError) {
+        previewError.textContent =
+          outVal <= 0
+            ? "Processed output must be strictly positive."
+            : "Output quantity cannot exceed input quantity (" + inVal.toFixed(3) + " " + unit + ").";
+        previewError.classList.remove("d-none");
+      }
+      return;
+    }
+
+    if (previewError) previewError.classList.add("d-none");
+    const reduction = inVal - outVal;
+    const yieldPct = (outVal / inVal) * 100;
+    const lossPct = (reduction / inVal) * 100;
+
+    previewYield.textContent = yieldPct.toFixed(2) + "%";
+    previewLoss.textContent = reduction.toFixed(3) + " " + unit;
+    previewLossPct.textContent = lossPct.toFixed(2) + "%";
+  }
+
+  function syncBatchSelection() {
+    if (!batchSelect) return;
+    const opt = batchSelect.options[batchSelect.selectedIndex];
+    if (opt && opt.value) {
+      const qty = opt.getAttribute("data-qty") || "";
+      const unit = opt.getAttribute("data-unit") || "";
+      if (inputQty) inputQty.value = qty;
+      if (unitField) unitField.value = unit;
+      if (outputQty) outputQty.max = qty;
+      if (metaCode) metaCode.textContent = opt.getAttribute("data-code") || "—";
+      if (metaHerb) {
+        metaHerb.textContent =
+          (opt.getAttribute("data-herb") || "") + " (" + (opt.getAttribute("data-botanical") || "") + ")";
+      }
+      if (metaQty) metaQty.textContent = qty + " " + unit;
+      if (metaStatus) metaStatus.textContent = (opt.getAttribute("data-status") || "").replace("_", " ").toUpperCase();
+    } else {
+      if (inputQty) inputQty.value = "";
+      if (unitField) unitField.value = "";
+      if (metaCode) metaCode.textContent = "—";
+      if (metaHerb) metaHerb.textContent = "—";
+      if (metaQty) metaQty.textContent = "—";
+      if (metaStatus) metaStatus.textContent = "—";
+    }
+    updateYieldPreview();
+  }
+
+  if (batchSelect) {
+    batchSelect.addEventListener("change", syncBatchSelection);
+    syncBatchSelection();
+  }
+  if (outputQty) {
+    outputQty.addEventListener("input", updateYieldPreview);
+    updateYieldPreview();
+  }
+
+  if (form && submitBtn) {
+    form.addEventListener("submit", function () {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Recording Processing...";
+    });
+  }
+});
+</script>
+{% endblock %}

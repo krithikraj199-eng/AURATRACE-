@@ -1,0 +1,243 @@
+{% extends "processor/layout.html" %}
+{% from "components/dashboard_macros.html" import batch_status_pill, tx_status_pill %}
+
+{% block title %}Processing #{{ detail.record.processing_id }} — AURA TRACE{% endblock %}
+{% block processor_heading %}Processing Record #{{ detail.record.processing_id }}{% endblock %}
+{% block processor_subheading %}{{ detail.process_label }} &bull; Batch {{ detail.record.batch_code }}{% endblock %}
+
+{% block processor_main %}
+{% set r = detail.record %}
+
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="{{ url_for('processor.processing_history') }}" class="btn btn-aura-outline-dark btn-sm">
+    &larr; Back to Processing History
+  </a>
+  {% if detail.is_admin_readonly %}
+    <span class="aura-status aura-status-info">Read-Only Administrator Oversight</span>
+  {% endif %}
+</div>
+
+<!-- Processing Record Summary -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">
+        {{ r.herb_name }} <span class="small fst-italic fw-normal text-muted">({{ r.botanical_name }})</span>
+      </h2>
+      <span class="small text-muted">Batch Code: <code>{{ r.batch_code }}</code> &bull; Method: {{ detail.process_label }}</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <span class="aura-status aura-status-success">Immutable Log</span>
+      {{ batch_status_pill(r.batch_status) }}
+      {{ tx_status_pill(r.blockchain_status) }}
+    </div>
+  </div>
+
+  <div class="p-4">
+    <div class="row g-4 small">
+      <div class="col-md-6">
+        <h3 class="h6 fw-bold mb-3">Facility &amp; Operator Metadata</h3>
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Processor Account</dt>
+            <dd class="mb-0 fw-semibold">
+              {{ r.processor_name }}{% if r.processor_org %} ({{ r.processor_org }}){% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Current Batch Custodian</dt>
+            <dd class="mb-0">
+              <strong>{{ r.current_custodian_name }}</strong>
+              &bull; Batch Status: {{ batch_status_pill(r.batch_status) }}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Processing Facility</dt>
+            <dd class="mb-0 fw-semibold">{{ r.facility_location }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Processing Start (UTC)</dt>
+            <dd class="mb-0">{{ r.started_at or 'Not recorded' }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Processing Completed (UTC)</dt>
+            <dd class="mb-0">{{ r.processed_at }}</dd>
+          </div>
+          {% if r.equipment_notes %}
+          <div>
+            <dt class="text-muted fw-normal">Equipment / Method Details</dt>
+            <dd class="mb-0 text-break">{{ r.equipment_notes }}</dd>
+          </div>
+          {% endif %}
+        </dl>
+      </div>
+
+      <div class="col-md-6">
+        <h3 class="h6 fw-bold mb-3">Inventory Accounting &amp; Yield</h3>
+        <dl class="d-grid gap-2 mb-3">
+          <div>
+            <dt class="text-muted fw-normal">Original Harvested Quantity (Preserved)</dt>
+            <dd class="mb-0 fw-semibold">{{ r.original_quantity }} {{ r.unit }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Processing Input &rarr; Output</dt>
+            <dd class="mb-0 fw-semibold">
+              {{ r.input_quantity }} {{ r.unit }} &rarr; <span class="text-success">{{ r.output_quantity }} {{ r.unit }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Weight Reduction / Loss</dt>
+            <dd class="mb-0">{{ detail.weight_reduction }} {{ r.unit }} ({{ detail.reduction_pct }}%)</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Usable Available Processed Stock</dt>
+            <dd class="mb-0 fw-bold text-success">{{ r.remaining_quantity }} {{ r.unit }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Measured Moisture (Pre &rarr; Post)</dt>
+            <dd class="mb-0">
+              {% if r.moisture_before_pct is not none %}{{ r.moisture_before_pct }}%{% else %}<span class="text-muted">Not measured</span>{% endif %}
+              &rarr;
+              {% if r.moisture_after_pct is not none %}<strong>{{ r.moisture_after_pct }}%</strong>{% else %}<span class="text-muted">Not measured</span>{% endif %}
+            </dd>
+          </div>
+        </dl>
+
+        <!-- Yield Progress Visualization -->
+        <div class="p-3 rounded-3 bg-light border">
+          <div class="d-flex justify-content-between small fw-semibold mb-1">
+            <span>Processing Yield Retention</span>
+            <span class="text-success">{{ detail.yield_pct }}%</span>
+          </div>
+          <div class="progress" style="height: 10px;" role="progressbar" aria-label="Processing yield percentage" aria-valuenow="{{ detail.yield_pct }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar bg-success" style="width: {{ detail.yield_pct }}%;"></div>
+          </div>
+          <div class="d-flex justify-content-between small text-muted mt-1">
+            <span>Usable Output: {{ r.output_quantity }} {{ r.unit }}</span>
+            <span>Loss: {{ detail.weight_reduction }} {{ r.unit }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {% if r.loss_reason or r.notes %}
+    <hr class="my-3">
+    <div class="row g-3 small">
+      {% if r.loss_reason %}
+      <div class="col-md-6">
+        <span class="text-muted d-block">Material / Moisture Loss Reason</span>
+        <p class="mb-0 text-break">{{ r.loss_reason }}</p>
+      </div>
+      {% endif %}
+      {% if r.notes %}
+      <div class="col-md-6">
+        <span class="text-muted d-block">Operator Observations</span>
+        <p class="mb-0 text-break">{{ r.notes }}</p>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Photograph Evidence & Pending Blockchain Anchor -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <h2 class="h6 fw-bold mb-0">SHA-256 Processing Fingerprint</h2>
+        {{ tx_status_pill(r.blockchain_status) }}
+      </div>
+      <div class="p-4 small">
+        <div class="alert alert-light border mb-3">
+          <strong>Status Distinction:</strong> Saved atomically in MySQL 8.4 and queued for laboratory inspection (<code>qa_pending</code>). Blockchain anchor remains <code>pending</code> until wallet signing in Days 15&ndash;16.
+        </div>
+        {% if r.record_hash %}
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Event UUID</dt>
+            <dd class="mb-0"><code class="text-break">{{ r.event_uuid }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Canonical SHA-256 Digest</dt>
+            <dd class="mb-0"><code class="text-break">{{ r.record_hash }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Deterministic Re-Hash Check</dt>
+            <dd class="mb-0">
+              {% if detail.hash_verified %}
+                <span class="aura-status aura-status-success">Verified Match (v{{ r.hash_schema_version }})</span>
+              {% else %}
+                <span class="aura-status aura-status-danger">Hash Mismatch</span>
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Blockchain Transaction</dt>
+            <dd class="mb-0 text-muted">
+              {% if r.tx_hash %}
+                <code class="text-break">{{ r.tx_hash }}</code> (Block #{{ r.block_number }})
+              {% else %}
+                Not yet anchored on Ethereum &mdash; awaiting Day 15&ndash;16 wallet submission.
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+        {% else %}
+          <p class="text-muted mb-0">No canonical fingerprint stored for this legacy processing record.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <h2 class="h6 fw-bold mb-0">Processing Photograph Evidence</h2>
+        {% if r.photo_path %}
+          <span class="aura-status aura-status-success">EXIF Stripped</span>
+        {% endif %}
+      </div>
+      <div class="p-4 text-center small">
+        {% if r.photo_path %}
+          <img
+            src="{{ url_for('processor.processing_photo', record_id=r.processing_id) }}"
+            alt="Processing photograph for batch {{ r.batch_code }}"
+            class="img-fluid rounded-3 border mb-2"
+            style="max-height: 240px; object-fit: contain;"
+          >
+          <p class="text-muted mb-1">Served privately via authorized processor/admin route.</p>
+          <code class="text-break d-block">{{ r.photo_sha256 }}</code>
+        {% else %}
+          <div class="py-4 text-muted">
+            No supporting processing photograph was attached.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Complete Batch Traceability Timeline -->
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Complete Batch Traceability Timeline</h2>
+      <span class="small text-muted">Origin &rarr; Custody Handovers &rarr; Processing &rarr; QA Readiness</span>
+    </div>
+  </div>
+  <div class="p-4">
+    <div class="d-grid gap-3">
+      {% for ev in detail.timeline %}
+      <div class="border-start border-4 {% if ev.status == 'disputed' %}border-danger{% elif ev.status == 'cancelled' %}border-secondary{% elif ev.status == 'initiated' %}border-warning{% else %}border-success{% endif %} ps-3 py-1">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <strong class="small">{{ ev.stage }}</strong>
+          <span class="small text-muted">{{ ev.timestamp }}</span>
+        </div>
+        <p class="small text-muted mb-0 mt-1">{{ ev.details }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

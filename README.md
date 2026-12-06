@@ -48,6 +48,7 @@ D:\PROJECTS\AURA TRACE
 │   ├── DATABASE_SCHEMA.md
 │   ├── GEOLOCATION.md
 │   ├── HERB_COLLECTION.md
+│   ├── PROCESSING.md
 │   ├── PROGRESS.md
 │   └── PROJECT_PLAN_25_DAYS.md
 ├── tests/
