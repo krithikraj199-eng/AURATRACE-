@@ -1,0 +1,265 @@
+{% extends "manufacturer/layout.html" %}
+{% from "components/dashboard_macros.html" import batch_status_pill, tx_status_pill %}
+
+{% block title %}{{ detail.product.product_code }} — AURA TRACE{% endblock %}
+{% block mfg_heading %}Product {{ detail.product.product_code }}{% endblock %}
+{% block mfg_subheading %}{{ detail.product.product_name }} &bull; {{ detail.product.formulation_type }}{% endblock %}
+
+{% block mfg_main %}
+{% set p = detail.product %}
+
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="{{ url_for('manufacturer.products_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    &larr; Back to Manufactured Products
+  </a>
+  {% if detail.is_admin_readonly %}
+    <span class="aura-status aura-status-info">Read-Only Administrator Oversight</span>
+  {% endif %}
+</div>
+
+<!-- Product Profile -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">{{ p.product_name }} <span class="small fw-normal text-muted">({{ p.formulation_type }})</span></h2>
+      <span class="small text-muted">Product Code: <code>{{ p.product_code }}</code>{% if p.production_reference %} &bull; Ref: <code>{{ p.production_reference }}</code>{% endif %}</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      {{ batch_status_pill(p.product_status) }}
+      {{ tx_status_pill(p.blockchain_status) }}
+      <span class="aura-status aura-status-suspended">{{ p.qr_token if p.qr_token else 'QR Pending (Day 19)' }}</span>
+    </div>
+  </div>
+
+  <div class="p-4">
+    <div class="row g-4 small">
+      <div class="col-md-6">
+        <h3 class="h6 fw-bold mb-3">Manufacturing &amp; Facility Metadata</h3>
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Manufacturer</dt>
+            <dd class="mb-0 fw-semibold">{{ p.manufacturer_name }}{% if p.manufacturer_org %} ({{ p.manufacturer_org }}){% endif %}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Facility Reference</dt>
+            <dd class="mb-0 fw-semibold">{{ p.facility_reference or 'Not recorded' }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Manufactured / Expiry (UTC)</dt>
+            <dd class="mb-0">{{ p.manufactured_at or p.manufacture_date }} &rarr; Expires {{ p.expiry_date }}</dd>
+          </div>
+          {% if p.product_description %}
+          <div>
+            <dt class="text-muted fw-normal">Factual Description</dt>
+            <dd class="mb-0 text-break">{{ p.product_description }}</dd>
+          </div>
+          {% endif %}
+        </dl>
+      </div>
+
+      <div class="col-md-6">
+        <h3 class="h6 fw-bold mb-3">Output &amp; Packaging Accounting</h3>
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Finished Output Quantity</dt>
+            <dd class="mb-0 fw-semibold">{{ p.output_quantity if p.output_quantity is not none else p.batch_size }} {{ p.output_unit or p.batch_unit }}</dd>
+          </div>
+          {% if p.package_count %}
+          <div>
+            <dt class="text-muted fw-normal">Packages &amp; Net Weight / Pack</dt>
+            <dd class="mb-0 fw-semibold">{{ p.package_count }} packs &times; {{ p.net_quantity_per_package }} {{ p.net_package_unit }}</dd>
+          </div>
+          {% endif %}
+          {% if p.manufacturing_loss is not none %}
+          <div>
+            <dt class="text-muted fw-normal">Recorded Manufacturing Loss</dt>
+            <dd class="mb-0">{{ p.manufacturing_loss }} {{ p.output_unit or p.batch_unit }}</dd>
+          </div>
+          {% endif %}
+          {% if p.packaging_info %}
+          <div>
+            <dt class="text-muted fw-normal">Packaging Specification</dt>
+            <dd class="mb-0">{{ p.packaging_info }}</dd>
+          </div>
+          {% endif %}
+          {% if p.formulation_notes %}
+          <div>
+            <dt class="text-muted fw-normal">Production Remarks</dt>
+            <dd class="mb-0 text-break">{{ p.formulation_notes }}</dd>
+          </div>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ingredient Allocation Table -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Allocated Source Herb Batches</h2>
+      <span class="small text-muted">Immutable many-to-many rows persisted in <code>product_ingredients</code></span>
+    </div>
+    <span class="aura-status aura-status-success">{{ detail.ingredients|length }} ingredient(s)</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table aura-table align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">Batch Code</th>
+          <th scope="col">Botanical Species</th>
+          <th scope="col">Allocated Qty</th>
+          <th scope="col">Mix Share</th>
+          <th scope="col">Processing / QA Ref</th>
+          <th scope="col">Post-Deduction Remaining</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ing in detail.ingredients %}
+        <tr>
+          <td><code>{{ ing.batch_code }}</code></td>
+          <td>
+            <strong>{{ ing.herb_name }}</strong>
+            <span class="d-block small fst-italic text-muted">{{ ing.botanical_name }}</span>
+          </td>
+          <td class="text-nowrap fw-semibold">{{ ing.quantity_used }} {{ ing.unit }}</td>
+          <td>{{ ing.percentage_share ~ '%' if ing.percentage_share is not none else '—' }}</td>
+          <td class="small">
+            <div>{{ ing.process_type|title if ing.process_type else 'Processed' }} (#{{ ing.processing_id or 'N/A' }})</div>
+            <code>{{ ing.qa_report_code or 'QA Verified' }}</code>
+          </td>
+          <td class="small text-nowrap">
+            {{ ing.remaining_quantity }} {{ ing.batch_unit }}
+            <span class="ms-1">{{ batch_status_pill(ing.batch_status) }}</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- SHA-256 Fingerprint & Optional Photo -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <h2 class="h6 fw-bold mb-0">Canonical Product SHA-256 Fingerprint</h2>
+        {{ tx_status_pill(p.blockchain_status) }}
+      </div>
+      <div class="p-4 small">
+        <div class="alert alert-light border mb-3">
+          <strong>Status Distinction:</strong> Product record &amp; deductions are committed in MySQL 8.4. Blockchain event remains <code>pending</code> until manufacturer wallet submission in Days 15&ndash;16.
+        </div>
+        {% if p.record_hash %}
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Event UUID</dt>
+            <dd class="mb-0"><code class="text-break">{{ p.event_uuid }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Canonical SHA-256 Digest</dt>
+            <dd class="mb-0"><code class="text-break">{{ p.record_hash }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Local Integrity Verification</dt>
+            <dd class="mb-0">
+              {% if detail.hash_verified %}
+                <span class="aura-status aura-status-success">Verified Match (v{{ p.hash_schema_version }})</span>
+              {% else %}
+                <span class="aura-status aura-status-danger">Hash Mismatch</span>
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+        {% else %}
+          <p class="text-muted mb-0">Legacy prototype seed record without v1.0 product digest.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="aura-dash-panel h-100">
+      <div class="aura-dash-panel-header">
+        <h2 class="h6 fw-bold mb-0">Product Evidence Photo</h2>
+        {% if p.photo_path %}
+          <span class="aura-status aura-status-success">EXIF Stripped</span>
+        {% endif %}
+      </div>
+      <div class="p-4 text-center small">
+        {% if p.photo_path %}
+          <img
+            src="{{ url_for('manufacturer.product_photo', product_code=p.product_code) }}"
+            alt="Private product evidence for {{ p.product_code }}"
+            class="img-fluid rounded-3 border mb-2"
+            style="max-height: 220px; object-fit: cover;"
+          >
+          <p class="text-muted mb-0"><code class="text-break">{{ p.photo_sha256 }}</code></p>
+        {% else %}
+          <p class="text-muted mb-0">No optional product photograph uploaded.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Multi-Ingredient Provenance / Traceability Tree -->
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Multi-Ingredient Traceability Tree</h2>
+      <span class="small text-muted">Verified farm origin &rarr; custody transfers &rarr; processing &rarr; QA verdict &rarr; manufacturer custody &rarr; {{ p.product_code }}</span>
+    </div>
+  </div>
+  <div class="p-4 d-grid gap-4">
+    {% for ing in detail.ingredients %}
+    <div class="border rounded-4 p-3 bg-light bg-opacity-50">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <strong class="small">{{ ing.herb_name }} (<em>{{ ing.botanical_name }}</em>) &mdash; <code>{{ ing.batch_code }}</code></strong>
+        </div>
+        <span class="aura-status aura-status-success">Allocated {{ ing.quantity_used }} {{ ing.unit }} ({{ ing.percentage_share }}%)</span>
+      </div>
+
+      <div class="d-grid gap-2 small ps-2">
+        <div class="border-start border-4 border-success ps-3 py-1">
+          <strong>1. Origin Collection:</strong>
+          {{ ing.collector_name }} harvested {{ ing.original_quantity }} {{ ing.batch_unit }}
+          ({{ ing.collection_type|replace('_', ' ') if ing.collection_type else 'harvest' }}) in
+          <strong>{{ ing.collection_region or 'Recorded Region' }}</strong> ({{ ing.collection_date or ing.batch_created_at }})
+        </div>
+
+        {% for tr in ing.transfers %}
+        <div class="border-start border-4 border-success ps-3 py-1">
+          <strong>Custody Transfer #{{ tr.transfer_id }} ({{ stage_labels.get(tr.transfer_stage, tr.transfer_stage) }}):</strong>
+          {{ tr.from_name }} &rarr; {{ tr.to_name }} ({{ tr.transferred_quantity }} {{ tr.unit }}) at {{ tr.handover_region or 'checkpoint' }} ({{ tr.received_time }})
+        </div>
+        {% endfor %}
+
+        {% if ing.processed_at %}
+        <div class="border-start border-4 border-success ps-3 py-1">
+          <strong>Processing ({{ ing.process_type|title }}):</strong>
+          {{ ing.proc_input_qty }} &rarr; {{ ing.proc_output_qty }} {{ ing.batch_unit }}
+          ({{ ing.proc_yield_pct }}% yield) at {{ ing.proc_facility }} ({{ ing.processed_at }})
+        </div>
+        {% endif %}
+
+        {% if ing.qa_report_code %}
+        <div class="border-start border-4 border-success ps-3 py-1">
+          <strong>Laboratory Quality Clearance (<code>{{ ing.qa_report_code }}</code>):</strong>
+          {{ ing.qa_laboratory_name }} &mdash; Spec: {{ ing.qa_spec_ref or 'Recorded' }} &mdash; Verdict: <strong>{{ ing.qa_verdict|upper }}</strong> ({{ ing.qa_tested_at }})
+        </div>
+        {% endif %}
+
+        <div class="border-start border-4 border-primary ps-3 py-1">
+          <strong>Allocated to {{ p.product_code }}:</strong>
+          {{ ing.quantity_used }} {{ ing.unit }} consumed into finished product ({{ p.manufactured_at or p.manufacture_date }})
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

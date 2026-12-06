@@ -19,7 +19,11 @@ PROCESSING_SCHEMA_VERSION = "1.0"
 PROCESSING_EVENT_TYPE = "PROCESSING_RECORDED"
 
 QUALITY_SCHEMA_VERSION = "1.0"
+QUALITY_SCHEMA_VERSION_V1_1 = "1.1"
 QUALITY_EVENT_TYPE = "QUALITY_INSPECTED"
+
+PRODUCT_SCHEMA_VERSION = "1.0"
+PRODUCT_EVENT_TYPE = "PRODUCT_MANUFACTURED"
 
 
 def format_utc_iso_z(dt: datetime) -> str:
@@ -416,10 +420,12 @@ def build_canonical_quality_payload(
     overall_status: str,
     remarks: str | None = None,
     certificate_sha256: str | None = None,
-    schema_version: str = QUALITY_SCHEMA_VERSION,
+    specification_reference: str | None = None,
+    acceptance_criteria: str | None = None,
+    schema_version: str = QUALITY_SCHEMA_VERSION_V1_1,
 ) -> dict[str, Any]:
-    """Construct immutable canonical payload for a laboratory quality inspection verdict (v1.0)."""
-    if schema_version != QUALITY_SCHEMA_VERSION:
+    """Construct immutable canonical payload for a laboratory quality inspection verdict (v1.0 & v1.1)."""
+    if schema_version not in (QUALITY_SCHEMA_VERSION, QUALITY_SCHEMA_VERSION_V1_1):
         raise ValueError(f"Unsupported canonical quality schema version: {schema_version}")
 
     tested_z = format_utc_iso_z(tested_at)
@@ -444,6 +450,9 @@ def build_canonical_quality_payload(
         "remarks": (remarks or "").strip() or None,
         "certificate_sha256": certificate_sha256.strip().lower() if certificate_sha256 else None,
     }
+    if schema_version == QUALITY_SCHEMA_VERSION_V1_1:
+        payload["specification_reference"] = (specification_reference or "").strip() or None
+        payload["acceptance_criteria"] = (acceptance_criteria or "").strip() or None
 
     return {
         "schema_version": schema_version,
@@ -500,6 +509,157 @@ def verify_persisted_quality_hash(
         overall_status=report_row["overall_status"],
         remarks=report_row.get("remarks"),
         certificate_sha256=report_row.get("certificate_sha256"),
+        specification_reference=report_row.get("specification_reference"),
+        acceptance_criteria=report_row.get("acceptance_criteria"),
+        schema_version=version,
+    )
+    return recomputed == stored, recomputed, canonical_str
+
+
+def build_canonical_product_payload(
+    *,
+    event_uuid: str,
+    product_id: int,
+    product_code: str,
+    product_name: str,
+    formulation_type: str,
+    manufacturer_id: int,
+    facility_reference: str,
+    production_reference: str | None,
+    manufactured_at: datetime,
+    expiry_date_str: str,
+    output_quantity: Decimal | str,
+    output_unit: str,
+    package_count: int | None = None,
+    net_quantity_per_package: Decimal | str | None = None,
+    net_package_unit: str | None = None,
+    manufacturing_loss: Decimal | str | None = None,
+    packaging_info: str | None = None,
+    product_description: str | None = None,
+    formulation_notes: str | None = None,
+    photo_sha256: str | None = None,
+    ingredients: list[dict[str, Any]],
+    schema_version: str = PRODUCT_SCHEMA_VERSION,
+) -> dict[str, Any]:
+    """Construct deterministic canonical payload for finished product manufacturing (v1.0)."""
+    if schema_version != PRODUCT_SCHEMA_VERSION:
+        raise ValueError(f"Unsupported canonical product schema version: {schema_version}")
+
+    mfg_z = format_utc_iso_z(manufactured_at)
+    sorted_ingredients = sorted(
+        ingredients,
+        key=lambda item: (int(item["batch_id"]), str(item["batch_code"]).strip()),
+    )
+    canonical_ingredients = [
+        {
+            "batch_id": int(item["batch_id"]),
+            "batch_code": str(item["batch_code"]).strip(),
+            "herb_id": int(item["herb_id"]),
+            "quantity_used": format_fixed_decimal(item["quantity_used"], 3),
+            "unit": str(item["unit"]).strip().lower(),
+            "percentage_share": (
+                format_fixed_decimal(item["percentage_share"], 2)
+                if item.get("percentage_share") is not None
+                else None
+            ),
+            "processing_id": int(item["processing_id"]) if item.get("processing_id") is not None else None,
+            "quality_report_id": int(item["quality_report_id"]) if item.get("quality_report_id") is not None else None,
+        }
+        for item in sorted_ingredients
+    ]
+
+    payload: dict[str, Any] = {
+        "product_id": int(product_id),
+        "product_code": product_code.strip(),
+        "product_name": product_name.strip(),
+        "formulation_type": formulation_type.strip(),
+        "manufacturer_id": int(manufacturer_id),
+        "facility_reference": facility_reference.strip(),
+        "production_reference": (production_reference or "").strip() or None,
+        "manufactured_at_utc": mfg_z,
+        "expiry_date": expiry_date_str.strip(),
+        "output_quantity": format_fixed_decimal(output_quantity, 3),
+        "output_unit": output_unit.strip().lower(),
+        "package_count": int(package_count) if package_count is not None else None,
+        "net_quantity_per_package": (
+            format_fixed_decimal(net_quantity_per_package, 3)
+            if net_quantity_per_package is not None
+            else None
+        ),
+        "net_package_unit": (net_package_unit or "").strip().lower() or None,
+        "manufacturing_loss": (
+            format_fixed_decimal(manufacturing_loss, 3)
+            if manufacturing_loss is not None
+            else None
+        ),
+        "packaging_info": (packaging_info or "").strip() or None,
+        "product_description": (product_description or "").strip() or None,
+        "formulation_notes": (formulation_notes or "").strip() or None,
+        "photo_sha256": photo_sha256.strip().lower() if photo_sha256 else None,
+        "ingredients": canonical_ingredients,
+    }
+
+    return {
+        "schema_version": schema_version,
+        "event_type": PRODUCT_EVENT_TYPE,
+        "event_uuid": str(event_uuid).strip().lower(),
+        "batch_code": product_code.strip(),
+        "actor_id": int(manufacturer_id),
+        "timestamp_utc": mfg_z,
+        "payload": payload,
+    }
+
+
+def hash_product_event(**kwargs: Any) -> tuple[str, str]:
+    """Return (canonical_json_str, sha256_64char_hex) for a finished product formulation."""
+    payload = build_canonical_product_payload(**kwargs)
+    canonical_str = canonicalize_json(payload)
+    digest_hex = compute_sha256_hex(canonical_str.encode("utf-8"))
+    return canonical_str, digest_hex
+
+
+def verify_persisted_product_hash(
+    *,
+    product_row: dict[str, Any],
+    ingredient_rows: list[dict[str, Any]],
+) -> tuple[bool, str, str]:
+    """Reconstruct canonical JSON from persisted `products` and `product_ingredients` and compare."""
+    stored = (product_row.get("record_hash") or "").strip().lower()
+    if (
+        not stored
+        or not product_row.get("event_uuid")
+        or product_row.get("manufactured_at") is None
+        or not ingredient_rows
+    ):
+        return False, "", ""
+
+    version = str(product_row.get("hash_schema_version") or PRODUCT_SCHEMA_VERSION)
+    canonical_str, recomputed = hash_product_event(
+        event_uuid=product_row["event_uuid"],
+        product_id=product_row["product_id"],
+        product_code=product_row["product_code"],
+        product_name=product_row["product_name"],
+        formulation_type=product_row["formulation_type"],
+        manufacturer_id=product_row["manufacturer_id"],
+        facility_reference=product_row.get("facility_reference") or "",
+        production_reference=product_row.get("production_reference"),
+        manufactured_at=product_row["manufactured_at"],
+        expiry_date_str=str(product_row["expiry_date"]),
+        output_quantity=(
+            product_row["output_quantity"]
+            if product_row.get("output_quantity") is not None
+            else product_row["batch_size"]
+        ),
+        output_unit=product_row.get("output_unit") or product_row["batch_unit"],
+        package_count=product_row.get("package_count"),
+        net_quantity_per_package=product_row.get("net_quantity_per_package"),
+        net_package_unit=product_row.get("net_package_unit"),
+        manufacturing_loss=product_row.get("manufacturing_loss"),
+        packaging_info=product_row.get("packaging_info"),
+        product_description=product_row.get("product_description"),
+        formulation_notes=product_row.get("formulation_notes"),
+        photo_sha256=product_row.get("photo_sha256"),
+        ingredients=ingredient_rows,
         schema_version=version,
     )
     return recomputed == stored, recomputed, canonical_str

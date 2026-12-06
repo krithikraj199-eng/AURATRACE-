@@ -623,11 +623,89 @@ def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
         "SELECT COUNT(*) AS cnt FROM herb_batches WHERE batch_status = 'qa_passed' AND remaining_quantity > 0"
     ) or {}
 
+    held_row = fetch_one(
+        "SELECT COUNT(*) AS cnt FROM herb_batches WHERE current_custodian_id = %s AND batch_status = 'qa_passed' AND remaining_quantity > 0",
+        (user_id,),
+    ) or {}
+
+    held_units = fetch_all(
+        """
+        SELECT unit, COALESCE(SUM(remaining_quantity), 0) AS qty
+        FROM herb_batches
+        WHERE current_custodian_id = %s
+          AND batch_status = 'qa_passed'
+          AND remaining_quantity > 0
+        GROUP BY unit
+        ORDER BY FIELD(unit, 'kg', 'g', 'ton')
+        """,
+        (user_id,),
+    )
+    held_stock_summary = (
+        " | ".join(f"{_fmt_decimal(r['qty'])} {r['unit']}" for r in held_units)
+        if held_units
+        else "0.000 kg"
+    )
+
+    alloc_units = fetch_all(
+        """
+        SELECT pi.unit, COALESCE(SUM(pi.quantity_used), 0) AS qty
+        FROM product_ingredients pi
+        JOIN products p ON p.product_id = pi.product_id
+        WHERE p.manufacturer_id = %s
+        GROUP BY pi.unit
+        ORDER BY FIELD(pi.unit, 'kg', 'g', 'ton')
+        """,
+        (user_id,),
+    )
+    allocated_summary = (
+        " | ".join(f"{_fmt_decimal(r['qty'])} {r['unit']}" for r in alloc_units)
+        if alloc_units
+        else "0.000 kg"
+    )
+
+    pending_btx_row = fetch_one(
+        """
+        SELECT COUNT(*) AS cnt
+        FROM blockchain_transactions bt
+        JOIN products p ON p.product_id = bt.entity_id
+        WHERE bt.entity_type = 'product'
+          AND bt.tx_status = 'pending'
+          AND p.manufacturer_id = %s
+        """,
+        (user_id,),
+    ) or {}
+
+    pending_incoming = fetch_all(
+        """
+        SELECT
+            ct.transfer_id,
+            hb.batch_code,
+            h.herb_name,
+            ct.transferred_quantity,
+            ct.unit,
+            ct.handover_region,
+            ct.dispatch_time,
+            ct.transfer_status,
+            u_from.full_name AS from_name
+        FROM custody_transfers ct
+        JOIN herb_batches hb ON hb.batch_id = ct.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u_from ON u_from.user_id = ct.from_user_id
+        WHERE ct.to_user_id = %s
+          AND ct.transfer_status IN ('initiated', 'in_transit')
+        ORDER BY ct.dispatch_time DESC, ct.transfer_id DESC
+        LIMIT 6
+        """,
+        (user_id,),
+    )
+
     approved_batches = fetch_all(
         """
         SELECT
             hb.batch_id,
             hb.batch_code,
+            hb.current_custodian_id,
+            u_cust.full_name AS custodian_name,
             h.herb_name,
             h.botanical_name,
             hb.processed_quantity,
@@ -656,10 +734,12 @@ def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
             ) AS qa_laboratory_name
         FROM herb_batches hb
         JOIN herbs h ON h.herb_id = hb.herb_id
+        JOIN users u_cust ON u_cust.user_id = hb.current_custodian_id
         WHERE hb.batch_status = 'qa_passed' AND hb.remaining_quantity > 0
-        ORDER BY hb.updated_at DESC
-        LIMIT 6
+        ORDER BY (hb.current_custodian_id = %s) DESC, hb.updated_at DESC
+        LIMIT 8
         """,
+        (user_id,),
     )
 
     recent_products = fetch_all(
@@ -671,14 +751,17 @@ def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
             p.formulation_type,
             p.batch_size,
             p.batch_unit,
+            p.output_quantity,
+            p.output_unit,
             p.manufacture_date,
+            p.manufactured_at,
             p.expiry_date,
             p.product_status,
             (SELECT COUNT(*) FROM product_ingredients pi WHERE pi.product_id = p.product_id) AS ingredient_count,
             (SELECT qr.qr_token FROM qr_codes qr WHERE qr.product_id = p.product_id ORDER BY qr.qr_id DESC LIMIT 1) AS qr_token
         FROM products p
         WHERE p.manufacturer_id = %s
-        ORDER BY p.created_at DESC, p.product_id DESC
+        ORDER BY COALESCE(p.manufactured_at, p.created_at) DESC, p.product_id DESC
         LIMIT 8
         """,
         (user_id,),
@@ -687,11 +770,17 @@ def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
     return {
         "kpis": {
             "approved_stock_count": int(approved_row.get("cnt") or 0),
+            "held_stock_count": int(held_row.get("cnt") or 0),
+            "held_stock_summary": held_stock_summary,
+            "allocated_summary": allocated_summary,
+            "pending_incoming_count": len(pending_incoming),
+            "pending_product_btx": int(pending_btx_row.get("cnt") or 0),
             "total_products": int(prod_stats.get("total_products") or 0),
             "released_count": int(prod_stats.get("released_count") or 0),
             "total_qrs": int(qr_stats.get("total_qrs") or 0),
             "total_scans": int(qr_stats.get("total_scans") or 0),
         },
+        "pending_incoming": pending_incoming,
         "approved_batches": approved_batches,
         "recent_products": recent_products,
     }
@@ -913,6 +1002,57 @@ def get_admin_dashboard_data() -> dict[str, Any]:
         """
     )
 
+    mfg_summary = fetch_one(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM product_ingredients) AS total_ingredient_allocations,
+            (SELECT COUNT(*) FROM herb_batches hb JOIN users u ON u.user_id = hb.current_custodian_id
+             WHERE u.role = 'manufacturer' AND hb.batch_status = 'qa_passed' AND hb.remaining_quantity > 0) AS held_mfg_batches_count,
+            (SELECT COUNT(*) FROM herb_batches WHERE batch_status = 'manufactured') AS exhausted_batches_count,
+            (SELECT COUNT(*) FROM blockchain_transactions WHERE entity_type = 'product' AND tx_status = 'pending') AS pending_product_btx
+        """
+    ) or {}
+
+    mfg_stock_units = fetch_all(
+        """
+        SELECT hb.unit, COALESCE(SUM(hb.remaining_quantity), 0) AS qty
+        FROM herb_batches hb
+        JOIN users u ON u.user_id = hb.current_custodian_id
+        WHERE u.role = 'manufacturer'
+          AND hb.batch_status = 'qa_passed'
+          AND hb.remaining_quantity > 0
+        GROUP BY hb.unit
+        ORDER BY FIELD(hb.unit, 'kg', 'g', 'ton')
+        """
+    )
+    held_mfg_stock_summary = (
+        " | ".join(f"{_fmt_decimal(r['qty'])} {r['unit']}" for r in mfg_stock_units)
+        if mfg_stock_units
+        else "0.000 kg"
+    )
+
+    recent_products = fetch_all(
+        """
+        SELECT
+            p.product_id,
+            p.product_code,
+            p.product_name,
+            p.formulation_type,
+            p.batch_size,
+            p.batch_unit,
+            p.output_quantity,
+            p.output_unit,
+            p.manufactured_at,
+            p.manufacture_date,
+            u_m.full_name AS manufacturer_name,
+            (SELECT COUNT(*) FROM product_ingredients pi WHERE pi.product_id = p.product_id) AS ingredient_count
+        FROM products p
+        JOIN users u_m ON u_m.user_id = p.manufacturer_id
+        ORDER BY COALESCE(p.manufactured_at, p.created_at) DESC, p.product_id DESC
+        LIMIT 6
+        """
+    )
+
     return {
         "kpis": {
             "total_users": int(user_stats.get("total_users") or 0),
@@ -939,6 +1079,11 @@ def get_admin_dashboard_data() -> dict[str, Any]:
             "qa_passed_count": int(qa_summary.get("qa_passed_count") or 0),
             "qa_failed_count": int(qa_summary.get("qa_failed_count") or 0),
             "qa_passed_stock_summary": qa_passed_stock_summary,
+            "total_ingredient_allocations": int(mfg_summary.get("total_ingredient_allocations") or 0),
+            "held_mfg_batches_count": int(mfg_summary.get("held_mfg_batches_count") or 0),
+            "exhausted_batches_count": int(mfg_summary.get("exhausted_batches_count") or 0),
+            "pending_product_btx": int(mfg_summary.get("pending_product_btx") or 0),
+            "held_mfg_stock_summary": held_mfg_stock_summary,
         },
         "pending_users_list": pending_users_list,
         "recent_audits": recent_audits,
@@ -947,6 +1092,7 @@ def get_admin_dashboard_data() -> dict[str, Any]:
         "recent_transfers": recent_transfers,
         "recent_processing": recent_processing,
         "recent_qa_reports": recent_qa_reports,
+        "recent_products": recent_products,
         "db_health": check_db_health(),
         "chain_health": check_blockchain_health(),
     }

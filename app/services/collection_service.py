@@ -813,9 +813,14 @@ def get_collector_batch_detail(batch_code: str, viewer_user_id: int, viewer_role
         planned_stages = [
             ("Batch Quarantined — QA Rejected", "Blocked from Manufacturing"),
         ]
+    elif status_now == "manufactured":
+        planned_stages = [
+            ("On-Chain Anchoring & Consumer QR Verification", "Planned for Days 15–20"),
+        ]
     elif status_now == "qa_passed":
         planned_stages = [
-            ("On-Chain Contract Anchoring & Manufacturing", "Planned for Days 14–16"),
+            ("Formulation & Product Manufacturing", "Eligible when in Manufacturer Custody (Day 14)"),
+            ("On-Chain Anchoring & Consumer QR Verification", "Planned for Days 15–20"),
         ]
     elif status_now == "qa_pending":
         planned_stages = [

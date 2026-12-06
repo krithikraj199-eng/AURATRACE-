@@ -22,6 +22,7 @@ from app.services.hashing import (
 STAGE_TRANSITIONS: dict[str, tuple[str, str, str]] = {
     "farmer_collector": ("transporter", "collection_to_transport", "collected"),
     "transporter": ("processor", "transport_to_processor", "in_transit"),
+    "processor": ("manufacturer", "processor_to_manufacturer", "qa_passed"),
 }
 
 ACTIVE_UNRESOLVED_STATUSES = ("initiated", "in_transit", "disputed")
@@ -31,6 +32,7 @@ ALLOWED_TRANSFER_FILTERS = ("all", "initiated", "in_transit", "received", "dispu
 STAGE_LABELS = {
     "collection_to_transport": "Collector to Transporter",
     "transport_to_processor": "Transporter to Processor",
+    "processor_to_manufacturer": "Processor to Manufacturer",
     "processor_to_qa": "Processor to QA Lab",
     "qa_to_manufacturer": "QA to Manufacturer",
     "storage_handoff": "Storage Handoff",
@@ -136,9 +138,36 @@ def list_eligible_batches_for_custodian(user_id: int, sender_role: str) -> list[
     rule = get_transfer_rule_for_sender(sender_role)
     if not rule:
         return []
-    _, _, required_status = rule
-    return fetch_all(
+    _, transfer_stage, required_status = rule
+    extra_qa_clause = ""
+    if transfer_stage == "processor_to_manufacturer":
+        extra_qa_clause = """
+          AND EXISTS (
+              SELECT 1
+              FROM processing_records pr_ok
+              WHERE pr_ok.batch_id = hb.batch_id
+          )
+          AND EXISTS (
+              SELECT 1
+              FROM quality_reports qr_ok
+              WHERE qr_ok.batch_id = hb.batch_id
+                AND qr_ok.overall_status = 'passed'
+                AND qr_ok.moisture_pct IS NOT NULL
+                AND qr_ok.ash_content_pct IS NOT NULL
+                AND qr_ok.heavy_metals_ppm IS NOT NULL
+                AND qr_ok.pesticide_residue_pass = 1
+                AND qr_ok.microbial_pass = 1
+                AND qr_ok.visual_adulteration_pass = 1
+                AND qr_ok.specification_reference IS NOT NULL
+                AND qr_ok.acceptance_criteria IS NOT NULL
+                AND qr_ok.certificate_path IS NOT NULL
+                AND qr_ok.certificate_sha256 IS NOT NULL
+                AND qr_ok.record_hash IS NOT NULL
+                AND qr_ok.event_uuid IS NOT NULL
+          )
         """
+    return fetch_all(
+        f"""
         SELECT
             hb.batch_id,
             hb.batch_code,
@@ -164,6 +193,7 @@ def list_eligible_batches_for_custodian(user_id: int, sender_role: str) -> list[
               WHERE ct.batch_id = hb.batch_id
                 AND ct.transfer_status IN ('initiated', 'in_transit', 'disputed')
           )
+          {extra_qa_clause}
         ORDER BY hb.created_at DESC, hb.batch_id DESC
         """,
         (user_id, required_status),
@@ -365,6 +395,19 @@ def initiate_custody_transfer(
                 f"expected '{required_batch_status}' for stage '{transfer_stage}'."
             ], 409
 
+        if transfer_stage == "processor_to_manufacturer":
+            cursor.execute(
+                "SELECT processing_id FROM processing_records WHERE batch_id = %s LIMIT 1",
+                (batch_id,),
+            )
+            if cursor.fetchone() is None:
+                return None, ["Batch lacks a completed processing record and cannot transfer to manufacturing."], 409
+            from app.services.quality_service import verify_batch_quality_clearance
+
+            _, qa_err = verify_batch_quality_clearance(cursor, batch_id)
+            if qa_err:
+                return None, [qa_err], 409
+
         batch_qty = Decimal(str(batch["remaining_quantity"])).quantize(Decimal("0.001"))
         if submitted_qty is not None and submitted_qty.quantize(Decimal("0.001")) != batch_qty:
             return None, [
@@ -551,8 +594,21 @@ def accept_custody_transfer(
         if batch_qty != tx_qty or batch["unit"] != transfer["unit"]:
             return None, ["Whole-batch integrity mismatch between transfer and current batch stock."], 409
 
-        if batch["batch_status"] not in ("collected", "in_transit"):
-            return None, [f"Batch is currently '{batch['batch_status']}' and cannot accept transfer."], 409
+        if transfer["transfer_stage"] == "processor_to_manufacturer":
+            if batch["batch_status"] != "qa_passed":
+                return None, [
+                    f"Batch is currently '{batch['batch_status']}'; only 'qa_passed' batches can transfer to a manufacturer."
+                ], 409
+            from app.services.quality_service import verify_batch_quality_clearance
+
+            _, qa_err = verify_batch_quality_clearance(cursor, int(batch["batch_id"]))
+            if qa_err:
+                return None, [qa_err], 409
+            next_batch_status = "qa_passed"
+        else:
+            if batch["batch_status"] not in ("collected", "in_transit"):
+                return None, [f"Batch is currently '{batch['batch_status']}' and cannot accept transfer."], 409
+            next_batch_status = "in_transit"
 
         received_time = _now_utc_naive()
         event_uuid = transfer["event_uuid"] or str(uuid.uuid4())
@@ -606,9 +662,7 @@ def accept_custody_transfer(
             ),
         )
 
-        # Keep batch_status in 'in_transit' for both transporter custody and fresh processor delivery
-        # until Day 12 processing records advance batch_status to 'processing'.
-        next_batch_status = "in_transit"
+        # Preserve qa_passed for processor -> manufacturer handoffs; otherwise advance to in_transit.
         cursor.execute(
             """
             UPDATE herb_batches
@@ -924,57 +978,62 @@ def build_batch_custody_timeline(batch: dict[str, Any], collection: dict[str, An
         }
     ]
 
-    for t in transfers:
-        stage_title = STAGE_LABELS.get(t["transfer_stage"], t["transfer_stage"].replace("_", " ").title())
-        region_txt = t.get("handover_region") or "Region recorded"
-        vehicle_txt = f" via {t['transport_vehicle']}" if t.get("transport_vehicle") else ""
-        timeline.append(
-            {
-                "stage": f"Transfer #{t['transfer_id']} Initiated ({stage_title})",
-                "status": "initiated",
-                "timestamp": t["dispatch_time"],
-                "details": (
-                    f"{t['from_name']} initiated handover of {t['transferred_quantity']} {t['unit']} "
-                    f"to {t['to_name']} at {region_txt}{vehicle_txt}."
-                ),
-            }
-        )
-        if t["transfer_status"] == "received":
+    def _append_transfer_events(rows: list[dict[str, Any]]) -> None:
+        for t in rows:
+            stage_title = STAGE_LABELS.get(t["transfer_stage"], t["transfer_stage"].replace("_", " ").title())
+            region_txt = t.get("handover_region") or "Region recorded"
+            vehicle_txt = f" via {t['transport_vehicle']}" if t.get("transport_vehicle") else ""
             timeline.append(
                 {
-                    "stage": f"Transfer #{t['transfer_id']} Accepted",
-                    "status": "completed",
-                    "timestamp": t.get("received_time") or t.get("decided_at"),
+                    "stage": f"Transfer #{t['transfer_id']} Initiated ({stage_title})",
+                    "status": "initiated",
+                    "timestamp": t["dispatch_time"],
                     "details": (
-                        f"{t['to_name']} accepted custody. Current custodian became {t['to_name']}. "
-                        f"Pending SHA-256 blockchain anchor prepared."
+                        f"{t['from_name']} initiated handover of {t['transferred_quantity']} {t['unit']} "
+                        f"to {t['to_name']} at {region_txt}{vehicle_txt}."
                     ),
                 }
             )
-        elif t["transfer_status"] == "disputed":
-            timeline.append(
-                {
-                    "stage": f"Transfer #{t['transfer_id']} Disputed",
-                    "status": "disputed",
-                    "timestamp": t.get("decided_at"),
-                    "details": (
-                        f"{t.get('decided_by_name') or t['to_name']} disputed handover: "
-                        f"{t.get('decision_reason') or 'No reason given'}. Custody unchanged."
-                    ),
-                }
-            )
-        elif t["transfer_status"] == "cancelled":
-            timeline.append(
-                {
-                    "stage": f"Transfer #{t['transfer_id']} Cancelled",
-                    "status": "cancelled",
-                    "timestamp": t.get("decided_at"),
-                    "details": (
-                        f"{t.get('decided_by_name') or t['from_name']} closed handover: "
-                        f"{t.get('decision_reason') or 'Cancelled before acceptance'}. Custody unchanged."
-                    ),
-                }
-            )
+            if t["transfer_status"] == "received":
+                timeline.append(
+                    {
+                        "stage": f"Transfer #{t['transfer_id']} Accepted",
+                        "status": "completed",
+                        "timestamp": t.get("received_time") or t.get("decided_at"),
+                        "details": (
+                            f"{t['to_name']} accepted custody. Current custodian became {t['to_name']}. "
+                            f"Pending SHA-256 blockchain anchor prepared."
+                        ),
+                    }
+                )
+            elif t["transfer_status"] == "disputed":
+                timeline.append(
+                    {
+                        "stage": f"Transfer #{t['transfer_id']} Disputed",
+                        "status": "disputed",
+                        "timestamp": t.get("decided_at"),
+                        "details": (
+                            f"{t.get('decided_by_name') or t['to_name']} disputed handover: "
+                            f"{t.get('decision_reason') or 'No reason given'}. Custody unchanged."
+                        ),
+                    }
+                )
+            elif t["transfer_status"] == "cancelled":
+                timeline.append(
+                    {
+                        "stage": f"Transfer #{t['transfer_id']} Cancelled",
+                        "status": "cancelled",
+                        "timestamp": t.get("decided_at"),
+                        "details": (
+                            f"{t.get('decided_by_name') or t['from_name']} closed handover: "
+                            f"{t.get('decision_reason') or 'Cancelled before acceptance'}. Custody unchanged."
+                        ),
+                    }
+                )
+
+    pre_qa_transfers = [t for t in transfers if t["transfer_stage"] != "processor_to_manufacturer"]
+    post_qa_transfers = [t for t in transfers if t["transfer_stage"] == "processor_to_manufacturer"]
+    _append_transfer_events(pre_qa_transfers)
 
     proc_records = fetch_all(
         """
@@ -1050,6 +1109,46 @@ def build_batch_custody_timeline(batch: dict[str, Any], collection: dict[str, An
                 "status": ev_status,
                 "timestamp": qr["tested_at"],
                 "details": " — ".join(details_parts),
+            }
+        )
+
+    _append_transfer_events(post_qa_transfers)
+
+    product_allocs = fetch_all(
+        """
+        SELECT
+            pi.quantity_used,
+            pi.unit,
+            pi.percentage_share,
+            p.product_code,
+            p.product_name,
+            p.formulation_type,
+            p.manufactured_at,
+            p.created_at,
+            u_mfg.full_name AS manufacturer_name,
+            bt.tx_status AS blockchain_status
+        FROM product_ingredients pi
+        JOIN products p ON p.product_id = pi.product_id
+        JOIN users u_mfg ON u_mfg.user_id = p.manufacturer_id
+        LEFT JOIN blockchain_transactions bt
+               ON bt.entity_type = 'product'
+              AND bt.entity_id = p.product_id
+        WHERE pi.batch_id = %s
+        ORDER BY COALESCE(p.manufactured_at, p.created_at) ASC, pi.ingredient_id ASC
+        """,
+        (batch["batch_id"],),
+    )
+    for alloc in product_allocs:
+        share_txt = f" ({alloc['percentage_share']}% of mix)" if alloc.get("percentage_share") is not None else ""
+        timeline.append(
+            {
+                "stage": f"Allocated to Product {alloc['product_code']} ({alloc['product_name']})",
+                "status": "completed",
+                "timestamp": alloc.get("manufactured_at") or alloc["created_at"],
+                "details": (
+                    f"{alloc['manufacturer_name']} allocated {alloc['quantity_used']} {alloc['unit']}{share_txt} "
+                    f"into {alloc['formulation_type']}. Pending SHA-256 blockchain anchor ({alloc.get('blockchain_status') or 'pending'})."
+                ),
             }
         )
 

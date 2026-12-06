@@ -158,22 +158,22 @@ Laboratory inspection and contaminant test records, extended safely in Migration
 Columns: `report_id`, `batch_id`, `event_uuid` (`CHAR(36)`), `inspector_id`, `laboratory_name` (`VARCHAR(160)`), `report_code`, `moisture_pct` (`DECIMAL(5,2)`), `ash_content_pct` (`DECIMAL(5,2)`), `heavy_metals_ppm` (`DECIMAL(8,3)`), `foreign_matter_pct` (`DECIMAL(5,2)` nullable), `pesticide_residue_pass`, `microbial_pass`, `visual_adulteration_pass`, `overall_status` (`ENUM('passed','failed','pending')`), `certificate_path`, `certificate_sha256` (`CHAR(64)`), `tested_at`, `remarks`, `record_hash`, `hash_schema_version` (`VARCHAR(16)`), `created_at`, `updated_at`.
 
 ### 8. `products`
-Finished Ayurvedic product batches produced by manufacturers.
+Finished Ayurvedic product batches produced by manufacturers, extended safely in Migration `008_manufacturing_governance.sql` with `event_uuid`, product descriptions, facility/production references, detailed `output_quantity` / `output_unit`, optional discrete package counts/net weights, `manufacturing_loss`, `manufactured_at`, EXIF-stripped `photo_path` / `photo_sha256`, and `hash_schema_version` (`'1.0'`).
 - **Primary Key:** `product_id`
-- **Unique Key:** `uq_products_code` (`product_code`)
+- **Unique Keys:** `uq_products_code` (`product_code`), `uq_products_event_uuid` (`event_uuid`)
 - **Foreign Key:** `manufacturer_id -> users(user_id)`
-- **Checks:** `batch_size > 0`, `expiry_date > manufacture_date`
+- **Checks:** `batch_size > 0`, `output_quantity > 0`, `package_count > 0`, `net_quantity_per_package > 0`, `manufacturing_loss >= 0`, `expiry_date > manufacture_date`
 
-Columns: `product_id`, `product_code`, `product_name`, `formulation_type`, `manufacturer_id`, `batch_size` (`DECIMAL(12,3)`), `batch_unit`, `manufacture_date`, `expiry_date`, `product_status`, `formulation_notes`, `record_hash`, `created_at`, `updated_at`.
+Columns: `product_id`, `product_code`, `event_uuid`, `product_name`, `product_description`, `formulation_type`, `manufacturer_id`, `facility_reference`, `production_reference`, `batch_size`, `output_quantity`, `output_unit`, `package_count`, `net_quantity_per_package`, `net_package_unit`, `manufacturing_loss`, `packaging_info`, `batch_unit`, `manufacture_date`, `manufactured_at`, `expiry_date`, `product_status`, `formulation_notes`, `photo_path`, `photo_sha256`, `record_hash`, `hash_schema_version`, `created_at`, `updated_at`.
 
 ### 9. `product_ingredients`
-Many-to-many bridge linking multiple source `herb_batches` to each finished `product`.
+Many-to-many bridge linking multiple source `herb_batches` to each finished `product`, including processing and QA report provenance foreign keys added in Migration `008_manufacturing_governance.sql`.
 - **Primary Key:** `ingredient_id`
 - **Unique Key:** `uq_product_ingredient_pair` (`product_id`, `batch_id`)
-- **Foreign Keys:** `product_id -> products(product_id)`, `batch_id -> herb_batches(batch_id)`
+- **Foreign Keys:** `product_id -> products(product_id)`, `batch_id -> herb_batches(batch_id)`, `processing_id -> processing_records(processing_id)`, `quality_report_id -> quality_reports(report_id)`
 - **Checks:** `quantity_used > 0`, `percentage_share` in `(0, 100]`
 
-Columns: `ingredient_id`, `product_id`, `batch_id`, `quantity_used` (`DECIMAL(12,3)`), `unit`, `percentage_share` (`DECIMAL(5,2)`), `created_at`, `updated_at`.
+Columns: `ingredient_id`, `product_id`, `batch_id`, `quantity_used` (`DECIMAL(12,3)`), `unit`, `processing_id`, `quality_report_id`, `percentage_share` (`DECIMAL(5,2)`), `created_at`, `updated_at`.
 
 ### 10. `blockchain_transactions`
 On-chain anchor tracking for future Solidity smart contract events (`pending`, `confirmed`, `failed` states; `tx_hash`, `block_number`, `contract_address`, `confirmed_at` remain `NULL` until genuinely submitted and confirmed).

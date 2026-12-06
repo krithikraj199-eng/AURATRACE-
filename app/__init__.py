@@ -18,6 +18,7 @@ from app.routes.custody import custody_bp
 from app.routes.dashboard import dashboard_bp
 from app.routes.farmer import farmer_bp
 from app.routes.main import main_bp
+from app.routes.manufacturer import manufacturer_bp
 from app.routes.processor import processor_bp
 from app.routes.quality import quality_bp
 
@@ -39,6 +40,7 @@ def create_app(config_class=Config):
     app.register_blueprint(custody_bp)
     app.register_blueprint(processor_bp)
     app.register_blueprint(quality_bp)
+    app.register_blueprint(manufacturer_bp)
 
     @app.before_request
     def load_logged_in_user():

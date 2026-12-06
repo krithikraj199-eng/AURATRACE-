@@ -18,6 +18,7 @@ MIGRATION_004_PATH = BASE_DIR / "database" / "migrations" / "004_collection_loca
 MIGRATION_005_PATH = BASE_DIR / "database" / "migrations" / "005_custody_transfer_governance.sql"
 MIGRATION_006_PATH = BASE_DIR / "database" / "migrations" / "006_processing_governance.sql"
 MIGRATION_007_PATH = BASE_DIR / "database" / "migrations" / "007_quality_inspection_governance.sql"
+MIGRATION_008_PATH = BASE_DIR / "database" / "migrations" / "008_manufacturing_governance.sql"
 
 
 class DatabaseError(Exception):
@@ -261,6 +262,27 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                     upper_mig = mig_stmt.upper()
                     if "DROP DATABASE" in upper_mig or "DROP TABLE" in upper_mig or "TRUNCATE " in upper_mig:
                         raise DatabaseError("Refusing destructive SQL statement in migration 007.")
+                    cursor.execute(mig_stmt)
+
+        # Apply versioned Migration 008 safely if `event_uuid` column is not yet present on products
+        if sql_file_path is None and MIGRATION_008_PATH.exists():
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = 'auratrace'
+                  AND TABLE_NAME = 'products'
+                  AND COLUMN_NAME = 'event_uuid'
+                """
+            )
+            has_prod_uuid = cursor.fetchone()[0] > 0
+            if not has_prod_uuid:
+                for mig_stmt in _split_sql_statements(
+                    MIGRATION_008_PATH.read_text(encoding="utf-8")
+                ):
+                    upper_mig = mig_stmt.upper()
+                    if "DROP DATABASE" in upper_mig or "DROP TABLE" in upper_mig or "TRUNCATE " in upper_mig:
+                        raise DatabaseError("Refusing destructive SQL statement in migration 008.")
                     cursor.execute(mig_stmt)
 
         cursor.execute("SHOW TABLES")

@@ -15,13 +15,16 @@
   <a href="{{ url_for('processor.processing_history') }}" class="btn btn-aura-outline-dark btn-sm">
     Processing History ({{ data.kpis.total_runs }})
   </a>
+  <a href="{{ url_for('custody.new_transfer') }}" class="btn btn-aura-outline-dark btn-sm">
+    Dispatch QA-Passed Stock
+  </a>
   <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">
     Custody Transfer History
   </a>
 </div>
 <div class="aura-action-tile">
-  <strong class="d-block">Laboratory QA Inspection</strong>
-  <span class="text-muted">Scheduled for Day 13 ({{ data.kpis.qa_pending_count }} queued)</span>
+  <strong class="d-block">Laboratory QA &amp; Dispatch</strong>
+  <span class="text-muted">{{ data.kpis.qa_pending_count }} batch(es) queued for QA lab clearance</span>
 </div>
 {% endblock %}
 
@@ -189,6 +192,10 @@
               {% if b.is_eligible_for_processing %}
                 <a href="{{ url_for('processor.new_processing', batch_code=b.batch_code) }}" class="btn btn-aura-primary btn-sm text-nowrap">
                   Process Batch
+                </a>
+              {% elif b.batch_status == 'qa_passed' %}
+                <a href="{{ url_for('custody.new_transfer', batch_code=b.batch_code) }}" class="btn btn-aura-primary btn-sm text-nowrap">
+                  Dispatch to Manufacturer
                 </a>
               {% elif b.processing_id %}
                 <a href="{{ url_for('processor.processing_detail', record_id=b.processing_id) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="aura-dash-shell py-4 py-lg-5">
+  <div class="container-xxl">
+    <div class="aura-dash-hero mb-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <span class="aura-eyebrow aura-eyebrow-hero mb-2">Ayurvedic Manufacturing &amp; Multi-Herb Formulation</span>
+          <h1>{% block mfg_heading %}Manufacturing Workspace{% endblock %}</h1>
+          <p class="small aura-text-ivory-soft mb-0">{% block mfg_subheading %}QA-verified custody stock, multi-batch ingredient allocation, and canonical provenance.{% endblock %}</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="aura-indicator-pill">
+            <i data-lucide="package-check" width="14" height="14" class="text-warning" aria-hidden="true"></i>
+            {{ current_user.full_name }} ({{ current_user.role|replace('_', ' ')|title }})
+          </span>
+          <a href="{{ dashboard_home_url }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+            Overview Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <aside class="col-lg-3" aria-label="Manufacturing Workspace Menu">
+        <div class="aura-admin-sidebar p-3 mb-4">
+          <div class="d-flex align-items-center justify-content-between px-2 pb-2 mb-2 border-bottom border-light border-opacity-10">
+            <span class="small fw-semibold text-uppercase aura-text-gold">Manufacturing Menu</span>
+            <span class="badge text-bg-warning text-dark">GMP Unit</span>
+          </div>
+
+          <nav class="nav flex-column gap-1" aria-label="Manufacturing Navigation">
+            <a class="aura-admin-nav-link" href="{{ dashboard_home_url }}">
+              <i data-lucide="layout-dashboard" width="17" height="17" aria-hidden="true"></i>
+              <span>Overview Dashboard</span>
+            </a>
+            {% if current_user.role == 'manufacturer' %}
+              <a class="aura-admin-nav-link" href="{{ url_for('custody.incoming_transfers') }}">
+                <i data-lucide="inbox" width="17" height="17" aria-hidden="true"></i>
+                <span>Incoming Transfers</span>
+              </a>
+              <a class="aura-admin-nav-link {{ 'active' if mfg_section == 'ingredients' else '' }}" href="{{ url_for('manufacturer.ingredient_inventory') }}">
+                <i data-lucide="boxes" width="17" height="17" aria-hidden="true"></i>
+                <span>Ingredient Inventory</span>
+              </a>
+              <a class="aura-admin-nav-link {{ 'active' if mfg_section == 'new' else '' }}" href="{{ url_for('manufacturer.new_product') }}">
+                <i data-lucide="flask-round" width="17" height="17" aria-hidden="true"></i>
+                <span>Create Formulation</span>
+              </a>
+            {% endif %}
+            <a class="aura-admin-nav-link {{ 'active' if mfg_section == 'products' else '' }}" href="{{ url_for('manufacturer.products_list') }}">
+              <i data-lucide="package-check" width="17" height="17" aria-hidden="true"></i>
+              <span>Manufactured Products</span>
+            </a>
+            <a class="aura-admin-nav-link" href="{{ url_for('custody.transfers_list') }}">
+              <i data-lucide="truck" width="17" height="17" aria-hidden="true"></i>
+              <span>Custody History</span>
+            </a>
+          </nav>
+
+          <div class="mt-4 pt-3 border-top border-light border-opacity-10 px-2 small aura-text-ivory-soft">
+            <strong class="d-block text-white mb-1">Custody &amp; Quality Rule</strong>
+            <p class="mb-2">
+              Formulations may consume only batches with accepted <code>qa_passed</code> manufacturer custody and complete laboratory COA evidence.
+            </p>
+            <p class="mb-0">
+              QR generation arrives on <strong>Day 19</strong> after blockchain wallet integration (Days 15&ndash;18).
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <div class="col-lg-9">
+        {% block mfg_main %}{% endblock %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

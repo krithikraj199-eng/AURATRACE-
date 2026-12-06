@@ -116,6 +116,38 @@
               >
             </div>
 
+            <div class="col-md-6">
+              <label for="specRefInput" class="form-label small fw-semibold">
+                Quality Specification &amp; Version Reference <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="specRefInput"
+                name="specification_reference"
+                class="form-control"
+                maxlength="160"
+                placeholder="e.g. API Monograph / Facility QA-SOP-13 v1.0"
+                value="{{ form_data.get('specification_reference', '') }}"
+                required
+              >
+            </div>
+
+            <div class="col-md-6">
+              <label for="acceptanceCriteriaInput" class="form-label small fw-semibold">
+                Documented Acceptance Criteria Reference <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="acceptanceCriteriaInput"
+                name="acceptance_criteria"
+                class="form-control"
+                maxlength="255"
+                placeholder="e.g. Verified COA compliance with facility impurity &amp; microbial limits"
+                value="{{ form_data.get('acceptance_criteria', '') }}"
+                required
+              >
+            </div>
+
             <div class="col-sm-6 col-md-3">
               <label for="moistureInput" class="form-label small fw-semibold">
                 Moisture (%) <span class="text-danger">*</span>
@@ -241,7 +273,7 @@
 
             <div class="col-md-6">
               <label for="certFileInput" class="form-label small fw-semibold">
-                Supporting Lab Certificate / Photo (Optional JPEG, PNG, or PDF)
+                Supporting Lab Certificate / Photo (JPEG, PNG, or PDF; Required if Passed)
               </label>
               <input
                 type="file"

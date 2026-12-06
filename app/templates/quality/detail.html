@@ -57,6 +57,15 @@
             <dd class="mb-0 fw-semibold">{{ r.laboratory_name or 'Not recorded' }}</dd>
           </div>
           <div>
+            <dt class="text-muted fw-normal">Quality Specification &amp; Criteria</dt>
+            <dd class="mb-0">
+              <span class="fw-semibold">{{ r.specification_reference or 'Legacy pre-Day 14 record' }}</span>
+              {% if r.acceptance_criteria %}
+                <span class="d-block text-muted">{{ r.acceptance_criteria }}</span>
+              {% endif %}
+            </dd>
+          </div>
+          <div>
             <dt class="text-muted fw-normal">Laboratory Test Time (UTC)</dt>
             <dd class="mb-0">{{ r.tested_at }}</dd>
           </div>
@@ -175,8 +184,8 @@
           {% if detail.cert_is_pdf %}
             <div class="p-3 border rounded-3 bg-light mb-2">
               <strong class="d-block mb-2">Verified Laboratory Certificate (PDF)</strong>
-              <a href="{{ url_for('quality.report_certificate', report_id=r.report_id) }}" target="_blank" rel="noopener noreferrer" class="btn btn-aura-outline-dark btn-sm">
-                Open Private PDF Certificate
+              <a href="{{ url_for('quality.report_certificate', report_id=r.report_id) }}" class="btn btn-aura-outline-dark btn-sm">
+                Download Private PDF Certificate (Attachment)
               </a>
             </div>
           {% else %}

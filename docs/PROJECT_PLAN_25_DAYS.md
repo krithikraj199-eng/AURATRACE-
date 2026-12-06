@@ -14,13 +14,18 @@
 - **Days 9–10:** Supply chain custody transfers (`recordCustodyTransfer`), processing logs (`recordProcessing`), and MySQL-to-blockchain `tx_hash` confirmation tracking.
 - **Days 11–12:** Quality assurance / lab test verification UI (`recordQualityInspection`) and batch approval/rejection gating.
 
-## Phase 3: Manufacturing, QR & Consumer Portal (Days 13–19)
-- **Days 13–14:** Manufacturing batch formulation linking multiple quality-approved `herb_batches` (`registerProduct` on-chain + `product_ingredients` off-chain).
-- **Days 15–16:** Python `qrcode` generation for finished batches & printable product labels.
-- **Days 17–19:** Public QR consumer verification portal (farm-to-shelf timeline, Leaflet harvest map, live SHA-256 vs on-chain proof verification).
+## Phase 3: Manufacturing, Blockchain Integration, Verification & Consumer Portal (Days 13–22)
+- **Day 13 (Completed):** Laboratory quality inspection, contaminant screening, and manufacturer gating (`recordQualityInspection`).
+- **Day 14 (Completed):** Ayurvedic product formulation linking multiple QA-approved held batches (`products` + `product_ingredients` + `processor_to_manufacturer` custody).
+- **Day 15:** Flask-to-blockchain integration and stakeholder wallet mapping.
+- **Day 16:** Authorized blockchain event recording (`registerHerbBatch`, `recordCustodyTransfer`, `recordProcessing`, `recordQualityInspection`, `registerProduct`).
+- **Day 17:** Data integrity verification (MySQL vs. Solidity SHA-256 verification).
+- **Day 18:** Tampering detection demonstration.
+- **Day 19:** Python `qrcode` generation for finished batches & printable product labels.
+- **Day 20:** Public consumer verification portal (`/verify` farm-to-shelf timeline & district-level map).
+- **Days 21–22:** End-to-end, physical smartphone GPS (HTTPS field check), and security testing.
 
-## Phase 4: Hardening, Testing & Delivery (Days 20–25)
-- **Days 20–21:** Input validation, stale-node/DB error handling, UI polish, and security audit.
-- **Days 22–23:** End-to-end integration tests (harvest → custody → processing → QA → manufacture → QR scan → blockchain verify).
-- **Day 24:** Documentation finalization, demo seed data, and deployment runbook check.
+## Phase 4: Hardening, Final Review & Delivery (Days 23–25)
+- **Day 23:** Full regression, edge-case hardening, and UI polish.
+- **Day 24:** Documentation finalization, clean demo seed data, and deployment runbook check.
 - **Day 25:** Final review, demo walkthrough, and project presentation prep.

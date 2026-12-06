@@ -1,0 +1,143 @@
+{% extends "manufacturer/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, batch_status_pill %}
+
+{% block title %}Ingredient Inventory — AURA TRACE{% endblock %}
+{% block mfg_heading %}Botanical Ingredient Inventory{% endblock %}
+{% block mfg_subheading %}QA-approved batches held in your custody vs. processor-held batches awaiting transfer.{% endblock %}
+
+{% block mfg_main %}
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Traceable Ingredient Stock</h2>
+      <span class="small text-muted">{{ listing.total_items }} matching herb batch(es)</span>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('custody.incoming_transfers') }}" class="btn btn-aura-outline-dark btn-sm">
+        Incoming Transfers
+      </a>
+      <a href="{{ url_for('manufacturer.new_product') }}" class="btn btn-aura-primary btn-sm">
+        + Create Formulation
+      </a>
+    </div>
+  </div>
+
+  <div class="p-3 p-md-4 border-bottom bg-light bg-opacity-50">
+    <form method="get" action="{{ url_for('manufacturer.ingredient_inventory') }}" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label for="ingSearch" class="form-label small fw-semibold mb-1">Search Batch or Botanical</label>
+        <input
+          type="text"
+          id="ingSearch"
+          name="search"
+          class="form-control form-control-sm"
+          value="{{ search }}"
+          placeholder="e.g. AT-HB, Ashwagandha..."
+        >
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <label for="ingScope" class="form-label small fw-semibold mb-1">Custody &amp; Stock Scope</label>
+        <select id="ingScope" name="scope" class="form-select form-select-sm">
+          <option value="all" {{ 'selected' if scope == 'all' else '' }}>All QA-Approved &amp; Held</option>
+          <option value="held" {{ 'selected' if scope == 'held' else '' }}>Held by You (Ready)</option>
+          <option value="incoming" {{ 'selected' if scope == 'incoming' else '' }}>Awaiting Processor Handoff</option>
+          <option value="exhausted" {{ 'selected' if scope == 'exhausted' else '' }}>Exhausted / Consumed</option>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <label for="ingSort" class="form-label small fw-semibold mb-1">Sort By</label>
+        <select id="ingSort" name="sort_by" class="form-select form-select-sm">
+          <option value="updated_at" {{ 'selected' if sort_by == 'updated_at' else '' }}>Most Recent Update</option>
+          <option value="batch_code" {{ 'selected' if sort_by == 'batch_code' else '' }}>Batch Code</option>
+          <option value="herb_name" {{ 'selected' if sort_by == 'herb_name' else '' }}>Herb Name</option>
+          <option value="remaining_quantity" {{ 'selected' if sort_by == 'remaining_quantity' else '' }}>Remaining Quantity</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-aura-primary btn-sm flex-grow-1">Apply</button>
+        <a href="{{ url_for('manufacturer.ingredient_inventory') }}" class="btn btn-aura-outline-dark btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  {% if listing.batches %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col">Batch &amp; Species</th>
+            <th scope="col">Available Stock</th>
+            <th scope="col">QA Clearance</th>
+            <th scope="col">Processing</th>
+            <th scope="col">Custody &amp; Eligibility</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in listing.batches %}
+          <tr>
+            <td>
+              <code class="d-inline-block mb-1">{{ b.batch_code }}</code>
+              <div>
+                <strong>{{ b.herb_name }}</strong>
+                <span class="d-block small fst-italic text-muted">{{ b.botanical_name }}</span>
+              </div>
+            </td>
+            <td class="text-nowrap">
+              <strong>{{ b.remaining_quantity }} {{ b.unit }}</strong>
+              <span class="d-block small text-muted">Processed: {{ b.processed_quantity }} {{ b.unit }}</span>
+            </td>
+            <td class="small">
+              {% if b.qa_report_code %}
+                <code>{{ b.qa_report_code }}</code>
+              {% endif %}
+              <div class="mt-1">{{ batch_status_pill(b.qa_verdict or b.batch_status) }}</div>
+            </td>
+            <td class="small">{{ b.process_type|title if b.process_type else '—' }}</td>
+            <td class="small">
+              <div class="mb-1">
+                {% if b.current_custodian_id == current_user.user_id %}
+                  <span class="aura-status aura-status-success">Held by You</span>
+                {% else %}
+                  <span>{{ b.custodian_name }} ({{ b.custodian_role|replace('_', ' ')|title }})</span>
+                {% endif %}
+              </div>
+              {% if b.is_manufacturing_eligible %}
+                <span class="badge text-bg-success">Eligible for Formulation</span>
+              {% elif b.batch_status == 'manufactured' %}
+                <span class="badge text-bg-secondary">Exhausted</span>
+              {% elif b.has_pending_incoming %}
+                <span class="badge text-bg-warning text-dark">Pending Your Receipt</span>
+              {% elif b.current_custodian_id != current_user.user_id %}
+                <span class="badge text-bg-info">Awaiting Processor Transfer</span>
+              {% else %}
+                <span class="badge text-bg-danger">QA/Record Incomplete</span>
+              {% endif %}
+            </td>
+            <td class="text-nowrap">
+              {% if b.is_manufacturing_eligible %}
+                <a href="{{ url_for('manufacturer.new_product', batch_code=b.batch_code) }}" class="btn btn-aura-primary btn-sm">
+                  Formulate
+                </a>
+              {% elif b.has_pending_incoming %}
+                <a href="{{ url_for('custody.incoming_transfers') }}" class="btn btn-aura-outline-dark btn-sm">
+                  Accept Receipt
+                </a>
+              {% else %}
+                <span class="small text-muted">Restricted</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state(
+      'boxes',
+      'No Ingredient Batches Matching Filter',
+      'QA-passed herb batches transferred into your manufacturer custody will appear here.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

@@ -298,8 +298,8 @@ class Day11CustodyTransferTests(unittest.TestCase):
             self.assertIn("/login", resp.location)
 
     def test_02_role_restrictions_and_ineligible_initiators(self) -> None:
+        # QA inspector, manufacturer, and admin remain unauthorized to initiate transfers
         for role_email in (
-            f"{TEST_PREFIX}processor_a@auratrace.test",
             f"{TEST_PREFIX}qa@auratrace.test",
             f"{TEST_PREFIX}mfg@auratrace.test",
             f"{TEST_PREFIX}admin@auratrace.test",
@@ -308,6 +308,13 @@ class Day11CustodyTransferTests(unittest.TestCase):
             self._login(c, role_email)
             resp = c.get("/custody/transfers/new")
             self.assertEqual(resp.status_code, 403)
+
+        # Processor can open Day 14 Processor->Manufacturer dispatch page, but sees no pre-QA batches
+        pc = self.app.test_client()
+        self._login(pc, f"{TEST_PREFIX}processor_a@auratrace.test")
+        p_resp = pc.get("/custody/transfers/new")
+        self.assertEqual(p_resp.status_code, 200)
+        self.assertIn(b"No Eligible Batches Available", p_resp.data)
 
     def test_03_full_two_party_chain_farmer_transporter_processor(self) -> None:
         farmer_c = self.app.test_client()

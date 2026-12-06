@@ -368,6 +368,8 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
         return {
             "batch_id": str(batch_id),
             "laboratory_name": "TN Botanical Analytical Lab, Coimbatore",
+            "specification_reference": "API Monograph / Facility QA-SOP-13 v1.0",
+            "acceptance_criteria": "COA verification against batch purity specs; pesticide/microbial/visual screening required clean",
             "tested_at": tested_at.strftime("%Y-%m-%dT%H:%M:%S"),
             "moisture_pct": "8.20",
             "ash_content_pct": "5.40",
@@ -380,6 +382,13 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
             "remarks": remarks,
             "qa_confirmed": "1",
         }
+
+    def _pdf_storage(self, label: str = "coa.pdf") -> FileStorage:
+        return FileStorage(
+            stream=BytesIO(_make_valid_pdf_bytes(label)),
+            filename=label,
+            content_type="application/pdf",
+        )
 
     def test_01_access_controls_and_account_gating(self) -> None:
         for path in ("/quality/queue", "/quality/reports", "/quality/reports/new"):
@@ -405,6 +414,8 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
                     {
                         "batch_id": "1",
                         "laboratory_name": "Lab",
+                        "specification_reference": "API QA-SOP-13 v1.0",
+                        "acceptance_criteria": "Documented COA clean",
                         "tested_at": datetime.now(timezone.utc).replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M:%S"),
                         "moisture_pct": "8.0",
                         "ash_content_pct": "5.0",
@@ -415,6 +426,7 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
                         "overall_status": "passed",
                         "qa_confirmed": "1",
                     },
+                    cert_file=self._pdf_storage("bad_actor.pdf"),
                 )
             self.assertEqual(svc_code, 403)
 
@@ -477,6 +489,7 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
             _, errs, code = record_quality_inspection(
                 self.users["inspector"],
                 self._valid_qa_form(int(collected["batch_id"]), now_dt),
+                cert_file=self._pdf_storage("col_only.pdf"),
             )
             self.assertEqual(code, 409)
             self.assertTrue(any("qa_pending" in e.lower() for e in errs))
@@ -484,6 +497,7 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
             _, errs_np, code_np = record_quality_inspection(
                 self.users["inspector"],
                 self._valid_qa_form(int(unprocessed_qa["batch_id"]), now_dt),
+                cert_file=self._pdf_storage("no_proc.pdf"),
             )
             self.assertEqual(code_np, 409)
             self.assertTrue(any("botanical processing" in e.lower() for e in errs_np))
@@ -524,7 +538,7 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
             self.assertIsNone(report_row["foreign_matter_pct"])
             self.assertTrue(report_row["certificate_path"].startswith("certificates/"))
             self.assertEqual(len(report_row["certificate_sha256"]), 64)
-            self.assertEqual(report_row["hash_schema_version"], "1.0")
+            self.assertEqual(report_row["hash_schema_version"], "1.1")
             self.assertEqual(len(report_row["record_hash"]), 64)
 
             batch_row = fetch_one("SELECT * FROM herb_batches WHERE batch_id = %s", (batch_id,))
@@ -569,14 +583,15 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
             tampered["moisture_pct"] = Decimal("14.50")
             self.assertFalse(verify_persisted_quality_hash(batch_code=batch_code, report_row=tampered)[0])
 
-        # Detail view and secure certificate download with X-Content-Type-Options: nosniff
+        # Detail view and secure certificate download with attachment delivery + X-Content-Type-Options: nosniff
         detail_resp = insp_c.get(f"/quality/reports/{report_row['report_id']}")
         self.assertEqual(detail_resp.status_code, 200)
-        self.assertIn(b"Verified Match (v1.0)", detail_resp.data)
+        self.assertIn(b"Verified Match (v1.1)", detail_resp.data)
 
         cert_resp = insp_c.get(f"/quality/reports/{report_row['report_id']}/certificate")
         self.assertEqual(cert_resp.status_code, 200)
         self.assertEqual(cert_resp.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertIn("attachment", cert_resp.headers.get("Content-Disposition", "").lower())
         self.assertTrue(cert_resp.data.startswith(b"%PDF-"))
         cert_resp.close()
 
@@ -662,7 +677,11 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
             good_time = info["processed_at"] + timedelta(seconds=5)
 
             before_form = self._valid_qa_form(batch_id, info["processed_at"] - timedelta(minutes=15))
-            _, errs, code = record_quality_inspection(self.users["inspector"], before_form)
+            _, errs, code = record_quality_inspection(
+                self.users["inspector"],
+                before_form,
+                cert_file=self._pdf_storage("before_proc.pdf"),
+            )
             self.assertEqual(code, 400)
             self.assertTrue(any("cannot precede processing completion" in e.lower() for e in errs))
 
@@ -700,7 +719,7 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
         after_files = set(CERTIFICATES_DIR.glob("*")) if CERTIFICATES_DIR.exists() else set()
         self.assertEqual(before_files, after_files)
 
-        # Truncated %PDF- without %%EOF rejected cleanly too
+        # Truncated %PDF- without %%EOF and active /JavaScript PDF rejected cleanly
         get_new_trunc = insp_c.get("/quality/reports/new")
         trunc_pdf = self._valid_qa_form(batch_id, good_time)
         trunc_pdf["csrf_token"] = _extract_csrf(get_new_trunc.data)
@@ -710,6 +729,26 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
         self.assertEqual(trunc_up.status_code, 400)
         self.assertIn(b"corrupted or truncated", trunc_up.data)
         self.assertEqual(before_files, set(CERTIFICATES_DIR.glob("*")) if CERTIFICATES_DIR.exists() else set())
+
+        get_new_js = insp_c.get("/quality/reports/new")
+        js_pdf_bytes = _make_valid_pdf_bytes(batch_id).replace(b"%%EOF", b"/OpenAction << /S /JavaScript /JS (app.alert(1)) >>\n%%EOF")
+        js_pdf = self._valid_qa_form(batch_id, good_time)
+        js_pdf["csrf_token"] = _extract_csrf(get_new_js.data)
+        js_pdf["submission_token"] = _extract_sub_token(get_new_js.data)
+        js_pdf["certificate_file"] = (BytesIO(js_pdf_bytes), "active_js.pdf", "application/pdf")
+        js_up = insp_c.post("/quality/reports/new", data=js_pdf, content_type="multipart/form-data")
+        self.assertEqual(js_up.status_code, 400)
+        self.assertIn(b"disallowed active scripts", js_up.data)
+        self.assertEqual(before_files, set(CERTIFICATES_DIR.glob("*")) if CERTIFICATES_DIR.exists() else set())
+
+        # Passed verdict without supporting certificate blocked
+        _, no_cert_errs, no_cert_code = record_quality_inspection(
+            self.users["inspector"],
+            self._valid_qa_form(batch_id, good_time, verdict="passed"),
+            cert_file=None,
+        )
+        self.assertEqual(no_cert_code, 400)
+        self.assertTrue(any("certificate" in e.lower() for e in no_cert_errs))
 
         get_new2 = insp_c.get("/quality/reports/new")
         form_img = self._valid_qa_form(batch_id, good_time)
@@ -738,7 +777,11 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
 
         def _submit(inspector_id: int) -> int:
             with self.app.app_context():
-                _, _, status = record_quality_inspection(inspector_id, dict(payload))
+                _, _, status = record_quality_inspection(
+                    inspector_id,
+                    dict(payload),
+                    cert_file=self._pdf_storage(f"conc_{inspector_id}.pdf"),
+                )
                 return status
 
         with ThreadPoolExecutor(max_workers=2) as pool:

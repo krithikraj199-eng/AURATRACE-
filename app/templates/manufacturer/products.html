@@ -1,0 +1,100 @@
+{% extends "manufacturer/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, batch_status_pill, tx_status_pill %}
+
+{% block title %}Manufactured Products — AURA TRACE{% endblock %}
+{% block mfg_heading %}Manufactured Ayurvedic Products{% endblock %}
+{% block mfg_subheading %}Verified multi-herb formulations, ingredient batch counts, and SHA-256 provenance anchors.{% endblock %}
+
+{% block mfg_main %}
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Finished Product Registry</h2>
+      <span class="small text-muted">{{ listing.total_items }} product batch(es)</span>
+    </div>
+    {% if not is_admin_readonly %}
+      <a href="{{ url_for('manufacturer.new_product') }}" class="btn btn-aura-primary btn-sm">
+        + Create Formulation
+      </a>
+    {% else %}
+      <span class="aura-status aura-status-info">Read-Only Oversight</span>
+    {% endif %}
+  </div>
+
+  <div class="p-3 p-md-4 border-bottom bg-light bg-opacity-50">
+    <form method="get" action="{{ url_for('manufacturer.products_list') }}" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label for="prodSearch" class="form-label small fw-semibold mb-1">Search Product Code, Name, or Ref</label>
+        <input
+          type="text"
+          id="prodSearch"
+          name="search"
+          class="form-control form-control-sm"
+          value="{{ search }}"
+          placeholder="e.g. AT-PD, Churna, Ref..."
+        >
+      </div>
+      <div class="col-sm-6 col-md-4">
+        <label for="prodType" class="form-label small fw-semibold mb-1">Formulation Category</label>
+        <select id="prodType" name="formulation_type" class="form-select form-select-sm">
+          <option value="">All Formulation Types</option>
+          {% for ft in formulation_types %}
+          <option value="{{ ft }}" {{ 'selected' if formulation_type == ft else '' }}>{{ ft }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-aura-primary btn-sm flex-grow-1">Apply</button>
+        <a href="{{ url_for('manufacturer.products_list') }}" class="btn btn-aura-outline-dark btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  {% if listing.products %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle mb-0">
+        <thead>
+          <tr>
+            <th scope="col">Product Code</th>
+            <th scope="col">Product &amp; Form</th>
+            <th scope="col">Manufactured (UTC)</th>
+            <th scope="col">Output</th>
+            <th scope="col">Ingredients</th>
+            <th scope="col">Blockchain / QR</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in listing.products %}
+          <tr>
+            <td><code>{{ p.product_code }}</code></td>
+            <td>
+              <strong>{{ p.product_name }}</strong>
+              <span class="d-block small text-muted">{{ p.formulation_type }}{% if is_admin_readonly %} &bull; {{ p.manufacturer_name }}{% endif %}</span>
+            </td>
+            <td class="small text-nowrap">{{ p.manufactured_at or p.manufacture_date }}</td>
+            <td class="text-nowrap">{{ p.output_quantity if p.output_quantity is not none else p.batch_size }} {{ p.output_unit or p.batch_unit }}</td>
+            <td class="small">{{ p.ingredient_count }} herb batch(es)</td>
+            <td class="small">
+              {{ tx_status_pill(p.blockchain_status) }}
+              <span class="d-block text-muted mt-1">{{ p.qr_token if p.qr_token else 'QR Pending (Day 19)' }}</span>
+            </td>
+            <td>
+              <a href="{{ url_for('manufacturer.product_detail', product_code=p.product_code) }}" class="btn btn-aura-outline-dark btn-sm">
+                View Lineage
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state(
+      'package-check',
+      'No Manufactured Products Found',
+      'Finished Ayurvedic products formulated from QA-approved ingredient stock will appear here.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

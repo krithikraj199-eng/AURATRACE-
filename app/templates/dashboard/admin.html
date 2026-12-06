@@ -21,6 +21,9 @@
   <a href="{{ url_for('quality.reports_list') }}" class="btn btn-aura-outline-dark btn-sm">
     Quality Monitor (Read-Only)
   </a>
+  <a href="{{ url_for('manufacturer.products_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    Manufacturing Monitor (Read-Only)
+  </a>
 </div>
 <div class="aura-action-tile">
   <strong class="d-block">Authorize Wallet Addresses</strong>
@@ -381,6 +384,51 @@
     </div>
   {% else %}
     {{ empty_table_state('flask-conical', 'No Quality Reports Logged Yet', 'Laboratory pass/fail contamination reports will appear here in read-only oversight mode.') }}
+  {% endif %}
+</div>
+
+<!-- Read-Only Ayurvedic Manufacturing Monitor (Day 14 Oversight) -->
+<div class="aura-dash-panel mt-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Ayurvedic Manufacturing Monitor</h2>
+      <span class="small text-muted">
+        Products: {{ data.kpis.total_products }} &bull; Allocations: {{ data.kpis.total_ingredient_allocations }} &bull; Held Stock: {{ data.kpis.held_mfg_stock_summary }} &bull; Exhausted Lots: {{ data.kpis.exhausted_batches_count }} &bull; Pending Product Tx: {{ data.kpis.pending_product_btx }}
+      </span>
+    </div>
+    <a href="{{ url_for('manufacturer.products_list') }}" class="btn btn-aura-outline-dark btn-sm">View Products</a>
+  </div>
+  {% if data.recent_products %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Product Code</th>
+            <th scope="col">Product &amp; Form</th>
+            <th scope="col">Manufacturer</th>
+            <th scope="col">Output</th>
+            <th scope="col">Ingredients</th>
+            <th scope="col">Inspect</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in data.recent_products %}
+          <tr>
+            <td><code>{{ p.product_code }}</code></td>
+            <td><strong>{{ p.product_name }}</strong> ({{ p.formulation_type }})</td>
+            <td class="small">{{ p.manufacturer_name }}</td>
+            <td class="text-nowrap small">{{ p.output_quantity if p.output_quantity is not none else p.batch_size }} {{ p.output_unit or p.batch_unit }}</td>
+            <td class="small">{{ p.ingredient_count }} herb batch(es)</td>
+            <td>
+              <a href="{{ url_for('manufacturer.product_detail', product_code=p.product_code) }}" class="btn btn-aura-outline-dark btn-sm">Inspect</a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state('package-check', 'No Products Manufactured Yet', 'Finished multi-herb Ayurvedic formulations will appear here in read-only oversight mode.') }}
   {% endif %}
 </div>
 {% endblock %}

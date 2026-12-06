@@ -33,9 +33,9 @@ from app.services.custody_service import (
 
 custody_bp = Blueprint("custody", __name__, url_prefix="/custody")
 
-CUSTODY_VIEW_ROLES = ("farmer_collector", "transporter", "processor", "administrator")
-CUSTODY_INITIATE_ROLES = ("farmer_collector", "transporter")
-CUSTODY_DECISION_ROLES = ("transporter", "processor")
+CUSTODY_VIEW_ROLES = ("farmer_collector", "transporter", "processor", "manufacturer", "administrator")
+CUSTODY_INITIATE_ROLES = ("farmer_collector", "transporter", "processor")
+CUSTODY_DECISION_ROLES = ("transporter", "processor", "manufacturer")
 
 
 def _safe_int(value: str | None, default: int, *, minimum: int = 1) -> int:
@@ -72,6 +72,7 @@ def _dashboard_endpoint_for_role(role: str) -> str:
         "farmer_collector": "dashboard.farmer_home",
         "transporter": "dashboard.transporter_home",
         "processor": "dashboard.processor_home",
+        "manufacturer": "dashboard.manufacturer_home",
         "administrator": "dashboard.admin_home",
     }
     return mapping.get(role, "dashboard.index")
@@ -119,7 +120,7 @@ def transfers_list():
         "all",
         "all",
         "Supply Chain Custody Transfers",
-        "Two-party batch handover log across collectors, transporters, and processors.",
+        "Two-party batch handover log across collectors, transporters, processors, and manufacturers.",
     )
 
 

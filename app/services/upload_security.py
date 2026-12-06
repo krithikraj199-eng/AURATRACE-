@@ -16,7 +16,8 @@ UPLOADS_ROOT = BASE_DIR / "uploads"
 COLLECTIONS_DIR = UPLOADS_ROOT / "collections"
 PROCESSING_DIR = UPLOADS_ROOT / "processing"
 CERTIFICATES_DIR = UPLOADS_ROOT / "certificates"
-ALLOWED_UPLOAD_SUBDIRS = ("collections", "processing", "certificates")
+PRODUCTS_DIR = UPLOADS_ROOT / "products"
+ALLOWED_UPLOAD_SUBDIRS = ("collections", "processing", "certificates", "products")
 
 MAX_PHOTO_BYTES = 5 * 1024 * 1024  # 5 MiB
 MAX_IMAGE_WIDTH = 6000
@@ -29,7 +30,14 @@ ALLOWED_PIL_FORMATS = {
     "PNG": ("png", "image/png"),
 }
 
-SAFE_PHOTO_REF_RE = re.compile(r"^(collections|processing|certificates)/[a-f0-9]{32}\.(jpg|png|pdf)$")
+SAFE_PHOTO_REF_RE = re.compile(r"^(collections|processing|certificates|products)/[a-f0-9]{32}\.(jpg|png|pdf)$")
+
+PDF_HEADER_RE = re.compile(rb"^%PDF-[12]\.\d")
+PDF_OBJ_RE = re.compile(rb"\d+\s+\d+\s+obj\b")
+PDF_DISALLOWED_DIRECTIVES_RE = re.compile(
+    rb"/(JavaScript|JS|OpenAction|AA|Launch|RichMedia|EmbeddedFile|GoToE|GoToR|SubmitForm|ImportData)\b",
+    re.IGNORECASE,
+)
 
 
 class UploadValidationError(Exception):
@@ -78,8 +86,16 @@ def sanitize_and_prepare_photo(
         raise UploadValidationError("Uploaded file exceeds the 5 MB maximum upload limit.")
 
     if allow_pdf and raw_bytes.startswith(b"%PDF-"):
-        if b"%%EOF" not in raw_bytes[-2048:] and b"%%EOF" not in raw_bytes:
+        if not PDF_HEADER_RE.match(raw_bytes):
+            raise UploadValidationError("Uploaded PDF header is malformed (expected PDF 1.x or 2.x).")
+        if b"%%EOF" not in raw_bytes[-4096:]:
             raise UploadValidationError("Uploaded PDF certificate appears corrupted or truncated.")
+        if not PDF_OBJ_RE.search(raw_bytes) or b"endobj" not in raw_bytes:
+            raise UploadValidationError("Uploaded PDF certificate lacks valid internal PDF object structure.")
+        if PDF_DISALLOWED_DIRECTIVES_RE.search(raw_bytes):
+            raise UploadValidationError(
+                "Uploaded PDF certificate contains disallowed active scripts, actions, or embedded objects."
+            )
         safe_rel = f"{subdir}/{uuid.uuid4().hex}.pdf"
         digest_hex = hashlib.sha256(raw_bytes).hexdigest()
         return PreparedPhoto(

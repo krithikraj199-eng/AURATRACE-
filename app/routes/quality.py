@@ -234,6 +234,23 @@ def report_certificate(report_id: int):
     if target is None or not target.exists():
         abort(404)
 
+    if target.suffix.lower() == ".pdf":
+        resp = make_response(
+            send_file(
+                target,
+                mimetype="application/pdf",
+                as_attachment=True,
+                download_name=f"qa-certificate-{report_id}.pdf",
+                conditional=True,
+                max_age=0,
+            )
+        )
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Cache-Control"] = "no-store"
+        resp.headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+        return resp
+
     resp = make_response(send_file(target, conditional=True, max_age=0))
     resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, no-store"
     return resp

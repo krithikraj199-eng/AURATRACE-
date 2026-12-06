@@ -152,6 +152,7 @@ CREATE TABLE IF NOT EXISTS `custody_transfers` (
     'transport_to_processor',
     'processor_to_qa',
     'qa_to_manufacturer',
+    'processor_to_manufacturer',
     'storage_handoff'
   ) NOT NULL,
   `transferred_quantity` DECIMAL(12, 3) NOT NULL,
@@ -264,6 +265,8 @@ CREATE TABLE IF NOT EXISTS `quality_reports` (
   `inspector_id` BIGINT UNSIGNED NOT NULL,
   `report_code` VARCHAR(64) NOT NULL,
   `laboratory_name` VARCHAR(160) NULL,
+  `specification_reference` VARCHAR(160) NULL,
+  `acceptance_criteria` VARCHAR(255) NULL,
   `moisture_pct` DECIMAL(5, 2) NULL,
   `ash_content_pct` DECIMAL(5, 2) NULL,
   `heavy_metals_ppm` DECIMAL(8, 3) NULL,
@@ -302,26 +305,46 @@ CREATE TABLE IF NOT EXISTS `quality_reports` (
 CREATE TABLE IF NOT EXISTS `products` (
   `product_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `product_code` VARCHAR(64) NOT NULL,
+  `event_uuid` CHAR(36) NULL,
   `product_name` VARCHAR(160) NOT NULL,
+  `product_description` TEXT NULL,
   `formulation_type` VARCHAR(80) NOT NULL,
   `manufacturer_id` BIGINT UNSIGNED NOT NULL,
+  `facility_reference` VARCHAR(160) NULL,
+  `production_reference` VARCHAR(80) NULL,
   `batch_size` DECIMAL(12, 3) NOT NULL,
+  `output_quantity` DECIMAL(12, 3) NULL,
+  `output_unit` ENUM('kg', 'g', 'ton', 'units', 'bottles', 'jars', 'pouches', 'packs') NULL,
+  `package_count` INT UNSIGNED NULL,
+  `net_quantity_per_package` DECIMAL(12, 3) NULL,
+  `net_package_unit` VARCHAR(16) NULL,
+  `manufacturing_loss` DECIMAL(12, 3) NULL,
+  `packaging_info` VARCHAR(255) NULL,
   `batch_unit` ENUM('kg', 'g', 'units', 'bottles') NOT NULL DEFAULT 'units',
   `manufacture_date` DATE NOT NULL,
+  `manufactured_at` DATETIME NULL,
   `expiry_date` DATE NOT NULL,
   `product_status` ENUM('draft', 'manufactured', 'qa_approved', 'released', 'recalled') NOT NULL DEFAULT 'manufactured',
   `formulation_notes` TEXT NULL,
+  `photo_path` VARCHAR(255) NULL,
+  `photo_sha256` CHAR(64) NULL,
   `record_hash` CHAR(64) NULL,
+  `hash_schema_version` VARCHAR(16) NOT NULL DEFAULT '1.0',
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`product_id`),
   UNIQUE KEY `uq_products_code` (`product_code`),
+  UNIQUE KEY `uq_products_event_uuid` (`event_uuid`),
   KEY `idx_products_manufacturer` (`manufacturer_id`),
   KEY `idx_products_status` (`product_status`),
   CONSTRAINT `fk_products_manufacturer`
     FOREIGN KEY (`manufacturer_id`) REFERENCES `users` (`user_id`)
     ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `chk_products_batch_size_pos` CHECK (`batch_size` > 0),
+  CONSTRAINT `chk_products_output_pos` CHECK (`output_quantity` IS NULL OR `output_quantity` > 0),
+  CONSTRAINT `chk_products_pkg_count_pos` CHECK (`package_count` IS NULL OR `package_count` > 0),
+  CONSTRAINT `chk_products_net_pkg_pos` CHECK (`net_quantity_per_package` IS NULL OR `net_quantity_per_package` > 0),
+  CONSTRAINT `chk_products_mfg_loss_nonneg` CHECK (`manufacturing_loss` IS NULL OR `manufacturing_loss` >= 0),
   CONSTRAINT `chk_products_expiry_after_mfg` CHECK (`expiry_date` > `manufacture_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -332,17 +355,27 @@ CREATE TABLE IF NOT EXISTS `product_ingredients` (
   `batch_id` BIGINT UNSIGNED NOT NULL,
   `quantity_used` DECIMAL(12, 3) NOT NULL,
   `unit` ENUM('kg', 'g', 'ton') NOT NULL DEFAULT 'kg',
+  `processing_id` BIGINT UNSIGNED NULL,
+  `quality_report_id` BIGINT UNSIGNED NULL,
   `percentage_share` DECIMAL(5, 2) NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`ingredient_id`),
   UNIQUE KEY `uq_product_ingredient_pair` (`product_id`, `batch_id`),
   KEY `idx_ingredient_batch` (`batch_id`),
+  KEY `idx_ingredient_processing` (`processing_id`),
+  KEY `idx_ingredient_quality_report` (`quality_report_id`),
   CONSTRAINT `fk_ingredient_product`
     FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`)
     ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_ingredient_batch`
     FOREIGN KEY (`batch_id`) REFERENCES `herb_batches` (`batch_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_ingredient_processing`
+    FOREIGN KEY (`processing_id`) REFERENCES `processing_records` (`processing_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_ingredient_quality_report`
+    FOREIGN KEY (`quality_report_id`) REFERENCES `quality_reports` (`report_id`)
     ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `chk_ingredient_qty_pos` CHECK (`quantity_used` > 0),
   CONSTRAINT `chk_ingredient_share` CHECK (`percentage_share` IS NULL OR (`percentage_share` > 0 AND `percentage_share` <= 100))

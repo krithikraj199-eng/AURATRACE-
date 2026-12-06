@@ -55,7 +55,7 @@ AURA TRACE stores three distinct UTC timestamps cleanly without overwriting one 
 
 - Exact coordinates belong strictly to authorized collectors (`@role_required("farmer_collector")`, `collector_id == g.current_user['user_id']`). Public routes (`/`, `/verify`, `/health`) never expose collector coordinates, and exact wild-harvest coordinates are never stored on-chain.
 - **Wild-Harvest Privacy Mode:** For `wild_harvested` species on `/farmer/batches/<batch_code>` and `/farmer/locations`, external OpenStreetMap tile requests are withheld behind an explicit `"Load Interactive Map"` consent gate by default to avoid transmitting sensitive wild habitat coordinates to external tile providers automatically.
-- **Consumer Policy:** Future public consumer QR views (Days 17–19) will show district/region-level origin rather than exact wild-harvest GPS coordinates.
+- **Consumer Policy:** Future public consumer QR views (Days 19–20) will show district/region-level origin rather than exact wild-harvest GPS coordinates.
 
 ---
 

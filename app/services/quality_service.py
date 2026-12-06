@@ -12,7 +12,7 @@ from app.db import db_transaction, fetch_all, fetch_one
 from app.services.custody_service import build_batch_custody_timeline
 from app.services.hashing import (
     QUALITY_EVENT_TYPE,
-    QUALITY_SCHEMA_VERSION,
+    QUALITY_SCHEMA_VERSION_V1_1,
     hash_quality_event,
     verify_persisted_quality_hash,
 )
@@ -255,6 +255,14 @@ def record_quality_inspection(
     if len(laboratory_name) < 3 or len(laboratory_name) > 160:
         errors.append("Testing laboratory name / reference must be between 3 and 160 characters.")
 
+    specification_reference = (form_data.get("specification_reference") or "").strip()
+    if len(specification_reference) < 5 or len(specification_reference) > 160:
+        errors.append("Applicable quality specification & version reference (5–160 chars) is required.")
+
+    acceptance_criteria = (form_data.get("acceptance_criteria") or "").strip()
+    if len(acceptance_criteria) < 5 or len(acceptance_criteria) > 255:
+        errors.append("Documented laboratory acceptance criteria note (5–255 chars) is required.")
+
     overall_status = (form_data.get("overall_status") or "").strip().lower()
     if overall_status not in ALLOWED_QA_VERDICTS:
         errors.append("Select a final inspection verdict: Passed or Failed.")
@@ -341,6 +349,8 @@ def record_quality_inspection(
             prepared_cert = sanitize_and_prepare_photo(cert_file, subdir="certificates", allow_pdf=True)
         except UploadValidationError as exc:
             errors.append(exc.message)
+    elif overall_status == "passed":
+        errors.append("Supporting laboratory Certificate of Analysis (PDF) or microscopy image (JPEG/PNG) is required for a PASSED verdict.")
 
     if errors:
         return None, errors, 400
@@ -479,6 +489,7 @@ def record_quality_inspection(
                 """
                 INSERT INTO quality_reports (
                     batch_id, event_uuid, inspector_id, report_code, laboratory_name,
+                    specification_reference, acceptance_criteria,
                     moisture_pct, ash_content_pct, heavy_metals_ppm, foreign_matter_pct,
                     pesticide_residue_pass, microbial_pass, visual_adulteration_pass,
                     overall_status, certificate_path, certificate_sha256,
@@ -486,6 +497,7 @@ def record_quality_inspection(
                 )
                 VALUES (
                     %s, %s, %s, %s, %s,
+                    %s, %s,
                     %s, %s, %s, %s,
                     %s, %s, %s,
                     %s, %s, %s,
@@ -498,6 +510,8 @@ def record_quality_inspection(
                     inspector_id,
                     report_code,
                     laboratory_name,
+                    specification_reference,
+                    acceptance_criteria,
                     m_q,
                     a_q,
                     hm_q,
@@ -510,7 +524,7 @@ def record_quality_inspection(
                     cert_digest,
                     tested_at,
                     remarks or None,
-                    QUALITY_SCHEMA_VERSION,
+                    QUALITY_SCHEMA_VERSION_V1_1,
                 ),
             )
             report_id = int(cursor.lastrowid)
@@ -533,7 +547,9 @@ def record_quality_inspection(
                 overall_status=overall_status,
                 remarks=remarks or None,
                 certificate_sha256=cert_digest,
-                schema_version=QUALITY_SCHEMA_VERSION,
+                specification_reference=specification_reference,
+                acceptance_criteria=acceptance_criteria,
+                schema_version=QUALITY_SCHEMA_VERSION_V1_1,
             )
 
             cursor.execute(
@@ -763,3 +779,49 @@ def get_quality_report_detail_for_viewer(
         "is_admin_readonly": viewer_role == "administrator",
         "cert_is_pdf": bool(rec.get("certificate_path") and str(rec["certificate_path"]).endswith(".pdf")),
     }, 200
+
+
+def verify_batch_quality_clearance(cursor, batch_id: int) -> tuple[dict[str, Any] | None, str | None]:
+    """Enforce complete Day 13 QA safeguard checks before custody transfer to manufacturer or manufacturing."""
+    cursor.execute(
+        """
+        SELECT *
+        FROM quality_reports
+        WHERE batch_id = %s
+        ORDER BY tested_at DESC, report_id DESC
+        LIMIT 1
+        FOR UPDATE
+        """,
+        (batch_id,),
+    )
+    qr = cursor.fetchone()
+    if qr is None:
+        return None, "Batch has not completed a laboratory quality inspection report."
+    if qr["overall_status"] != "passed":
+        return None, (
+            f"Batch failed or has an unapproved quality verdict ({qr['report_code']}: '{qr['overall_status']}')."
+        )
+    if (
+        qr.get("moisture_pct") is None
+        or qr.get("ash_content_pct") is None
+        or qr.get("heavy_metals_ppm") is None
+        or not qr.get("laboratory_name")
+    ):
+        return None, f"Quality report {qr['report_code']} is missing required quantitative laboratory findings."
+    if (
+        not qr.get("pesticide_residue_pass")
+        or not qr.get("microbial_pass")
+        or not qr.get("visual_adulteration_pass")
+    ):
+        return None, f"Quality report {qr['report_code']} shows failed contamination/adulteration screening."
+    if not qr.get("specification_reference") or not qr.get("acceptance_criteria"):
+        return None, (
+            f"Quality report {qr['report_code']} lacks documented quality specification and acceptance criteria."
+        )
+    if not qr.get("certificate_path") or not qr.get("certificate_sha256"):
+        return None, (
+            f"Quality report {qr['report_code']} lacks a verified supporting laboratory certificate digest."
+        )
+    if not qr.get("record_hash") or not qr.get("event_uuid"):
+        return None, f"Quality report {qr['report_code']} lacks a canonical SHA-256 fingerprint."
+    return qr, None

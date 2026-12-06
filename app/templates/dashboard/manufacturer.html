@@ -2,31 +2,82 @@
 {% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
 
 {% block dashboard_upcoming %}
-<div class="aura-action-tile">
-  <strong class="d-block">Create Multi-Herb Formulation</strong>
-  <span class="text-muted">Scheduled for Days 14&ndash;15</span>
+<div class="d-grid gap-2 mb-2">
+  <a href="{{ url_for('custody.incoming_transfers') }}" class="btn btn-aura-outline-dark btn-sm">
+    Incoming Transfers ({{ data.kpis.pending_incoming_count }})
+  </a>
+  <a href="{{ url_for('manufacturer.ingredient_inventory') }}" class="btn btn-aura-outline-dark btn-sm">
+    Ingredient Inventory ({{ data.kpis.held_stock_count }} Held)
+  </a>
+  <a href="{{ url_for('manufacturer.new_product') }}" class="btn btn-aura-primary btn-sm">
+    + Create Formulation
+  </a>
+  <a href="{{ url_for('manufacturer.products_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    Manufactured Products ({{ data.kpis.total_products }})
+  </a>
+  <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    Custody History
+  </a>
 </div>
 <div class="aura-action-tile">
   <strong class="d-block">Generate Consumer QR Label</strong>
-  <span class="text-muted">Scheduled for Days 16&ndash;17</span>
+  <span class="text-muted">Scheduled for Day 19</span>
 </div>
 {% endblock %}
 
 {% block dashboard_main %}
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-xl-3">
-    {{ kpi_card('check-square', 'QA-Approved Herb Batches', data.kpis.approved_stock_count, 'With remaining stock') }}
+    {{ kpi_card('check-square', 'Held QA-Passed Batches', data.kpis.held_stock_count, data.kpis.held_stock_summary) }}
   </div>
   <div class="col-sm-6 col-xl-3">
-    {{ kpi_card('package-check', 'Products Manufactured', data.kpis.total_products, 'Released: ' ~ data.kpis.released_count) }}
+    {{ kpi_card('inbox', 'Incoming Custody', data.kpis.pending_incoming_count, 'QA-passed awaiting acceptance') }}
   </div>
   <div class="col-sm-6 col-xl-3">
-    {{ kpi_card('qr-code', 'QR Codes Generated', data.kpis.total_qrs, 'Consumer lookup tokens') }}
+    {{ kpi_card('package-check', 'Products Manufactured', data.kpis.total_products, 'Allocated: ' ~ data.kpis.allocated_summary) }}
   </div>
   <div class="col-sm-6 col-xl-3">
-    {{ kpi_card('scan-line', 'Total QR Scans', data.kpis.total_scans, 'Recorded consumer checks') }}
+    {{ kpi_card('shield-check', 'Pending Product Anchors', data.kpis.pending_product_btx, 'Awaiting Days 15–16 wallet signing') }}
   </div>
 </div>
+
+{% if data.pending_incoming %}
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Incoming QA-Passed Ingredient Transfers</h2>
+      <span class="small text-muted">Accept custody before consuming these batches into Ayurvedic formulations</span>
+    </div>
+    <a href="{{ url_for('custody.incoming_transfers') }}" class="btn btn-aura-primary btn-sm">Review Incoming</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table aura-table align-middle">
+      <thead>
+        <tr>
+          <th scope="col">ID</th>
+          <th scope="col">Batch &amp; Herb</th>
+          <th scope="col">From Processor</th>
+          <th scope="col">Quantity</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tr in data.pending_incoming %}
+        <tr>
+          <td><code>#{{ tr.transfer_id }}</code></td>
+          <td><code>{{ tr.batch_code }}</code> &mdash; <strong>{{ tr.herb_name }}</strong></td>
+          <td class="small">{{ tr.from_name }}</td>
+          <td class="text-nowrap">{{ tr.transferred_quantity }} {{ tr.unit }}</td>
+          <td>
+            <a href="{{ url_for('custody.transfer_detail', transfer_id=tr.transfer_id) }}" class="btn btn-aura-primary btn-sm">Inspect &amp; Accept</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
 
 <div class="aura-dash-panel mb-4">
   <div class="aura-dash-panel-header">
@@ -48,6 +99,7 @@
             <th scope="col">Batch Size</th>
             <th scope="col">QR Token</th>
             <th scope="col">Status</th>
+            <th scope="col">Lineage</th>
           </tr>
         </thead>
         <tbody>
@@ -59,15 +111,18 @@
               <span class="d-block small text-muted">{{ p.formulation_type }}</span>
             </td>
             <td>{{ p.ingredient_count }} herb batch(es)</td>
-            <td>{{ p.batch_size }} {{ p.batch_unit }}</td>
+            <td>{{ p.output_quantity if p.output_quantity is not none else p.batch_size }} {{ p.output_unit or p.batch_unit }}</td>
             <td>
               {% if p.qr_token %}
                 <code>{{ p.qr_token }}</code>
               {% else %}
-                <span class="small text-muted">Pending QR</span>
+                <span class="small text-muted">Pending QR (Day 19)</span>
               {% endif %}
             </td>
             <td>{{ batch_status_pill(p.product_status) }}</td>
+            <td>
+              <a href="{{ url_for('manufacturer.product_detail', product_code=p.product_code) }}" class="btn btn-aura-outline-dark btn-sm">View</a>
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -97,6 +152,7 @@
             <th scope="col">Batch Code</th>
             <th scope="col">Herb Species</th>
             <th scope="col">QA Clearance</th>
+            <th scope="col">Custody</th>
             <th scope="col">Remaining Stock</th>
           </tr>
         </thead>
@@ -113,6 +169,13 @@
                 {% endif %}
               {% else %}
                 <span class="badge text-bg-success">QA Passed</span>
+              {% endif %}
+            </td>
+            <td class="small">
+              {% if b.current_custodian_id == current_user.user_id %}
+                <span class="badge text-bg-success">Held by You</span>
+              {% else %}
+                <span class="badge text-bg-secondary">{{ b.custodian_name }}</span>
               {% endif %}
             </td>
             <td>{{ b.remaining_quantity }} {{ b.unit }}</td>

@@ -44,8 +44,9 @@ Inside `app/services/quality_service.py::record_quality_inspection(...)`:
 Uploaded COA documents (`PDF`) and microscopy/lab photographs (`JPEG`, `PNG`) are handled by `app/services/upload_security.py` under private storage `uploads/certificates/<uuid>.<ext>` (never served from `app/static/`):
 
 - **Images (`JPEG`/`PNG`):** Decoded via Pillow, `ImageOps.exif_transpose`, dimensions bounded (`>= 16x16`, `<= 8000x8000`), re-encoded cleanly to strip EXIF/GPS metadata, hashed via SHA-256 (`certificate_sha256`).
-- **PDFs:** Validated for `%PDF-` magic header and `%%EOF` footer within 5 MB ceiling, stored as `<uuid>.pdf`, hashed cleanly via SHA-256.
-- **Authorized download endpoint:** `GET /quality/reports/<report_id>/certificate` restricts access to active approved inspectors (`quality_inspector`) and read-only `administrator`, with response header `X-Content-Type-Options: nosniff`.
+- **PDFs:** Validated for `%PDF-1.x`/`2.x` header, internal `obj`/`endobj` structure, `%%EOF` footer within the final 4096 bytes, and rejection of active PDF directives (`/JavaScript`, `/JS`, `/OpenAction`, `/AA`, `/Launch`, `/RichMedia`, `/EmbeddedFile`, `/GoToE`, `/GoToR`, `/SubmitForm`, `/ImportData`).
+- **Specification & Supporting Evidence Enforcement (Verified Day 14):** New inspections require `specification_reference` and documented `acceptance_criteria` references; `passed` verdicts additionally require a supporting COA PDF or lab photograph digest (`v1.1` QA schema) and are verified by `verify_batch_quality_clearance(...)` before `processor_to_manufacturer` custody transfer or formulation. *(Note: structural PDF inspection does not replace dedicated antivirus/malware scanning in production deployments.)*
+- **Authorized download endpoint:** `GET /quality/reports/<report_id>/certificate` restricts access to active approved inspectors (`quality_inspector`) and read-only `administrator`, delivering PDFs as strict attachments (`Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`, `Content-Security-Policy: default-src 'none'; sandbox`).
 
 ---
 

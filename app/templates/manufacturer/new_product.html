@@ -1,0 +1,461 @@
+{% extends "manufacturer/layout.html" %}
+
+{% block title %}Create Multi-Herb Formulation — AURA TRACE{% endblock %}
+{% block mfg_heading %}Create Ayurvedic Formulation{% endblock %}
+{% block mfg_subheading %}Allocate QA-passed herb batches in your custody and mint an immutable canonical product record.{% endblock %}
+
+{% block mfg_main %}
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Four-Section Product Manufacturing Form</h2>
+      <span class="small text-muted">Prototype demonstration data entry &mdash; does not generate medical or therapeutic claims</span>
+    </div>
+    <span class="aura-status aura-status-info">{{ eligible_ingredients|length }} eligible batch(es) held</span>
+  </div>
+
+  <div class="p-4">
+    {% if not eligible_ingredients %}
+      <div class="alert alert-warning small mb-3">
+        <strong>No Manufacturing-Ready Ingredients in Your Custody:</strong>
+        You must accept at least one <code>qa_passed</code> herb batch via
+        <a href="{{ url_for('custody.incoming_transfers') }}" class="alert-link">Incoming Custody Transfers</a>
+        before formulating a finished product.
+      </div>
+      <a href="{{ url_for('manufacturer.ingredient_inventory') }}" class="btn btn-aura-outline-dark btn-sm">
+        &larr; Check Ingredient Inventory
+      </a>
+    {% else %}
+      <form method="post" action="{{ url_for('manufacturer.new_product') }}" enctype="multipart/form-data" id="manufacturingForm" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="submission_token" value="{{ submission_token }}">
+
+        <!-- Section A: Product Information -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <h3 class="h6 fw-bold mb-3">Section A &mdash; Product Information</h3>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="productNameInput" class="form-label small fw-semibold">
+                Product Name <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="productNameInput"
+                name="product_name"
+                class="form-control"
+                maxlength="160"
+                placeholder="e.g. Demo Botanical Wellness Blend"
+                value="{{ form_data.get('product_name', '') }}"
+                required
+              >
+            </div>
+            <div class="col-md-6">
+              <label for="formulationTypeSelect" class="form-label small fw-semibold">
+                Product Category / Form <span class="text-danger">*</span>
+              </label>
+              <select id="formulationTypeSelect" name="formulation_type" class="form-select" required>
+                <option value="">-- Select Product Form --</option>
+                {% for ft in formulation_types %}
+                <option value="{{ ft }}" {{ 'selected' if form_data.get('formulation_type') == ft else '' }}>{{ ft }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-sm-6 col-md-4">
+              <label for="manufacturedAtInput" class="form-label small fw-semibold">
+                Manufacturing Timestamp (UTC) <span class="text-danger">*</span>
+              </label>
+              <input
+                type="datetime-local"
+                id="manufacturedAtInput"
+                name="manufactured_at"
+                step="1"
+                class="form-control"
+                value="{{ form_data.get('manufactured_at', '') }}"
+                required
+              >
+            </div>
+            <div class="col-sm-6 col-md-4">
+              <label for="expiryDateInput" class="form-label small fw-semibold">
+                Expiry Date <span class="text-danger">*</span>
+              </label>
+              <input
+                type="date"
+                id="expiryDateInput"
+                name="expiry_date"
+                class="form-control"
+                value="{{ form_data.get('expiry_date', '') }}"
+                required
+              >
+            </div>
+            <div class="col-md-4">
+              <label for="productionRefInput" class="form-label small fw-semibold">
+                Production Batch Reference (Optional)
+              </label>
+              <input
+                type="text"
+                id="productionRefInput"
+                name="production_reference"
+                class="form-control"
+                maxlength="80"
+                placeholder="e.g. RUN-2026-14A"
+                value="{{ form_data.get('production_reference', '') }}"
+              >
+            </div>
+            <div class="col-md-6">
+              <label for="facilityRefInput" class="form-label small fw-semibold">
+                Manufacturing Facility Reference <span class="text-danger">*</span>
+              </label>
+              <input
+                type="text"
+                id="facilityRefInput"
+                name="facility_reference"
+                class="form-control"
+                maxlength="160"
+                placeholder="e.g. Coimbatore Ayurvedic GMP Plant"
+                value="{{ form_data.get('facility_reference', '') }}"
+                required
+              >
+            </div>
+            <div class="col-md-6">
+              <label for="productDescInput" class="form-label small fw-semibold">
+                Product Description (Factual Composition Notes) <span class="text-danger">*</span>
+              </label>
+              <textarea
+                id="productDescInput"
+                name="product_description"
+                class="form-control"
+                rows="2"
+                maxlength="2000"
+                placeholder="Describe non-therapeutic prototype batch details and physical form..."
+                required
+              >{{ form_data.get('product_description', '') }}</textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section B: Multi-Herb Ingredient Formulation -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h3 class="h6 fw-bold mb-0">Section B &mdash; Multi-Herb Ingredient Allocation</h3>
+              <span class="small text-muted">Only QA-passed batches held in your custody appear below; duplicate batch selection is blocked</span>
+            </div>
+            <button type="button" id="addIngredientRowBtn" class="btn btn-aura-outline-dark btn-sm">
+              + Add Ingredient Row
+            </button>
+          </div>
+
+          <div id="ingredientRowsContainer" class="d-grid gap-3">
+            {% for row in ingredient_rows %}
+            <div class="ingredient-row border rounded-3 p-3 bg-light bg-opacity-50">
+              <div class="row g-2 align-items-end">
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold mb-1">Eligible Herb Batch <span class="text-danger">*</span></label>
+                  <select name="ingredient_batch_id[]" class="form-select form-select-sm ing-batch-select" required>
+                    <option value="">-- Select QA-Passed Held Batch --</option>
+                    {% for b in eligible_ingredients %}
+                    <option
+                      value="{{ b.batch_id }}"
+                      data-code="{{ b.batch_code }}"
+                      data-herb="{{ b.herb_name }}"
+                      data-avail="{{ b.remaining_quantity }}"
+                      data-unit="{{ b.unit }}"
+                      data-qa="{{ b.qa_report_code }}"
+                      {{ 'selected' if (row.get('batch_id')|string) == (b.batch_id|string) else '' }}
+                    >
+                      {{ b.batch_code }} &mdash; {{ b.herb_name }} (Avail: {{ b.remaining_quantity }} {{ b.unit }} | QA: {{ b.qa_report_code }})
+                    </option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="col-sm-5 col-md-3">
+                  <label class="form-label small fw-semibold mb-1">Allocated Quantity <span class="text-danger">*</span></label>
+                  <input
+                    type="number"
+                    name="ingredient_quantity[]"
+                    class="form-control form-control-sm ing-qty-input"
+                    step="0.001"
+                    min="0.001"
+                    placeholder="e.g. 10.000"
+                    value="{{ row.get('quantity', '') }}"
+                    required
+                  >
+                </div>
+                <div class="col-sm-4 col-md-2">
+                  <label class="form-label small fw-semibold mb-1">Unit</label>
+                  <input type="text" name="ingredient_unit[]" class="form-control form-control-sm ing-unit-display" readonly value="">
+                </div>
+                <div class="col-sm-3 col-md-1 text-end">
+                  <button type="button" class="btn btn-outline-danger btn-sm remove-ing-btn w-100" title="Remove row">&times;</button>
+                </div>
+              </div>
+              <div class="small text-muted mt-2 ing-meta-hint">Select a batch to verify QA report and remaining stock.</div>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="mt-3 p-3 rounded-3 bg-light border d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+            <strong>Running Input Totals (Grouped by Unit):</strong>
+            <span id="runningInputTotals" class="fw-semibold text-success">0.000 kg</span>
+          </div>
+        </div>
+
+        <!-- Section C: Manufacturing Output -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <h3 class="h6 fw-bold mb-3">Section C &mdash; Finished Product Output &amp; Packaging</h3>
+          <div class="row g-3">
+            <div class="col-sm-6 col-md-3">
+              <label for="outputQtyInput" class="form-label small fw-semibold">
+                Finished Output Quantity <span class="text-danger">*</span>
+              </label>
+              <input
+                type="number"
+                id="outputQtyInput"
+                name="output_quantity"
+                class="form-control"
+                step="0.001"
+                min="0.001"
+                placeholder="e.g. 14.500"
+                value="{{ form_data.get('output_quantity', '') }}"
+                required
+              >
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <label for="outputUnitSelect" class="form-label small fw-semibold">
+                Output Unit <span class="text-danger">*</span>
+              </label>
+              <select id="outputUnitSelect" name="output_unit" class="form-select" required>
+                <option value="">-- Select Unit --</option>
+                {% for u in output_units %}
+                <option value="{{ u }}" {{ 'selected' if form_data.get('output_unit') == u else '' }}>{{ u }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <label for="mfgLossInput" class="form-label small fw-semibold">
+                Manufacturing Loss (Optional)
+              </label>
+              <input
+                type="number"
+                id="mfgLossInput"
+                name="manufacturing_loss"
+                class="form-control"
+                step="0.001"
+                min="0"
+                placeholder="e.g. 0.500"
+                value="{{ form_data.get('manufacturing_loss', '') }}"
+              >
+            </div>
+            <div class="col-sm-6 col-md-3">
+              <label for="packagingInfoInput" class="form-label small fw-semibold">
+                Packaging Details (Optional)
+              </label>
+              <input
+                type="text"
+                id="packagingInfoInput"
+                name="packaging_info"
+                class="form-control"
+                maxlength="255"
+                placeholder="e.g. Amber glass jars, moisture sealed"
+                value="{{ form_data.get('packaging_info', '') }}"
+              >
+            </div>
+
+            <div class="col-sm-4">
+              <label for="pkgCountInput" class="form-label small fw-semibold">
+                Package Count (Optional)
+              </label>
+              <input
+                type="number"
+                id="pkgCountInput"
+                name="package_count"
+                class="form-control"
+                min="1"
+                step="1"
+                placeholder="e.g. 100"
+                value="{{ form_data.get('package_count', '') }}"
+              >
+            </div>
+            <div class="col-sm-4">
+              <label for="netPkgQtyInput" class="form-label small fw-semibold">
+                Net Quantity per Package (Optional)
+              </label>
+              <input
+                type="number"
+                id="netPkgQtyInput"
+                name="net_quantity_per_package"
+                class="form-control"
+                step="0.001"
+                min="0.001"
+                placeholder="e.g. 100.000"
+                value="{{ form_data.get('net_quantity_per_package', '') }}"
+              >
+            </div>
+            <div class="col-sm-4">
+              <label for="netPkgUnitSelect" class="form-label small fw-semibold">
+                Package Net Unit (Optional)
+              </label>
+              <select id="netPkgUnitSelect" name="net_package_unit" class="form-select">
+                <option value="">-- Select Net Unit --</option>
+                {% for u in output_units %}
+                <option value="{{ u }}" {{ 'selected' if form_data.get('net_package_unit') == u else '' }}>{{ u }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section D: Supporting Evidence & Declaration -->
+        <div class="border rounded-4 p-3 p-md-4 mb-4 bg-white">
+          <h3 class="h6 fw-bold mb-3">Section D &mdash; Supporting Evidence &amp; Pre-Submit Summary</h3>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label for="prodPhotoInput" class="form-label small fw-semibold">
+                Product / Packaging Photograph (Optional JPEG or PNG)
+              </label>
+              <input
+                type="file"
+                id="prodPhotoInput"
+                name="product_photo"
+                class="form-control"
+                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+              >
+              <div class="form-text">EXIF/GPS stripped and stored outside public static directories; SHA-256 anchored.</div>
+            </div>
+            <div class="col-md-6">
+              <label for="formNotesInput" class="form-label small fw-semibold">
+                Production Remarks (Optional)
+              </label>
+              <textarea
+                id="formNotesInput"
+                name="formulation_notes"
+                class="form-control"
+                rows="2"
+                maxlength="1000"
+                placeholder="Document blending/filling conditions (prototype demonstration data)..."
+              >{{ form_data.get('formulation_notes', '') }}</textarea>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-3 bg-light border mb-3 small">
+            <strong class="d-block mb-1">Pre-Submission Formulation Summary:</strong>
+            <span id="formSummaryText" class="text-muted">Configure product metadata, ingredient allocations, and finished output above.</span>
+          </div>
+
+          <div class="form-check">
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="mfgConfirmCheck"
+              name="mfg_confirmed"
+              value="1"
+              {{ 'checked' if form_data.get('mfg_confirmed') else '' }}
+              required
+            >
+            <label class="form-check-label small fw-semibold" for="mfgConfirmCheck">
+              I declare that the ingredient batch allocations, quantities, and manufacturing metadata supplied above are accurate to my knowledge.
+            </label>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <a href="{{ url_for('manufacturer.ingredient_inventory') }}" class="btn btn-aura-outline-dark">Cancel</a>
+          <button type="submit" id="submitMfgBtn" class="btn btn-aura-primary">
+            Manufacture &amp; Register Product
+          </button>
+        </div>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const container = document.getElementById("ingredientRowsContainer");
+  const addBtn = document.getElementById("addIngredientRowBtn");
+  const totalsEl = document.getElementById("runningInputTotals");
+  const summaryEl = document.getElementById("formSummaryText");
+  const form = document.getElementById("manufacturingForm");
+  const submitBtn = document.getElementById("submitMfgBtn");
+
+  function syncRowAndTotals() {
+    if (!container) return;
+    const rows = container.querySelectorAll(".ingredient-row");
+    const byUnit = {};
+    let selectedCount = 0;
+
+    rows.forEach((row) => {
+      const sel = row.querySelector(".ing-batch-select");
+      const qtyIn = row.querySelector(".ing-qty-input");
+      const unitOut = row.querySelector(".ing-unit-display");
+      const hint = row.querySelector(".ing-meta-hint");
+      const opt = sel && sel.options[sel.selectedIndex];
+
+      if (opt && opt.value) {
+        const unit = opt.getAttribute("data-unit") || "kg";
+        const avail = opt.getAttribute("data-avail") || "0";
+        const qa = opt.getAttribute("data-qa") || "";
+        unitOut.value = unit;
+        hint.textContent = "QA Report " + qa + " cleared • Available stock: " + avail + " " + unit;
+        const val = parseFloat(qtyIn.value || "0");
+        if (val > 0) {
+          byUnit[unit] = (byUnit[unit] || 0) + val;
+          selectedCount += 1;
+        }
+      } else {
+        unitOut.value = "";
+        hint.textContent = "Select a batch to verify QA report and remaining stock.";
+      }
+    });
+
+    const parts = Object.keys(byUnit).map((u) => byUnit[u].toFixed(3) + " " + u);
+    const totalTxt = parts.length ? parts.join(" + ") : "0.000 kg";
+    if (totalsEl) totalsEl.textContent = totalTxt;
+
+    const pname = (document.getElementById("productNameInput")?.value || "").trim() || "Unnamed Product";
+    const oqty = (document.getElementById("outputQtyInput")?.value || "").trim() || "?";
+    const ounit = (document.getElementById("outputUnitSelect")?.value || "").trim() || "";
+    if (summaryEl) {
+      summaryEl.textContent = pname + " • " + selectedCount + " allocated batch(es) totaling " + totalTxt + " -> Output " + oqty + " " + ounit;
+    }
+  }
+
+  if (container && addBtn) {
+    addBtn.addEventListener("click", function () {
+      const first = container.querySelector(".ingredient-row");
+      if (!first) return;
+      const clone = first.cloneNode(true);
+      clone.querySelector(".ing-batch-select").selectedIndex = 0;
+      clone.querySelector(".ing-qty-input").value = "";
+      clone.querySelector(".ing-unit-display").value = "";
+      container.appendChild(clone);
+      syncRowAndTotals();
+    });
+
+    container.addEventListener("click", function (ev) {
+      const btn = ev.target.closest(".remove-ing-btn");
+      if (!btn) return;
+      if (container.querySelectorAll(".ingredient-row").length <= 1) return;
+      btn.closest(".ingredient-row").remove();
+      syncRowAndTotals();
+    });
+
+    container.addEventListener("change", syncRowAndTotals);
+    container.addEventListener("input", syncRowAndTotals);
+    document.getElementById("productNameInput")?.addEventListener("input", syncRowAndTotals);
+    document.getElementById("outputQtyInput")?.addEventListener("input", syncRowAndTotals);
+    document.getElementById("outputUnitSelect")?.addEventListener("change", syncRowAndTotals);
+    syncRowAndTotals();
+  }
+
+  if (form && submitBtn) {
+    form.addEventListener("submit", function () {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Manufacturing & Anchoring...";
+    });
+  }
+});
+</script>
+{% endblock %}
