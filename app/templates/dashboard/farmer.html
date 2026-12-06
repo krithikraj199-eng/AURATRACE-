@@ -12,10 +12,9 @@
   <a href="{{ url_for('farmer.collection_logs') }}" class="btn btn-aura-outline-dark btn-sm">
     Collection Records ({{ data.kpis.total_collections }})
   </a>
-</div>
-<div class="aura-action-tile">
-  <strong class="d-block">Live GPS &amp; Leaflet Maps</strong>
-  <span class="text-muted">Scheduled for Day 10</span>
+  <a href="{{ url_for('farmer.collection_locations') }}" class="btn btn-aura-outline-dark btn-sm">
+    Collection Locations Map
+  </a>
 </div>
 <div class="aura-action-tile">
   <strong class="d-block">Initiate Custody Transfer</strong>
@@ -39,7 +38,7 @@
   </div>
 </div>
 
-<div class="aura-dash-panel">
+<div class="aura-dash-panel mb-4">
   <div class="aura-dash-panel-header">
     <div>
       <h2 class="h5 fw-bold mb-0">My Harvested Herb Batches</h2>
@@ -98,6 +97,67 @@
       'sprout',
       'No Herb Batches Registered Yet',
       'Harvested batches and geo-tagged collection records assigned to your collector account will appear here once registered.'
+    ) }}
+  {% endif %}
+</div>
+
+<!-- Recent Collection Location Activity -->
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Recent Collection Location Activity</h2>
+      <span class="small text-muted">Latest origin coordinates &mdash; Device-Captured vs Manual</span>
+    </div>
+    <a href="{{ url_for('farmer.collection_locations') }}" class="btn btn-aura-outline-dark btn-sm">
+      Open Locations Map
+    </a>
+  </div>
+  {% if data.recent_collections %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Batch &amp; Herb</th>
+            <th scope="col">Collection Time</th>
+            <th scope="col">Region</th>
+            <th scope="col">Capture Method</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in data.recent_collections %}
+          <tr>
+            <td>
+              <code>{{ c.batch_code }}</code>
+              <span class="d-block small fw-semibold">{{ c.herb_name }}</span>
+            </td>
+            <td class="small text-nowrap">{{ c.collection_date }}</td>
+            <td class="small">{{ c.collection_region }}</td>
+            <td class="small">
+              {% if c.location_capture_method == 'gps' %}
+                <span class="aura-status aura-status-success">Device Location</span>
+                {% if c.location_accuracy_m is not none %}
+                  <span class="d-block text-muted">&plusmn; {{ c.location_accuracy_m }} m</span>
+                {% endif %}
+              {% else %}
+                <span class="aura-status aura-status-warning">Manual</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{{ url_for('farmer.batch_detail', batch_code=c.batch_code) }}" class="btn btn-aura-outline-dark btn-sm">
+                Details
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state(
+      'map-pin',
+      'No Collection Locations Recorded Yet',
+      'Capture a device location or mark coordinates manually when registering your first herb batch.'
     ) }}
   {% endif %}
 </div>

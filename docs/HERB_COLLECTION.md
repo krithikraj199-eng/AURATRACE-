@@ -36,6 +36,7 @@ Every route is guarded by `@role_required("farmer_collector")` (enforcing login,
 - `GET /farmer/batches/<batch_code>` — Ownership-guarded (`403` for unrelated collectors, `404` if absent) batch profile, SHA-256 status card, private image preview, and timeline.
 - `GET /farmer/batches/<batch_code>/photo` — Authorized private photograph stream (`Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`).
 - `GET /farmer/collections` — Collector-scoped origin collection log directory.
+- `GET /farmer/locations` — Collector-scoped interactive Leaflet map & filtered origin location directory with wild-harvest privacy guard.
 
 ---
 
@@ -46,7 +47,7 @@ Every route is guarded by `@role_required("farmer_collector")` (enforcing login,
   - `herb_id` must match an active catalog species; `collection_type` in `('cultivated', 'wild_harvested')`; `unit` in `('kg', 'g', 'ton')`.
   - Quantities & coordinates use `Decimal` (rejecting `NaN`, `Infinity`, `<= 0`, excessive decimal scales, or out-of-range latitude/longitude).
   - Collection timestamps normalized to UTC and blocked if future-dated (`> now + 5m`) or earlier than year `2000`.
-  - `location_capture_method` is forced to `'manual'` on Day 9 (tampered `'gps'` values are rejected cleanly; Day 10 enables browser GPS + Leaflet maps).
+  - `location_capture_method` supports both `'gps'` (device-captured browser geolocation requiring `location_captured_at` and explicit origin confirmation) and `'manual'` (type-in, map click, or marker drag, clearing stale accuracy & capture timestamps cleanly). See [GEOLOCATION.md](GEOLOCATION.md).
   - Server derives `collector_id` and `current_custodian_id` strictly from `g.current_user['user_id']`, ignoring any spoofed client IDs or statuses.
 
 ---
@@ -92,7 +93,6 @@ Canonical JSON (`schema_version="1.0"`, sorted keys, UTF-8, zero whitespace) cap
 
 ---
 
-## 8. Day 10 GPS Integration Requirements
+## 8. Day 10 GPS & Mapping Integration (Completed)
 
-- Enable browser Geolocation API (`navigator.geolocation`) and interactive Leaflet.js + OpenStreetMap pin verification while preserving accurate `location_capture_method` distinction (`'gps'` vs `'manual'`).
-- Add map coordinate previews inside authorized farmer batch details without exposing sensitive wild-harvest locations publicly.
+- Integrated vendored Leaflet `1.9.4` + OpenStreetMap raster tiles (`app/static/vendor/leaflet/` + `app/static/js/geolocation.js`) for interactive origin picking, batch detail read-only maps, and the `/farmer/locations` overview map with wild-harvest tile privacy mode. See [GEOLOCATION.md](GEOLOCATION.md).

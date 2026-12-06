@@ -106,6 +106,27 @@ def get_farmer_dashboard_data(user_id: int) -> dict[str, Any]:
         (user_id,),
     )
 
+    recent_collections = fetch_all(
+        """
+        SELECT
+            cr.collection_id,
+            hb.batch_code,
+            h.herb_name,
+            cr.collection_date,
+            cr.collection_region,
+            cr.location_capture_method,
+            cr.location_accuracy_m,
+            cr.collection_type
+        FROM collection_records cr
+        JOIN herb_batches hb ON hb.batch_id = cr.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        WHERE cr.collector_id = %s
+        ORDER BY cr.collection_date DESC, cr.collection_id DESC
+        LIMIT 5
+        """,
+        (user_id,),
+    )
+
     return {
         "kpis": {
             "total_batches": int(batch_stats.get("total_batches") or 0),
@@ -118,6 +139,7 @@ def get_farmer_dashboard_data(user_id: int) -> dict[str, Any]:
         },
         "unit_summaries": unit_summaries,
         "recent_batches": recent_batches,
+        "recent_collections": recent_collections,
     }
 
 

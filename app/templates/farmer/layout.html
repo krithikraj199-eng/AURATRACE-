@@ -68,8 +68,17 @@
               class="aura-admin-nav-link {% if farmer_section == 'collections' %}active{% endif %}"
             >
               <span class="d-inline-flex align-items-center gap-2">
-                <i data-lucide="map-pin" width="16" height="16" aria-hidden="true"></i>
+                <i data-lucide="clipboard-list" width="16" height="16" aria-hidden="true"></i>
                 Collection Records
+              </span>
+            </a>
+            <a
+              href="{{ url_for('farmer.collection_locations') }}"
+              class="aura-admin-nav-link {% if farmer_section == 'locations' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="map-pin" width="16" height="16" aria-hidden="true"></i>
+                Collection Locations
               </span>
             </a>
             <a href="{{ url_for('main.verify_product') }}" class="aura-admin-nav-link">
@@ -83,12 +92,12 @@
           <hr class="border-light border-opacity-25 my-3">
 
           <div class="small aura-text-ivory-soft">
-            <strong class="d-block text-white mb-1">Collection Capture Policy</strong>
+            <strong class="d-block text-white mb-1">Location &amp; Hash Notice</strong>
             <p class="mb-2">
-              Day 9 records are stored in MySQL with a pending SHA-256 fingerprint using <strong>manual location coordinates</strong>.
+              Coordinates capture uses Leaflet + OpenStreetMap and distinguishes <strong>Device-Captured (GPS/Browser)</strong> vs <strong>Manual</strong> points cleanly.
             </p>
             <p class="mb-0">
-              Live GPS capture, Leaflet maps, and signed on-chain transactions arrive in upcoming milestones.
+              Web records stay <code>pending</code> in MySQL until collector wallet anchoring on Days 15&ndash;16.
             </p>
           </div>
         </div>

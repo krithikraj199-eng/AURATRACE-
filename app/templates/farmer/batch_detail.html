@@ -2,6 +2,9 @@
 {% from "components/dashboard_macros.html" import batch_status_pill, tx_status_pill %}
 
 {% block title %}Batch {{ detail.batch.batch_code }} — AURA TRACE{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+{% endblock %}
 {% block farmer_heading %}Herb Batch {{ detail.batch.batch_code }}{% endblock %}
 {% block farmer_subheading %}Origin botanical details, collector custody, SHA-256 fingerprint, and pending blockchain status.{% endblock %}
 
@@ -80,13 +83,23 @@
           <div>
             <dt class="text-muted fw-normal">Capture Method &amp; Authorized Coordinates</dt>
             <dd class="mb-0">
-              <span class="aura-status aura-status-warning me-1">{{ c.location_capture_method|upper }}</span>
+              {% if c.location_capture_method == 'gps' %}
+                <span class="aura-status aura-status-success me-1">Device-Captured (GPS)</span>
+              {% else %}
+                <span class="aura-status aura-status-warning me-1">MANUAL</span>
+              {% endif %}
               <code>{{ c.latitude }}, {{ c.longitude }}</code>
-              {% if c.location_accuracy_m is not none %}
+              {% if c.location_capture_method == 'gps' and c.location_accuracy_m is not none %}
                 <span class="text-muted ms-1">(&plusmn;{{ c.location_accuracy_m }} m)</span>
               {% endif %}
             </dd>
           </div>
+          {% if c.location_captured_at %}
+          <div>
+            <dt class="text-muted fw-normal">Device Position Capture Time (UTC)</dt>
+            <dd class="mb-0">{{ c.location_captured_at }}</dd>
+          </div>
+          {% endif %}
           {% if c.notes %}
           <div>
             <dt class="text-muted fw-normal">Collector Notes</dt>
@@ -101,6 +114,54 @@
     </div>
   </div>
 </div>
+
+<!-- Read-Only Origin Map Card (Privacy Gate for Wild-Harvested Species) -->
+{% if c %}
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Origin Location Map (Read-Only)</h2>
+      <span class="small text-muted">
+        {{ c.collection_region }} &bull; Fingerprint Schema v{{ c.hash_schema_version or '1.0' }}
+      </span>
+    </div>
+    {% if c.location_capture_method == 'gps' %}
+      <span class="aura-status aura-status-success">Device-Captured Location</span>
+    {% else %}
+      <span class="aura-status aura-status-warning">Manual Coordinates</span>
+    {% endif %}
+  </div>
+  <div class="p-4">
+    <div id="detailMapTileWarn" class="alert alert-light border py-2 px-3 small mb-3 d-none">
+      OpenStreetMap tiles could not load; stored coordinates remain shown above.
+    </div>
+
+    {% if c.collection_type == 'wild_harvested' %}
+      <div id="detailMapPrivacyGate" class="p-3 rounded-3 border bg-light small mb-3">
+        <strong class="d-block mb-1">Wild-Harvest Location Privacy Mode Active</strong>
+        <p class="text-muted mb-2">
+          External map tiles are withheld by default for sensitive <strong>wild-harvested</strong> species so precise habitat coordinates are not transmitted to tile servers automatically.
+        </p>
+        <button type="button" id="revealDetailMapBtn" class="btn btn-aura-outline-dark btn-sm">
+          Load Interactive Map View
+        </button>
+      </div>
+    {% endif %}
+
+    <div
+      id="batchDetailMap"
+      class="aura-map-box aura-map-box-sm {% if c.collection_type == 'wild_harvested' %}d-none{% endif %}"
+      data-lat="{{ c.latitude }}"
+      data-lng="{{ c.longitude }}"
+      data-method="{{ c.location_capture_method }}"
+      data-accuracy="{{ c.location_accuracy_m if c.location_capture_method == 'gps' and c.location_accuracy_m is not none else '' }}"
+      data-batch-code="{{ b.batch_code }}"
+      data-sensitive-wild="{{ 'true' if c.collection_type == 'wild_harvested' else 'false' }}"
+      aria-label="Read-only batch origin map"
+    ></div>
+  </div>
+</div>
+{% endif %}
 
 <!-- Photograph Evidence & Blockchain Integrity Row -->
 <div class="row g-4 mb-4">
@@ -202,4 +263,21 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/geolocation.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (window.AuraTraceGeo) {
+    window.AuraTraceGeo.initBatchDetailMap({
+      mapId: "batchDetailMap",
+      privacyGateId: "detailMapPrivacyGate",
+      revealBtnId: "revealDetailMapBtn",
+      tileWarnId: "detailMapTileWarn",
+    });
+  }
+});
+</script>
 {% endblock %}

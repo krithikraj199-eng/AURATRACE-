@@ -4,7 +4,7 @@
 
 1. **Presentation Layer (Jinja2 + Bootstrap + Leaflet.js):**
    - Server-rendered HTML5/CSS3/JS pages served by Flask.
-   - Interactive harvest & supply chain maps rendered with Leaflet.js and OpenStreetMap tiles.
+   - Interactive harvest & supply chain maps rendered with locally vendored Leaflet.js `1.9.4` (`app/static/vendor/leaflet/`) and OpenStreetMap raster tiles (`app/static/js/geolocation.js`) with wild-harvest privacy controls. See [GEOLOCATION.md](GEOLOCATION.md).
    - Consumer verification view accessed via QR code URLs without mandatory login.
 
 2. **Application Layer (Flask + Python 3.11):**

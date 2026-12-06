@@ -1,0 +1,187 @@
+{% extends "farmer/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, batch_status_pill %}
+
+{% block title %}Collection Locations — AURA TRACE{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+{% endblock %}
+{% block farmer_heading %}Collector Origin Locations Map{% endblock %}
+{% block farmer_subheading %}Permitted harvest coordinates strictly scoped to your collector account.{% endblock %}
+
+{% block farmer_main %}
+<!-- Filter Controls -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <h2 class="h6 fw-bold mb-0">Filter Permitted Locations</h2>
+    {% if filters.herb_id or filters.collection_type or filters.capture_method or filters.date_from or filters.date_to %}
+      <a href="{{ url_for('farmer.collection_locations') }}" class="btn btn-aura-outline-dark btn-sm">Reset Filters</a>
+    {% endif %}
+  </div>
+  <div class="p-3">
+    <form method="GET" action="{{ url_for('farmer.collection_locations') }}" class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label for="locHerb" class="form-label small fw-semibold mb-1">Medicinal Herb</label>
+        <select id="locHerb" name="herb_id" class="form-select form-select-sm">
+          <option value="">All Herbs</option>
+          {% for h in herbs %}
+            <option value="{{ h.herb_id }}" {% if filters.herb_id == (h.herb_id|string) %}selected{% endif %}>
+              {{ h.herb_name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-3">
+        <label for="locType" class="form-label small fw-semibold mb-1">Collection Type</label>
+        <select id="locType" name="collection_type" class="form-select form-select-sm">
+          <option value="">All Types</option>
+          {% for ct in collection_types %}
+            <option value="{{ ct }}" {% if filters.collection_type == ct %}selected{% endif %}>
+              {{ collection_type_labels.get(ct, ct) }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="locMethod" class="form-label small fw-semibold mb-1">Capture Method</label>
+        <select id="locMethod" name="capture_method" class="form-select form-select-sm">
+          <option value="">All Methods</option>
+          {% for cm in capture_methods %}
+            <option value="{{ cm }}" {% if filters.capture_method == cm %}selected{% endif %}>
+              {{ 'Device (GPS)' if cm == 'gps' else 'Manual' }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="locFrom" class="form-label small fw-semibold mb-1">From Date</label>
+        <input type="date" id="locFrom" name="date_from" class="form-control form-control-sm" value="{{ filters.date_from }}">
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="locTo" class="form-label small fw-semibold mb-1">To Date</label>
+        <input type="date" id="locTo" name="date_to" class="form-control form-control-sm" value="{{ filters.date_to }}">
+      </div>
+      <div class="col-12 d-flex justify-content-end">
+        <button type="submit" class="btn btn-aura-primary btn-sm">Apply Filters</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Map Panel -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Interactive Collection Map</h2>
+      <span class="small text-muted">
+        {{ result.total_shown }} shown (Device: {{ result.gps_total }} | Manual: {{ result.manual_total }})
+      </span>
+    </div>
+    <a href="{{ url_for('farmer.register_batch') }}" class="btn btn-aura-primary btn-sm">+ Register Batch</a>
+  </div>
+  <div class="p-4">
+    {% if result.locations %}
+      <div id="locationsMapTileWarn" class="alert alert-light border py-2 px-3 small mb-3 d-none">
+        OpenStreetMap raster tiles are currently unreachable; your coordinate table below remains available.
+      </div>
+
+      {% if result.has_wild_harvest %}
+        <div id="locationsMapPrivacyGate" class="p-3 rounded-3 border bg-light small mb-3">
+          <strong class="d-block mb-1">Wild-Harvest Location Privacy Mode Active</strong>
+          <p class="text-muted mb-2">
+            Filtered records include sensitive <strong>wild-harvested</strong> points. External OpenStreetMap tiles are paused by default to prevent transmitting sensitive coordinates until you confirm below.
+          </p>
+          <button type="button" id="revealLocationsMapBtn" class="btn btn-aura-outline-dark btn-sm">
+            Load Interactive Map
+          </button>
+        </div>
+      {% endif %}
+
+      <div
+        id="collectorLocationsMap"
+        class="aura-map-box aura-map-box-lg {% if result.has_wild_harvest %}d-none{% endif %}"
+        data-has-wild="{{ 'true' if result.has_wild_harvest else 'false' }}"
+        aria-label="Collector origin locations Leaflet map"
+      ></div>
+      <script id="collectorLocationsData" type="application/json">{{ result.locations|tojson }}</script>
+    {% else %}
+      {{ empty_table_state(
+        'map-pin',
+        'No Collection Locations Matching Filter',
+        'Register a new herb batch with device or manual coordinates, or clear your active filters to view origins.'
+      ) }}
+    {% endif %}
+  </div>
+</div>
+
+<!-- Bounded Coordinate Table -->
+{% if result.locations %}
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <h2 class="h6 fw-bold mb-0">Permitted Coordinates Directory</h2>
+  </div>
+  <div class="table-responsive">
+    <table class="table aura-table align-middle">
+      <thead>
+        <tr>
+          <th scope="col">Batch &amp; Herb</th>
+          <th scope="col">Type</th>
+          <th scope="col">Collection Date</th>
+          <th scope="col">Region &amp; Coordinates</th>
+          <th scope="col">Method</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for loc in result.locations %}
+        <tr>
+          <td>
+            <code>{{ loc.batch_code }}</code>
+            <span class="d-block fw-semibold small">{{ loc.herb_name }}</span>
+          </td>
+          <td class="small">{{ collection_type_labels.get(loc.collection_type, loc.collection_type) }}</td>
+          <td class="small text-nowrap">{{ loc.collection_date }}</td>
+          <td class="small">
+            <span class="d-block">{{ loc.collection_region }}</span>
+            <code class="text-muted">{{ loc.latitude_str }}, {{ loc.longitude_str }}</code>
+          </td>
+          <td class="small">
+            {% if loc.capture_method == 'gps' %}
+              <span class="aura-status aura-status-success">Device (GPS)</span>
+              {% if loc.accuracy_m is not none %}
+                <span class="d-block text-muted">&plusmn; {{ '%.2f'|format(loc.accuracy_m) }} m</span>
+              {% endif %}
+            {% else %}
+              <span class="aura-status aura-status-warning">Manual</span>
+            {% endif %}
+          </td>
+          <td>
+            <a href="{{ url_for('farmer.batch_detail', batch_code=loc.batch_code) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">
+              View Batch
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/geolocation.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (window.AuraTraceGeo) {
+    window.AuraTraceGeo.initLocationsPageMap({
+      mapId: "collectorLocationsMap",
+      dataScriptId: "collectorLocationsData",
+      privacyGateId: "locationsMapPrivacyGate",
+      revealBtnId: "revealLocationsMapBtn",
+      tileWarnId: "locationsMapTileWarn",
+    });
+  }
+});
+</script>
+{% endblock %}

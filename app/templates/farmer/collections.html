@@ -9,7 +9,10 @@
 <div class="aura-dash-panel mb-4">
   <div class="aura-dash-panel-header">
     <h2 class="h6 fw-bold mb-0">Search Origin Logs</h2>
-    <a href="{{ url_for('farmer.register_batch') }}" class="btn btn-aura-primary btn-sm">+ Register Batch</a>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('farmer.collection_locations') }}" class="btn btn-aura-outline-dark btn-sm">Open Locations Map</a>
+      <a href="{{ url_for('farmer.register_batch') }}" class="btn btn-aura-primary btn-sm">+ Register Batch</a>
+    </div>
   </div>
   <div class="p-3">
     <form method="GET" action="{{ url_for('farmer.collection_logs') }}" class="d-flex flex-wrap gap-2">

@@ -11,7 +11,7 @@ import uuid
 
 from app.db import db_transaction, fetch_all, fetch_one
 from app.services.catalog_service import get_active_herb_by_id
-from app.services.hashing import hash_collection_event
+from app.services.hashing import COLLECTION_SCHEMA_VERSION, hash_collection_event
 from app.services.upload_security import (
     PreparedPhoto,
     delete_photo_file,
@@ -21,7 +21,7 @@ from app.services.upload_security import (
 
 ALLOWED_COLLECTION_TYPES = ("cultivated", "wild_harvested")
 ALLOWED_UNITS = ("kg", "g", "ton")
-ALLOWED_CAPTURE_METHOD = "manual"
+ALLOWED_CAPTURE_METHODS = ("gps", "manual")
 MAX_DECIMAL_12_3 = Decimal("999999999.999")
 MAX_ACCURACY_10_2 = Decimal("99999999.99")
 
@@ -141,10 +141,10 @@ def validate_collection_submission(form_data: Any) -> dict[str, Any]:
     except ValueError as exc:
         errors.append(str(exc))
 
-    # 5. Manual Coordinates & Capture Method Guard
+    # 5. Location Capture Method, Coordinates, Capture Time & Accuracy
     client_method = (form_data.get("location_capture_method") or "manual").strip().lower()
-    if client_method != ALLOWED_CAPTURE_METHOD:
-        errors.append("Day 9 supports manual coordinate entry only; GPS capture arrives in Day 10.")
+    if client_method not in ALLOWED_CAPTURE_METHODS:
+        errors.append("Location capture method must be either 'gps' or 'manual'.")
 
     lat_raw = (form_data.get("latitude") or "").strip()
     lng_raw = (form_data.get("longitude") or "").strip()
@@ -176,6 +176,27 @@ def validate_collection_submission(form_data: Any) -> dict[str, Any]:
                 errors.append("Location accuracy must be zero or positive (within DECIMAL bounds).")
         except ValueError as exc:
             errors.append(str(exc))
+
+    location_captured_at: datetime | None = None
+    if client_method == "gps":
+        captured_raw = (form_data.get("location_captured_at") or "").strip()
+        if not captured_raw:
+            errors.append("Browser location capture timestamp is required for device-captured locations.")
+        else:
+            try:
+                location_captured_at = _parse_collection_datetime(captured_raw)
+            except ValueError as exc:
+                errors.append(f"Location capture timestamp invalid: {exc}")
+
+        gps_origin_ok = (form_data.get("confirm_gps_origin") or "").strip().lower() in ("on", "true", "1", "yes")
+        if not gps_origin_ok:
+            errors.append(
+                "Please confirm that the captured device location corresponds to the actual herb collection origin."
+            )
+    else:
+        # Manual entries / edits must never preserve or fabricate stale device accuracy or capture timestamps
+        accuracy_m = None
+        location_captured_at = None
 
     # 6. Region & Optional Locality
     region = (form_data.get("collection_region") or "").strip()
@@ -209,7 +230,8 @@ def validate_collection_submission(form_data: Any) -> dict[str, Any]:
         "latitude": latitude,
         "longitude": longitude,
         "location_accuracy_m": accuracy_m,
-        "location_capture_method": ALLOWED_CAPTURE_METHOD,
+        "location_capture_method": client_method,
+        "location_captured_at": location_captured_at,
         "collection_region": full_region,
         "notes": notes or None,
     }
@@ -290,6 +312,10 @@ def register_herb_collection(
                 location_capture_method=cleaned["location_capture_method"],
                 collection_region=cleaned["collection_region"],
                 photo_sha256=prepared_photo.sha256_hex if prepared_photo else None,
+                location_accuracy_m=cleaned["location_accuracy_m"],
+                location_captured_at=cleaned["location_captured_at"],
+                notes=cleaned["notes"],
+                schema_version=COLLECTION_SCHEMA_VERSION,
             )
 
             cursor.execute(
@@ -318,9 +344,10 @@ def register_herb_collection(
                 INSERT INTO collection_records (
                     batch_id, collector_id, collection_type, collection_date,
                     collection_quantity, unit, latitude, longitude, location_accuracy_m,
-                    location_capture_method, collection_region, photo_path, notes, record_hash
+                    location_capture_method, location_captured_at, collection_region,
+                    photo_path, notes, record_hash, hash_schema_version
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (
                     batch_id,
@@ -333,10 +360,12 @@ def register_herb_collection(
                     cleaned["longitude"],
                     cleaned["location_accuracy_m"],
                     cleaned["location_capture_method"],
+                    cleaned["location_captured_at"],
                     cleaned["collection_region"],
                     written_path,
                     cleaned["notes"],
                     data_hash,
+                    COLLECTION_SCHEMA_VERSION,
                 ),
             )
             collection_id = int(cursor.lastrowid)
@@ -359,6 +388,7 @@ def register_herb_collection(
                 "quantity": f"{cleaned['original_quantity']:f}",
                 "unit": cleaned["unit"],
                 "location_capture_method": cleaned["location_capture_method"],
+                "hash_schema_version": COLLECTION_SCHEMA_VERSION,
                 "event_uuid": event_uuid,
                 "record_hash": data_hash,
                 "photo_sha256": prepared_photo.sha256_hex if prepared_photo else None,
@@ -572,9 +602,11 @@ def list_collector_collections(
             cr.longitude,
             cr.location_accuracy_m,
             cr.location_capture_method,
+            cr.location_captured_at,
             cr.collection_region,
             cr.photo_path,
             cr.record_hash,
+            cr.hash_schema_version,
             hb.batch_code,
             hb.batch_status,
             h.herb_name,
@@ -595,6 +627,122 @@ def list_collector_collections(
         "page": page,
         "per_page": per_page,
         "total_pages": total_pages,
+    }
+
+
+def list_collector_locations(
+    collector_id: int,
+    *,
+    herb_id: int | None = None,
+    collection_type: str = "",
+    capture_method: str = "",
+    date_from: str = "",
+    date_to: str = "",
+    limit: int = 50,
+) -> dict[str, Any]:
+    """Return bounded, privacy-aware collection coordinates strictly for `collector_id`."""
+    clauses = ["cr.collector_id = %s"]
+    params: list[Any] = [collector_id]
+
+    if herb_id is not None and herb_id > 0:
+        clauses.append("hb.herb_id = %s")
+        params.append(herb_id)
+
+    if collection_type in ALLOWED_COLLECTION_TYPES:
+        clauses.append("cr.collection_type = %s")
+        params.append(collection_type)
+
+    if capture_method in ALLOWED_CAPTURE_METHODS:
+        clauses.append("cr.location_capture_method = %s")
+        params.append(capture_method)
+
+    clean_from = _valid_iso_date(date_from)
+    if clean_from:
+        clauses.append("cr.collection_date >= %s")
+        params.append(f"{clean_from} 00:00:00")
+
+    clean_to = _valid_iso_date(date_to)
+    if clean_to:
+        clauses.append("cr.collection_date <= %s")
+        params.append(f"{clean_to} 23:59:59")
+
+    where_sql = f"WHERE {' AND '.join(clauses)}"
+    safe_limit = max(1, min(int(limit), 50))
+
+    rows = fetch_all(
+        f"""
+        SELECT
+            cr.collection_id,
+            cr.collection_type,
+            cr.collection_date,
+            cr.collection_quantity,
+            cr.unit,
+            cr.latitude,
+            cr.longitude,
+            cr.location_accuracy_m,
+            cr.location_capture_method,
+            cr.location_captured_at,
+            cr.collection_region,
+            hb.batch_code,
+            hb.batch_status,
+            h.herb_id,
+            h.herb_name,
+            h.botanical_name
+        FROM collection_records cr
+        JOIN herb_batches hb ON hb.batch_id = cr.batch_id
+        JOIN herbs h ON h.herb_id = hb.herb_id
+        {where_sql}
+        ORDER BY cr.collection_date DESC, cr.collection_id DESC
+        LIMIT %s
+        """,
+        tuple(params) + (safe_limit,),
+    )
+
+    markers = []
+    has_wild_harvest = False
+    gps_total = 0
+    manual_total = 0
+    for row in rows:
+        is_wild = row["collection_type"] == "wild_harvested"
+        if is_wild:
+            has_wild_harvest = True
+        if row["location_capture_method"] == "gps":
+            gps_total += 1
+        else:
+            manual_total += 1
+        markers.append(
+            {
+                "batch_code": row["batch_code"],
+                "herb_name": row["herb_name"],
+                "botanical_name": row["botanical_name"],
+                "collection_type": row["collection_type"],
+                "collection_date": row["collection_date"].strftime("%Y-%m-%d %H:%M UTC")
+                if row.get("collection_date")
+                else "",
+                "quantity_label": f"{row['collection_quantity']} {row['unit']}",
+                "latitude": float(row["latitude"]),
+                "longitude": float(row["longitude"]),
+                "latitude_str": f"{row['latitude']}",
+                "longitude_str": f"{row['longitude']}",
+                "accuracy_m": float(row["location_accuracy_m"])
+                if row.get("location_accuracy_m") is not None
+                else None,
+                "capture_method": row["location_capture_method"],
+                "captured_at": row["location_captured_at"].strftime("%Y-%m-%d %H:%M UTC")
+                if row.get("location_captured_at")
+                else None,
+                "collection_region": row["collection_region"],
+                "is_sensitive_wild": is_wild,
+                "batch_status": row["batch_status"],
+            }
+        )
+
+    return {
+        "locations": markers,
+        "total_shown": len(markers),
+        "gps_total": gps_total,
+        "manual_total": manual_total,
+        "has_wild_harvest": has_wild_harvest,
     }
 
 
@@ -659,7 +807,6 @@ def get_collector_batch_detail(batch_code: str, viewer_user_id: int, viewer_role
         }
     ]
     planned_stages = [
-        ("GPS Verification & Map Preview", "Planned for Day 10"),
         ("Custody Handoff & Transport", "Planned for Days 11–12"),
         ("Processing & Laboratory QA Inspection", "Planned for Days 12–13"),
         ("On-Chain Contract Anchoring & Manufacturing", "Planned for Days 14–16"),

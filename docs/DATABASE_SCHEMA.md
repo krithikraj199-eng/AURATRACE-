@@ -9,6 +9,7 @@
   - [database/migrations/001_initial_schema.sql](../database/migrations/001_initial_schema.sql) — Initial 12-table migration
   - [database/migrations/002_user_approval_status.sql](../database/migrations/002_user_approval_status.sql) — Stakeholder approval tracking columns
   - [database/migrations/003_user_session_version.sql](../database/migrations/003_user_session_version.sql) — Session invalidation version counter
+  - [database/migrations/004_collection_location_metadata.sql](../database/migrations/004_collection_location_metadata.sql) — Collection `location_captured_at` & `hash_schema_version`
   - [database/init_db.py](../database/init_db.py) — Repeatable Python initialization runner
 
 ---
@@ -121,10 +122,12 @@ Column | Data Type | Constraints
 `longitude` | `DECIMAL(10,7)` | `NOT NULL`
 `location_accuracy_m` | `DECIMAL(10,2)` | `NULL`
 `location_capture_method` | `ENUM('gps','manual')` | `NOT NULL`
+`location_captured_at` | `DATETIME` | `NULL`
 `collection_region` | `VARCHAR(160)` | `NOT NULL`
 `photo_path` | `VARCHAR(255)` | `NULL`
 `notes` | `TEXT` | `NULL`
 `record_hash` | `CHAR(64)` | `NULL`
+`hash_schema_version` | `VARCHAR(16)` | `NOT NULL`, `DEFAULT '1.0'`
 `created_at` / `updated_at` | `TIMESTAMP` | `NOT NULL`, auto-managed
 
 ### 5. `custody_transfers`

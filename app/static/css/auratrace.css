@@ -1016,3 +1016,31 @@ code {
   color: var(--aura-forest);
   font-weight: 700;
 }
+
+/* ==========================================================================
+   Day 10 Leaflet Map Containers & Location Privacy Views
+   ========================================================================== */
+
+.aura-map-box {
+  width: 100%;
+  height: 360px;
+  border-radius: var(--aura-radius-sm);
+  border: 1px solid var(--aura-border);
+  background-color: #EEF3EC;
+  z-index: 1;
+}
+
+.aura-map-box-sm {
+  height: 300px;
+}
+
+.aura-map-box-lg {
+  height: 440px;
+}
+
+@media (max-width: 575.98px) {
+  .aura-map-box,
+  .aura-map-box-lg {
+    height: 290px;
+  }
+}

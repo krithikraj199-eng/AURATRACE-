@@ -23,12 +23,14 @@ from app.auth.decorators import role_required
 from app.services.catalog_service import list_active_catalog_herbs, seed_botanical_catalog
 from app.services.collection_service import (
     ALLOWED_BATCH_STATUSES,
+    ALLOWED_CAPTURE_METHODS,
     ALLOWED_COLLECTION_TYPES,
     ALLOWED_UNITS,
     CollectionValidationError,
     get_collector_batch_detail,
     list_collector_batches,
     list_collector_collections,
+    list_collector_locations,
     register_herb_collection,
 )
 from app.services.upload_security import UploadValidationError, resolve_safe_photo_path
@@ -143,6 +145,7 @@ def register_batch():
                 "collection_date": default_ts,
                 "unit": "kg",
                 "collection_type": "cultivated",
+                "location_capture_method": "manual",
             },
             farmer_section="register",
         )
@@ -283,4 +286,43 @@ def collection_logs():
         search=search,
         collection_type_labels=COLLECTION_TYPE_LABELS,
         farmer_section="collections",
+    )
+
+
+@farmer_bp.route("/locations", methods=["GET"])
+@role_required("farmer_collector")
+def collection_locations():
+    """Collector-only interactive Leaflet map and privacy-aware location directory."""
+    herb_raw = (request.args.get("herb_id") or "").strip()
+    herb_id = _safe_int(herb_raw, 0, minimum=0) if herb_raw else None
+    collection_type = (request.args.get("collection_type") or "").strip()
+    capture_method = (request.args.get("capture_method") or "").strip().lower()
+    date_from = (request.args.get("date_from") or "").strip()
+    date_to = (request.args.get("date_to") or "").strip()
+
+    result = list_collector_locations(
+        g.current_user["user_id"],
+        herb_id=herb_id,
+        collection_type=collection_type,
+        capture_method=capture_method,
+        date_from=date_from,
+        date_to=date_to,
+        limit=50,
+    )
+
+    return render_template(
+        "farmer/locations.html",
+        result=result,
+        herbs=_ensure_herbs_catalog(),
+        collection_types=ALLOWED_COLLECTION_TYPES,
+        collection_type_labels=COLLECTION_TYPE_LABELS,
+        capture_methods=ALLOWED_CAPTURE_METHODS,
+        filters={
+            "herb_id": str(herb_id) if herb_id else "",
+            "collection_type": collection_type,
+            "capture_method": capture_method,
+            "date_from": date_from,
+            "date_to": date_to,
+        },
+        farmer_section="locations",
     )

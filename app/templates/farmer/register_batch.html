@@ -1,6 +1,9 @@
 {% extends "farmer/layout.html" %}
 
 {% block title %}Register Herb Batch — AURA TRACE{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
+{% endblock %}
 {% block farmer_heading %}Register New Herb Batch{% endblock %}
 {% block farmer_subheading %}Record origin harvest details in MySQL and prepare an immutable SHA-256 fingerprint for future anchoring.{% endblock %}
 
@@ -14,7 +17,8 @@
 >
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="hidden" name="submission_token" value="{{ submission_token }}">
-  <input type="hidden" name="location_capture_method" value="manual">
+  <input type="hidden" id="locationCaptureMethod" name="location_capture_method" value="{{ form_data.get('location_capture_method', 'manual') }}">
+  <input type="hidden" id="locationCapturedAt" name="location_captured_at" value="{{ form_data.get('location_captured_at', '') }}">
 
   <!-- Section A: Botanical Information -->
   <div class="aura-dash-panel mb-4">
@@ -136,16 +140,47 @@
     </div>
   </div>
 
-  <!-- Section C: Collection Location (Manual) -->
+  <!-- Section C: Collection Location (Browser Geolocation + Interactive Leaflet Map) -->
   <div class="aura-dash-panel mb-4">
     <div class="aura-dash-panel-header">
       <div>
         <h2 class="h5 fw-bold mb-0">Section C &mdash; Collection Location</h2>
-        <span class="small text-muted">Capture Mode: <strong>Manual Entry</strong> (Automatic GPS &amp; Leaflet maps arrive Day 10)</span>
+        <span class="small text-muted">
+          Click <strong>Capture My Location</strong>, click/drag on the map, or enter coordinates manually.
+        </span>
       </div>
-      <span class="aura-status aura-status-warning">Manual Capture</span>
+      <span id="captureMethodBadge" class="aura-status aura-status-warning">Manual Location Entry</span>
     </div>
     <div class="p-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+          <button type="button" id="captureLocationBtn" class="btn btn-aura-primary btn-sm">
+            Capture My Location
+          </button>
+          <span class="small text-muted ms-2">
+            Browser geolocation may use GPS, Wi-Fi, or network positioning.
+          </span>
+        </div>
+      </div>
+
+      <!-- Status & Accuracy Notices -->
+      <div id="geoStatusBox" class="d-none" role="status" aria-live="polite"></div>
+      <div id="accuracyInfoBox" class="alert alert-light border py-2 px-3 small mb-3 d-none"></div>
+      <div id="poorAccuracyWarnBox" class="alert alert-warning py-2 px-3 small mb-3 d-none">
+        <strong>Low Positioning Accuracy (&gt; 100 metres):</strong> Move to an open area, ensure device location services are enabled, click <strong>Capture Again</strong>, or pick/enter exact coordinates manually.
+      </div>
+      <div id="mapTileWarnBox" class="alert alert-light border py-2 px-3 small mb-3 d-none">
+        <strong>Map Tiles Unavailable:</strong> OpenStreetMap raster tiles could not load (offline or restricted network). Manual coordinate entry and registration still work normally.
+      </div>
+
+      <!-- Interactive Leaflet Map -->
+      <div class="mb-3">
+        <div id="collectionPickerMap" class="aura-map-box" aria-label="Interactive herb collection map"></div>
+        <div class="form-text">
+          Default view shows general region context without saving coordinates until you capture or select a point. Loading map tiles sends tile coordinates to OpenStreetMap; avoid loading external maps for strictly confidential wild sites if preferred.
+        </div>
+      </div>
+
       <div class="row g-3">
         <div class="col-md-6">
           <label for="collectionRegion" class="form-label small fw-semibold">
@@ -216,18 +251,38 @@
 
         <div class="col-md-4">
           <label for="accuracyInput" class="form-label small fw-semibold">
-            Location Accuracy (m, Optional)
+            Estimated Accuracy (m, Device Only)
           </label>
           <input
             type="number"
             id="accuracyInput"
             name="location_accuracy_m"
-            class="form-control"
+            class="form-control bg-light"
             step="0.01"
             min="0"
-            placeholder="Leave blank if unmeasured"
+            placeholder="Populated on device capture"
             value="{{ form_data.get('location_accuracy_m', '') }}"
+            readonly
           >
+        </div>
+
+        <!-- Explicit Confirmation Required When Submitting Device-Captured Location -->
+        <div id="gpsOriginConfirmGroup" class="col-12 d-none">
+          <div class="p-3 rounded-3 border border-success bg-light">
+            <div class="form-check">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="confirmGpsOrigin"
+                name="confirm_gps_origin"
+                value="on"
+                {% if form_data.get('confirm_gps_origin') %}checked{% endif %}
+              >
+              <label class="form-check-label small fw-semibold" for="confirmGpsOrigin">
+                I confirm that my current device location matches the actual herb harvest/collection origin (do not check if registering later from home or office; click the map or edit coordinates manually instead).
+              </label>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -330,6 +385,33 @@ document.addEventListener("DOMContentLoaded", function () {
     form.addEventListener("submit", function () {
       submitBtn.disabled = true;
       submitBtn.textContent = "Submitting Batch...";
+    });
+  }
+});
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
+<script src="{{ url_for('static', filename='js/geolocation.js') }}"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (window.AuraTraceGeo) {
+    window.AuraTraceGeo.initCollectionPicker({
+      mapId: "collectionPickerMap",
+      latId: "latitudeInput",
+      lngId: "longitudeInput",
+      accId: "accuracyInput",
+      methodId: "locationCaptureMethod",
+      capturedAtId: "locationCapturedAt",
+      captureBtnId: "captureLocationBtn",
+      badgeId: "captureMethodBadge",
+      statusBoxId: "geoStatusBox",
+      accuracyInfoId: "accuracyInfoBox",
+      accuracyWarnId: "poorAccuracyWarnBox",
+      tileWarnId: "mapTileWarnBox",
+      gpsConfirmGroupId: "gpsOriginConfirmGroup",
+      gpsConfirmCheckboxId: "confirmGpsOrigin",
     });
   }
 });

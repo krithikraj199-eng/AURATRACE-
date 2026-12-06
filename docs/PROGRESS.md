@@ -107,4 +107,30 @@
 - **Browser Testing & Screenshots (`docs/screenshots/day9/`):**
   - Verified live registration -> EXIF-stripped photo upload -> batch directory -> batch details -> dashboard updates -> `400` validation -> `403` cross-collector isolation -> mobile `360x800` / `390x844` / tablet `768x1024` responsiveness (`0` overflow, `0` console errors, `0` unexpected network errors) and cleaned all temporary `browser_day9_*` DB rows & uploaded files.
 - **Known Limitations:** Capture method is restricted to `manual` until Day 10 browser GPS & Leaflet maps; blockchain registration remains `pending` until collector wallet authorization and smart-contract submission in Days 15–16.
-- **Next Milestone:** Day 10 — Browser GPS Geolocation Capture & Interactive Leaflet.js Map Verification (awaiting user approval).
+
+## Day 10 — GPS Geo-Tagging & Interactive Leaflet Maps (Completed)
+- **Leaflet & OpenStreetMap Integration:**
+  - Vendored official Leaflet `1.9.4` (`leaflet.js`, `leaflet.css`, `images/*`, BSD-2-Clause `LICENSE`) locally under `app/static/vendor/leaflet/`.
+  - Built reusable `app/static/js/geolocation.js` supporting explicit user-triggered `navigator.geolocation.getCurrentPosition()`, permission/timeout/unavailable/insecure-context/poor-accuracy (`> 100 m`) handling, offline tile fallbacks, draggable map pins, accuracy radius rings for GPS captures, and automatic downgrade to `manual` (clearing `location_accuracy_m` and `location_captured_at`) whenever coordinates are clicked, dragged, or typed manually.
+- **Database Migration & Canonical Hashing (`v1.0` + `v1.1`):**
+  - Applied idempotent Migration `004_collection_location_metadata.sql` (`collection_records.location_captured_at` and `hash_schema_version`), preserving all historical `v1.0` records while storing separate `collection_date`, `location_captured_at`, and `created_at` timestamps.
+  - Added canonical schema `v1.1` in `app/services/hashing.py` and `verify_persisted_collection_hash(...)` reconstructing both `v1.0` and `v1.1` deterministically.
+- **Farmer Locations, Batch Detail Map & Privacy Controls:**
+  - Activated `@role_required("farmer_collector")` route `GET /farmer/locations` (`app/routes/farmer.py`, `app/templates/farmer/locations.html`) with herb, collection-type, capture-method, and date filters plus bounded `fitBounds` Leaflet display.
+  - Added read-only interactive map on `batch_detail.html` and updated `dashboard/farmer.html` with **Recent Collection Location Activity** & map links.
+  - Implemented **Wild-Harvest Privacy Mode** withholding external OpenStreetMap tile requests by default for `wild_harvested` points until explicit collector confirmation.
+- **Documentation Added/Updated:** Created `docs/GEOLOCATION.md`; updated `docs/DATABASE_SCHEMA.md`, `docs/BLOCKCHAIN_ARCHITECTURE.md`, `docs/HERB_COLLECTION.md`, `docs/ARCHITECTURE.md`, `README.md`, and `docs/PROGRESS.md`.
+- **Automated & Regression Results:**
+  - `tests.test_day10_geolocation`: `4/4` test groups (`34` scenarios) passed.
+  - `tests.test_day3_database`: `6/6` passed.
+  - `tests.test_day4_web3`: `3/3` passed.
+  - `tests.test_day5_frontend`: `6/6` passed.
+  - `tests.test_day6_auth`: `22/22` passed.
+  - `tests.test_day7_dashboards`: `10/10` passed.
+  - `tests.test_day8_admin`: `8/8` (`30` scenarios) passed.
+  - `tests.test_day9_collection`: `8/8` (`35` scenarios) passed.
+  - `npx hardhat test`: `25 passing (3 solidity, 22 mocha)`.
+- **Browser Testing & Screenshots (`docs/screenshots/day10/`):**
+  - Verified simulated Playwright geolocation workflows (device location capture, marker + 18 m accuracy circle, manual map click/edit downgrade clearing stale accuracy, permission-denied/unavailable/timeout/poor-accuracy/tile-abort handling, wild-harvest privacy gate, cross-collector `403`, and 5 responsive viewports `1440x900`, `1024x768`, `768x1024`, `390x844`, `360x800` with `0` overflow, `0` console errors, `0` unexpected network errors) and cleaned all temporary `browser_day10_*` records.
+- **Known Limitations:** Physical smartphone HTTPS field GPS testing remains pending (Playwright emulated geolocation verified locally on `localhost`); client-submitted `gps` coordinates are not independently proven physical presence; blockchain registration stays `pending` until Days 15–16.
+- **Next Milestone:** Day 11 — Supply Chain Custody Transfer Workflow & Receiving Confirmation (awaiting user approval).
