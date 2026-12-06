@@ -47,3 +47,32 @@
     <span class="aura-status aura-status-info">{{ label }}</span>
   {% endif %}
 {% endmacro %}
+
+{% macro account_state_pill(account_state) %}
+  {% if account_state == 'approved_active' %}
+    <span class="aura-status aura-status-success">
+      <i data-lucide="check-circle-2" width="13" height="13" aria-hidden="true"></i>
+      Approved &amp; Active
+    </span>
+  {% elif account_state == 'pending' %}
+    <span class="aura-status aura-status-warning">
+      <i data-lucide="clock" width="13" height="13" aria-hidden="true"></i>
+      Pending Review
+    </span>
+  {% elif account_state == 'rejected' %}
+    <span class="aura-status aura-status-danger">
+      <i data-lucide="x-circle" width="13" height="13" aria-hidden="true"></i>
+      Rejected
+    </span>
+  {% elif account_state == 'suspended' %}
+    <span class="aura-status aura-status-suspended">
+      <i data-lucide="pause-circle" width="13" height="13" aria-hidden="true"></i>
+      Suspended
+    </span>
+  {% else %}
+    <span class="aura-status aura-status-info">
+      <i data-lucide="help-circle" width="13" height="13" aria-hidden="true"></i>
+      Unknown State
+    </span>
+  {% endif %}
+{% endmacro %}

@@ -1,0 +1,134 @@
+{% extends "admin/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state %}
+
+{% block title %}Administrative Audit Logs — AURA TRACE{% endblock %}
+{% block admin_heading %}Administrative Audit Logs{% endblock %}
+{% block admin_subheading %}Append-only application record of stakeholder moderation, authentication, and governance activity.{% endblock %}
+
+{% block admin_main %}
+<!-- Filter Controls -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <h2 class="h6 fw-bold mb-0">Filter Audit History</h2>
+    {% if filters.action or filters.actor_user_id or filters.date_from or filters.date_to %}
+      <a href="{{ url_for('admin.audit_logs_list') }}" class="btn btn-sm btn-aura-outline-dark">Reset</a>
+    {% endif %}
+  </div>
+  <div class="p-3">
+    <form method="GET" action="{{ url_for('admin.audit_logs_list') }}" class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label for="auditAction" class="form-label small fw-semibold mb-1">Action</label>
+        <select id="auditAction" name="action" class="form-select form-select-sm">
+          <option value="">All Actions</option>
+          {% for act in result.action_options %}
+            <option value="{{ act }}" {% if filters.action == act %}selected{% endif %}>{{ act }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label for="auditActor" class="form-label small fw-semibold mb-1">Actor</label>
+        <select id="auditActor" name="actor_user_id" class="form-select form-select-sm">
+          <option value="">All Actors</option>
+          {% for actor in result.actor_options %}
+            <option value="{{ actor.user_id }}" {% if filters.actor_user_id == (actor.user_id|string) %}selected{% endif %}>
+              {{ actor.full_name }} ({{ role_labels.get(actor.role, actor.role) }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="auditFrom" class="form-label small fw-semibold mb-1">From Date</label>
+        <input type="date" id="auditFrom" name="date_from" class="form-control form-control-sm" value="{{ filters.date_from }}">
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="auditTo" class="form-label small fw-semibold mb-1">To Date</label>
+        <input type="date" id="auditTo" name="date_to" class="form-control form-control-sm" value="{{ filters.date_to }}">
+      </div>
+      <div class="col-12 d-flex justify-content-end">
+        <button type="submit" class="btn btn-aura-primary btn-sm">Filter Audit Logs</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Audit Events Table -->
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Recorded Events</h2>
+      <span class="small text-muted">Application-level append-only logs stored in MySQL <code>audit_logs</code> ({{ result.total_items }} total matching)</span>
+    </div>
+  </div>
+
+  {% if result.logs %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Action</th>
+            <th scope="col">Actor</th>
+            <th scope="col">Target / Details</th>
+            <th scope="col">Timestamp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in result.logs %}
+          <tr>
+            <td><code>#{{ row.audit_id }}</code></td>
+            <td><code>{{ row.action }}</code></td>
+            <td class="small">
+              <strong>{{ row.actor_name or 'System / Public' }}</strong>
+              {% if row.actor_role %}
+                <span class="d-block text-muted">{{ role_labels.get(row.actor_role, row.actor_role) }}</span>
+              {% endif %}
+            </td>
+            <td class="small text-break">
+              {% if row.entity_type == 'user' and row.entity_id %}
+                <a href="{{ url_for('admin.user_detail', user_id=row.entity_id) }}" class="fw-semibold">
+                  {{ row.target_user_name or ('User #' ~ row.entity_id) }}
+                </a>
+              {% else %}
+                <span>{{ row.entity_type }} #{{ row.entity_id or '—' }}</span>
+              {% endif %}
+              {% if row.details.previous_state and row.details.new_state %}
+                <span class="d-block text-muted">
+                  State: <code>{{ row.details.previous_state }}</code> &rarr; <code>{{ row.details.new_state }}</code>
+                </span>
+              {% endif %}
+              {% if row.details.reason %}
+                <span class="d-block">Note: {{ row.details.reason }}</span>
+              {% elif row.details.role %}
+                <span class="d-block text-muted">Role: {{ row.details.role }}</span>
+              {% endif %}
+            </td>
+            <td class="small text-nowrap">{{ row.created_at }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if result.total_pages > 1 %}
+      <nav class="p-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2" aria-label="Audit logs pagination">
+        <span class="small text-muted">Page {{ result.page }} of {{ result.total_pages }}</span>
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item {% if result.page <= 1 %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('admin.audit_logs_list', page=result.page - 1, action=filters.action, actor_user_id=filters.actor_user_id, date_from=filters.date_from, date_to=filters.date_to) }}">Previous</a>
+          </li>
+          {% for p in range(1, result.total_pages + 1) %}
+            <li class="page-item {% if p == result.page %}active{% endif %}">
+              <a class="page-link" href="{{ url_for('admin.audit_logs_list', page=p, action=filters.action, actor_user_id=filters.actor_user_id, date_from=filters.date_from, date_to=filters.date_to) }}">{{ p }}</a>
+            </li>
+          {% endfor %}
+          <li class="page-item {% if result.page >= result.total_pages %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('admin.audit_logs_list', page=result.page + 1, action=filters.action, actor_user_id=filters.actor_user_id, date_from=filters.date_from, date_to=filters.date_to) }}">Next</a>
+          </li>
+        </ul>
+      </nav>
+    {% endif %}
+  {% else %}
+    {{ empty_table_state('scroll-text', 'No Matching Audit Events', 'No audit records matched the current action, actor, or date filter.') }}
+  {% endif %}
+</div>
+{% endblock %}

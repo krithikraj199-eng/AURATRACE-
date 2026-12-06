@@ -1,0 +1,199 @@
+{% extends "admin/layout.html" %}
+{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, account_state_pill %}
+
+{% block title %}Stakeholder Management — AURA TRACE{% endblock %}
+{% block admin_heading %}Stakeholder Management{% endblock %}
+{% block admin_subheading %}Search, filter, audit, and moderate stakeholder accounts without deleting supply-chain history.{% endblock %}
+
+{% block admin_main %}
+<!-- Summary Metrics -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    {{ kpi_card('users', 'Total Accounts', result.counts.total_users, 'All registered users') }}
+  </div>
+  <div class="col-6 col-xl-3">
+    {{ kpi_card('clock', 'Pending Review', result.counts.pending_count, 'Awaiting decision') }}
+  </div>
+  <div class="col-6 col-xl-3">
+    {{ kpi_card('check-circle-2', 'Approved & Active', result.counts.active_count, 'Permitted to sign in') }}
+  </div>
+  <div class="col-6 col-xl-3">
+    {{ kpi_card('pause-circle', 'Suspended / Rejected', result.counts.suspended_count ~ ' / ' ~ result.counts.rejected_count, 'Blocked from sign-in') }}
+  </div>
+</div>
+
+<!-- Search & Filter Toolbar -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <h2 class="h6 fw-bold mb-0">Filter &amp; Sort Accounts</h2>
+    {% if filters.search or filters.role or filters.approval_status or filters.active_status %}
+      <a href="{{ url_for('admin.users_list') }}" class="btn btn-sm btn-aura-outline-dark">Reset Filters</a>
+    {% endif %}
+  </div>
+  <div class="p-3">
+    <form method="GET" action="{{ url_for('admin.users_list') }}" class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label for="filterSearch" class="form-label small fw-semibold mb-1">Search Name / Email / Org</label>
+        <input
+          type="text"
+          id="filterSearch"
+          name="search"
+          class="form-control form-control-sm"
+          value="{{ filters.search }}"
+          placeholder="Search stakeholder..."
+        >
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="filterRole" class="form-label small fw-semibold mb-1">Role</label>
+        <select id="filterRole" name="role" class="form-select form-select-sm">
+          <option value="">All Roles</option>
+          {% for r in valid_roles %}
+            <option value="{{ r }}" {% if filters.role == r %}selected{% endif %}>
+              {{ role_labels.get(r, r) }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="filterApproval" class="form-label small fw-semibold mb-1">Approval</label>
+        <select id="filterApproval" name="approval_status" class="form-select form-select-sm">
+          <option value="">All States</option>
+          {% for st in valid_approval_statuses %}
+            <option value="{{ st }}" {% if filters.approval_status == st %}selected{% endif %}>{{ st|title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="filterActive" class="form-label small fw-semibold mb-1">Activation</label>
+        <select id="filterActive" name="active_status" class="form-select form-select-sm">
+          <option value="">All</option>
+          <option value="active" {% if filters.active_status == 'active' %}selected{% endif %}>Active</option>
+          <option value="suspended" {% if filters.active_status == 'suspended' %}selected{% endif %}>Suspended</option>
+        </select>
+      </div>
+      <div class="col-sm-6 col-md-2">
+        <label for="filterSort" class="form-label small fw-semibold mb-1">Sort Order</label>
+        <select id="filterSort" name="sort_by" class="form-select form-select-sm">
+          <option value="created_at" {% if filters.sort_by == 'created_at' %}selected{% endif %}>Registered Date</option>
+          <option value="full_name" {% if filters.sort_by == 'full_name' %}selected{% endif %}>Full Name</option>
+          <option value="email" {% if filters.sort_by == 'email' %}selected{% endif %}>Email</option>
+          <option value="role" {% if filters.sort_by == 'role' %}selected{% endif %}>Role</option>
+          <option value="approval_status" {% if filters.sort_by == 'approval_status' %}selected{% endif %}>Approval Status</option>
+          <option value="user_id" {% if filters.sort_by == 'user_id' %}selected{% endif %}>User ID</option>
+        </select>
+      </div>
+      <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 pt-1">
+        <div class="d-flex align-items-center gap-2 small">
+          <label for="sortDir" class="text-muted mb-0">Direction:</label>
+          <select id="sortDir" name="sort_dir" class="form-select form-select-sm" style="width: auto;">
+            <option value="desc" {% if filters.sort_dir == 'desc' %}selected{% endif %}>Descending</option>
+            <option value="asc" {% if filters.sort_dir == 'asc' %}selected{% endif %}>Ascending</option>
+          </select>
+        </div>
+        <button type="submit" class="btn btn-aura-primary btn-sm">Apply Filters</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Accounts Table -->
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Registered Stakeholders &amp; Administrators</h2>
+      <span class="small text-muted">Showing {{ result.users|length }} of {{ result.total_items }} matching accounts</span>
+    </div>
+    <a href="{{ url_for('admin.approvals_queue') }}" class="btn btn-aura-outline-dark btn-sm">
+      Pending Queue ({{ result.counts.pending_count }})
+    </a>
+  </div>
+
+  {% if result.users %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">Stakeholder</th>
+            <th scope="col">Role &amp; Organization</th>
+            <th scope="col">Registered</th>
+            <th scope="col">Account State</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in result.users %}
+          <tr>
+            <td><code>#{{ u.user_id }}</code></td>
+            <td>
+              <strong class="d-block">{{ u.full_name }}</strong>
+              <span class="small text-muted text-break">{{ u.email }}</span>
+            </td>
+            <td>
+              <span class="d-block fw-medium">{{ role_labels.get(u.role, u.role) }}</span>
+              <span class="small text-muted">{{ u.organization_name or 'Independent' }}</span>
+            </td>
+            <td class="small text-nowrap">{{ u.created_at }}</td>
+            <td>{{ account_state_pill(u.account_state) }}</td>
+            <td class="text-nowrap">
+              <div class="d-inline-flex flex-wrap gap-1">
+                <a href="{{ url_for('admin.user_detail', user_id=u.user_id) }}" class="btn btn-aura-outline-dark btn-sm">
+                  Review
+                </a>
+                {% if u.role != 'administrator' and u.account_state == 'pending' %}
+                  <form method="POST" action="{{ url_for('admin.approve_user', user_id=u.user_id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                    <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                  </form>
+                {% elif u.role != 'administrator' and u.account_state == 'suspended' %}
+                  <form method="POST" action="{{ url_for('admin.reactivate_user', user_id=u.user_id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                    <button type="submit" class="btn btn-outline-success btn-sm">Reactivate</button>
+                  </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if result.total_pages > 1 %}
+      <nav class="p-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2" aria-label="User directory pagination">
+        <span class="small text-muted">Page {{ result.page }} of {{ result.total_pages }}</span>
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item {% if result.page <= 1 %}disabled{% endif %}">
+            <a
+              class="page-link"
+              href="{{ url_for('admin.users_list', page=result.page - 1, search=filters.search, role=filters.role, approval_status=filters.approval_status, active_status=filters.active_status, sort_by=filters.sort_by, sort_dir=filters.sort_dir) }}"
+            >Previous</a>
+          </li>
+          {% for p in range(1, result.total_pages + 1) %}
+            <li class="page-item {% if p == result.page %}active{% endif %}">
+              <a
+                class="page-link"
+                href="{{ url_for('admin.users_list', page=p, search=filters.search, role=filters.role, approval_status=filters.approval_status, active_status=filters.active_status, sort_by=filters.sort_by, sort_dir=filters.sort_dir) }}"
+              >{{ p }}</a>
+            </li>
+          {% endfor %}
+          <li class="page-item {% if result.page >= result.total_pages %}disabled{% endif %}">
+            <a
+              class="page-link"
+              href="{{ url_for('admin.users_list', page=result.page + 1, search=filters.search, role=filters.role, approval_status=filters.approval_status, active_status=filters.active_status, sort_by=filters.sort_by, sort_dir=filters.sort_dir) }}"
+            >Next</a>
+          </li>
+        </ul>
+      </nav>
+    {% endif %}
+  {% else %}
+    {{ empty_table_state(
+      'users',
+      'No Matching Stakeholder Accounts',
+      'No users matched the selected search or status filters. Clear filters to view all registered accounts.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

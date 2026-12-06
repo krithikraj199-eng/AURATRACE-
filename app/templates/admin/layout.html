@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "components/dashboard_macros.html" import account_state_pill %}
+
+{% block content %}
+<section class="py-4">
+  <div class="container-xxl">
+    <!-- Admin Header -->
+    <div class="aura-dash-hero mb-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <span class="aura-eyebrow aura-eyebrow-hero mb-2">Administrator Governance Console</span>
+          <h1>{% block admin_heading %}Administrator Console{% endblock %}</h1>
+          <p class="small aura-text-ivory-soft mb-0">
+            {% block admin_subheading %}Stakeholder approval workflow, account lifecycle control, and administrative audit logs.{% endblock %}
+          </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="aura-indicator-pill">
+            <i data-lucide="shield" width="14" height="14" class="text-warning" aria-hidden="true"></i>
+            {{ current_user.full_name }}
+          </span>
+          <a href="{{ url_for('dashboard.admin_home') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+            Overview Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <!-- Forest-Green Sidebar Navigation -->
+      <aside class="col-lg-3" aria-label="Administrator Navigation">
+        <div class="aura-admin-sidebar mb-4">
+          <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom border-light border-opacity-10">
+            <span class="small fw-semibold text-uppercase tracking-wide">Admin Menu</span>
+            <span class="badge bg-warning text-dark">{{ pending_count }} pending</span>
+          </div>
+
+          <nav class="d-grid gap-2" aria-label="Admin Console Links">
+            <a
+              href="{{ url_for('dashboard.admin_home') }}"
+              class="aura-admin-nav-link {% if admin_section == 'overview' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="layout-dashboard" width="16" height="16" aria-hidden="true"></i>
+                Overview Dashboard
+              </span>
+            </a>
+            <a
+              href="{{ url_for('admin.approvals_queue') }}"
+              class="aura-admin-nav-link {% if admin_section == 'approvals' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="user-check" width="16" height="16" aria-hidden="true"></i>
+                Pending Approvals
+              </span>
+              <span class="badge rounded-pill {% if pending_count > 0 %}bg-warning text-dark{% else %}bg-light text-dark{% endif %}">
+                {{ pending_count }}
+              </span>
+            </a>
+            <a
+              href="{{ url_for('admin.users_list') }}"
+              class="aura-admin-nav-link {% if admin_section == 'users' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="users" width="16" height="16" aria-hidden="true"></i>
+                Stakeholder Directory
+              </span>
+            </a>
+            <a
+              href="{{ url_for('admin.audit_logs_list') }}"
+              class="aura-admin-nav-link {% if admin_section == 'audit_logs' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="scroll-text" width="16" height="16" aria-hidden="true"></i>
+                Admin Audit Logs
+              </span>
+            </a>
+            <a href="{{ url_for('main.system_status') }}" class="aura-admin-nav-link">
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="activity" width="16" height="16" aria-hidden="true"></i>
+                System Diagnostics
+              </span>
+            </a>
+          </nav>
+
+          <hr class="border-light border-opacity-25 my-3">
+
+          <div class="small aura-text-ivory-soft">
+            <strong class="d-block text-white mb-1">Governance Notice</strong>
+            <p class="mb-2">
+              Approving an account grants <strong>platform login access only</strong>. It does not constitute legal identity verification or botanical quality certification.
+            </p>
+            <p class="mb-0">
+              Web approval does not automatically assign Ethereum wallet keys or smart-contract permissions.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Ivory Workspace Main Content -->
+      <div class="col-lg-9">
+        {% block admin_main %}{% endblock %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

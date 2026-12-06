@@ -971,3 +971,48 @@ code {
   border-radius: var(--aura-radius-sm);
   padding: 0.85rem 1rem;
 }
+
+/* ==========================================================================
+   Day 8 Administrator Management & Account State Badges
+   ========================================================================== */
+
+.aura-status-suspended {
+  background-color: #E5E7EB;
+  color: #374151;
+  border: 1px solid #D1D5DB;
+}
+
+.aura-admin-sidebar {
+  background: linear-gradient(160deg, var(--aura-forest) 0%, #153D26 100%);
+  color: var(--aura-ivory);
+  border-radius: var(--aura-radius-md);
+  padding: 1.25rem;
+  box-shadow: var(--aura-shadow-soft);
+  border-top: 3px solid var(--aura-gold);
+}
+
+.aura-admin-sidebar .aura-admin-nav-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--aura-radius-sm);
+  color: rgba(247, 247, 233, 0.9);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.aura-admin-sidebar .aura-admin-nav-link:hover,
+.aura-admin-sidebar .aura-admin-nav-link:focus-visible {
+  background-color: rgba(247, 247, 233, 0.14);
+  color: var(--aura-white);
+}
+
+.aura-admin-sidebar .aura-admin-nav-link.active {
+  background-color: var(--aura-gold);
+  color: var(--aura-forest);
+  font-weight: 700;
+}

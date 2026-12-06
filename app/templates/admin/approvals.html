@@ -1,0 +1,171 @@
+{% extends "admin/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, account_state_pill %}
+
+{% block title %}Pending Approvals — AURA TRACE{% endblock %}
+{% block admin_heading %}Pending Approval Queue{% endblock %}
+{% block admin_subheading %}Review newly registered stakeholders before granting platform sign-in authorization.{% endblock %}
+
+{% block admin_main %}
+<div class="alert alert-light border mb-4 small d-flex align-items-start gap-2" role="note">
+  <i data-lucide="info" width="18" height="18" class="text-success flex-shrink-0 mt-1" aria-hidden="true"></i>
+  <div>
+    <strong>Platform Authorization Scope:</strong> Approving an account permits the user to sign in under their requested role. Approval does not certify identity documents, organic certificates, or assign Ethereum smart-contract permissions.
+  </div>
+</div>
+
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Stakeholders Awaiting Review</h2>
+      <span class="small text-muted">Ordered oldest-first so early applicants are reviewed promptly</span>
+    </div>
+    <span class="aura-status aura-status-warning">{{ result.total_items }} pending</span>
+  </div>
+
+  {% if result.users %}
+    <div class="p-3 d-grid gap-3">
+      {% for u in result.users %}
+      <article class="border rounded-3 p-3 bg-white">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3">
+          <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <strong class="fs-6">{{ u.full_name }}</strong>
+              <code>#{{ u.user_id }}</code>
+              {{ account_state_pill(u.account_state) }}
+            </div>
+            <div class="small text-muted mb-1">
+              <span>{{ u.email }}</span> &bull;
+              <strong>{{ role_labels.get(u.role, u.role) }}</strong> &bull;
+              <span>{{ u.organization_name or 'Independent Stakeholder' }}</span>
+            </div>
+            <div class="small text-muted">Registered: {{ u.created_at }}</div>
+          </div>
+
+          <div class="d-flex flex-wrap flex-md-nowrap flex-shrink-0 gap-2">
+            <a href="{{ url_for('admin.user_detail', user_id=u.user_id) }}" class="btn btn-aura-outline-dark btn-sm">
+              Review Account
+            </a>
+            <button
+              type="button"
+              class="btn btn-success btn-sm"
+              data-bs-toggle="modal"
+              data-bs-target="#approveModal{{ u.user_id }}"
+            >
+              Approve
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-danger btn-sm"
+              data-bs-toggle="modal"
+              data-bs-target="#rejectModal{{ u.user_id }}"
+            >
+              Reject
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Approve Confirmation Modal -->
+      <div class="modal fade" id="approveModal{{ u.user_id }}" tabindex="-1" aria-labelledby="approveLabel{{ u.user_id }}" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <form method="POST" action="{{ url_for('admin.approve_user', user_id=u.user_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ url_for('admin.approvals_queue', page=result.page) }}">
+              <div class="modal-header">
+                <h3 class="modal-title h6 fw-bold" id="approveLabel{{ u.user_id }}">Confirm Stakeholder Approval</h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body small">
+                <p class="mb-2">
+                  Approve <strong>{{ u.full_name }}</strong> (<code>{{ u.email }}</code>) for role <strong>{{ role_labels.get(u.role, u.role) }}</strong>?
+                </p>
+                <p class="text-muted mb-3">
+                  This enables platform login access only. It does not grant Ethereum wallet or smart-contract permissions.
+                </p>
+                <label for="approveRemarks{{ u.user_id }}" class="form-label fw-semibold">Optional Approval Remarks</label>
+                <textarea
+                  id="approveRemarks{{ u.user_id }}"
+                  name="remarks"
+                  rows="2"
+                  maxlength="500"
+                  class="form-control form-control-sm"
+                  placeholder="Optional verification note (5–500 chars if provided)"
+                ></textarea>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-success btn-sm">Confirm Approval</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reject Confirmation Modal -->
+      <div class="modal fade" id="rejectModal{{ u.user_id }}" tabindex="-1" aria-labelledby="rejectLabel{{ u.user_id }}" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <form method="POST" action="{{ url_for('admin.reject_user', user_id=u.user_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ url_for('admin.approvals_queue', page=result.page) }}">
+              <div class="modal-header">
+                <h3 class="modal-title h6 fw-bold text-danger" id="rejectLabel{{ u.user_id }}">Confirm Registration Rejection</h3>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body small">
+                <p class="mb-2">
+                  Reject registration for <strong>{{ u.full_name }}</strong> (<code>{{ u.email }}</code>)? The account will remain preserved in MySQL with login blocked.
+                </p>
+                <label for="rejectReason{{ u.user_id }}" class="form-label fw-semibold">
+                  Rejection Reason <span class="text-danger">*</span>
+                </label>
+                <textarea
+                  id="rejectReason{{ u.user_id }}"
+                  name="reason"
+                  rows="3"
+                  minlength="5"
+                  maxlength="500"
+                  required
+                  class="form-control form-control-sm"
+                  placeholder="Provide a clear reason (5–500 characters) for the audit log"
+                ></textarea>
+              </div>
+              <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-danger btn-sm">Confirm Rejection</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if result.total_pages > 1 %}
+      <nav class="p-3 border-top d-flex justify-content-between align-items-center" aria-label="Pending queue pagination">
+        <span class="small text-muted">Page {{ result.page }} of {{ result.total_pages }}</span>
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item {% if result.page <= 1 %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('admin.approvals_queue', page=result.page - 1) }}">Previous</a>
+          </li>
+          {% for p in range(1, result.total_pages + 1) %}
+            <li class="page-item {% if p == result.page %}active{% endif %}">
+              <a class="page-link" href="{{ url_for('admin.approvals_queue', page=p) }}">{{ p }}</a>
+            </li>
+          {% endfor %}
+          <li class="page-item {% if result.page >= result.total_pages %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('admin.approvals_queue', page=result.page + 1) }}">Next</a>
+          </li>
+        </ul>
+      </nav>
+    {% endif %}
+  {% else %}
+    {{ empty_table_state(
+      'user-check',
+      'No Pending Stakeholder Registrations',
+      'All stakeholder signup requests have been reviewed. Newly registered accounts will appear here automatically.'
+    ) }}
+  {% endif %}
+</div>
+{% endblock %}

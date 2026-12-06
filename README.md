@@ -39,8 +39,11 @@ D:\PROJECTS\AURA TRACE
 │   ├── init_db.py
 │   └── schema.sql
 ├── docs/
+│   ├── ADMINISTRATION.md
 │   ├── ARCHITECTURE.md
+│   ├── AUTHENTICATION.md
 │   ├── BLOCKCHAIN_ARCHITECTURE.md
+│   ├── DASHBOARDS.md
 │   ├── DATABASE_SCHEMA.md
 │   ├── PROGRESS.md
 │   └── PROJECT_PLAN_25_DAYS.md

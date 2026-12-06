@@ -12,6 +12,7 @@ from app.auth.validators import is_valid_email, normalize_email, validate_passwo
 from app.config import Config
 from app.db import init_database_schema
 from app.models import count_administrators, create_user, get_user_by_email, get_user_by_id
+from app.routes.admin import admin_bp
 from app.routes.auth import auth_bp
 from app.routes.dashboard import dashboard_bp
 from app.routes.main import main_bp
@@ -29,6 +30,7 @@ def create_app(config_class=Config):
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(dashboard_bp)
+    app.register_blueprint(admin_bp)
 
     @app.before_request
     def load_logged_in_user():

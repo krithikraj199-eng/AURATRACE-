@@ -2,13 +2,20 @@
 {% from "components/dashboard_macros.html" import kpi_card, empty_table_state, tx_status_pill, batch_status_pill %}
 
 {% block dashboard_upcoming %}
-<div class="aura-action-tile">
-  <strong class="d-block">Approve / Reject Accounts</strong>
-  <span class="text-muted">Scheduled for Day 8</span>
+<div class="d-grid gap-2 mb-2">
+  <a href="{{ url_for('admin.approvals_queue') }}" class="btn btn-aura-primary btn-sm">
+    Pending Approval Queue ({{ data.kpis.pending_users }})
+  </a>
+  <a href="{{ url_for('admin.users_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    Stakeholder Management
+  </a>
+  <a href="{{ url_for('admin.audit_logs_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    Administrative Audit Logs
+  </a>
 </div>
 <div class="aura-action-tile">
   <strong class="d-block">Authorize Wallet Addresses</strong>
-  <span class="text-muted">Scheduled for Blockchain Sync</span>
+  <span class="text-muted">Scheduled for Day 8+ Blockchain Sync</span>
 </div>
 {% endblock %}
 
@@ -71,14 +78,19 @@
   </div>
 </div>
 
-<!-- Pending Stakeholder Registrations (Read-Only View for Day 7; Day 8 adds Actions) -->
+<!-- Pending Stakeholder Registrations (Connected to Admin Approval Queue) -->
 <div class="aura-dash-panel mb-4">
   <div class="aura-dash-panel-header">
     <div>
       <h2 class="h5 fw-bold mb-0">Pending Stakeholder Registrations</h2>
-      <span class="small text-muted">Read-only queue &mdash; approval actions will be enabled on Day 8</span>
+      <span class="small text-muted">Review registrations in the approval queue &mdash; grants platform login access only</span>
     </div>
-    <span class="aura-status aura-status-warning">{{ data.pending_users_list|length }} pending</span>
+    <div class="d-flex align-items-center gap-2">
+      <span class="aura-status aura-status-warning">{{ data.kpis.pending_users }} pending</span>
+      <a href="{{ url_for('admin.approvals_queue') }}" class="btn btn-aura-primary btn-sm">
+        Open Approval Queue
+      </a>
+    </div>
   </div>
 
   {% if data.pending_users_list %}
@@ -91,6 +103,7 @@
             <th scope="col">Organization</th>
             <th scope="col">Registered</th>
             <th scope="col">Status</th>
+            <th scope="col">Action</th>
           </tr>
         </thead>
         <tbody>
@@ -101,6 +114,11 @@
             <td>{{ u.organization_name or 'Not specified' }}</td>
             <td>{{ u.created_at }}</td>
             <td>{{ batch_status_pill(u.approval_status) }}</td>
+            <td>
+              <a href="{{ url_for('admin.user_detail', user_id=u.user_id) }}" class="btn btn-aura-outline-dark btn-sm">
+                Review Account
+              </a>
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -149,6 +167,7 @@
     <div class="aura-dash-panel h-100">
       <div class="aura-dash-panel-header">
         <h2 class="h6 fw-bold mb-0">Recent Audit Log Events</h2>
+        <a href="{{ url_for('admin.audit_logs_list') }}" class="btn btn-aura-outline-dark btn-sm">View All</a>
       </div>
       {% if data.recent_audits %}
         <div class="table-responsive">

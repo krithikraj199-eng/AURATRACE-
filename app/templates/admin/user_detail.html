@@ -1,0 +1,316 @@
+{% extends "admin/layout.html" %}
+{% from "components/dashboard_macros.html" import empty_table_state, account_state_pill %}
+
+{% block title %}{{ target.full_name }} (#{{ target.user_id }}) — Admin Review — AURA TRACE{% endblock %}
+{% block admin_heading %}Stakeholder Account Review{% endblock %}
+{% block admin_subheading %}Account governance, separated approval/activation states, and chronological administrative audit history.{% endblock %}
+
+{% block admin_main %}
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="{{ url_for('admin.users_list') }}" class="btn btn-aura-outline-dark btn-sm">
+    &larr; Back to Stakeholder Directory
+  </a>
+  <a href="{{ url_for('admin.approvals_queue') }}" class="btn btn-aura-outline-dark btn-sm">
+    Pending Approval Queue ({{ pending_count }})
+  </a>
+</div>
+
+<!-- Profile & State Card -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">{{ target.full_name }}</h2>
+      <span class="small text-muted">User ID <code>#{{ target.user_id }}</code> &bull; Registered {{ target.created_at }}</span>
+    </div>
+    {{ account_state_pill(target.account_state) }}
+  </div>
+
+  <div class="p-4">
+    <div class="row g-4 small">
+      <div class="col-md-6">
+        <dl class="d-grid gap-3 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Email Address</dt>
+            <dd class="mb-0 fw-semibold text-break">{{ target.email }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Assigned Role (Immutable via Review)</dt>
+            <dd class="mb-0">
+              <strong>{{ role_labels.get(target.role, target.role) }}</strong>
+              <code class="ms-1">{{ target.role }}</code>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Organization</dt>
+            <dd class="mb-0">{{ target.organization_name or 'Independent Stakeholder' }}</dd>
+          </div>
+          {% if target.phone %}
+          <div>
+            <dt class="text-muted fw-normal">Phone</dt>
+            <dd class="mb-0">{{ target.phone }}</dd>
+          </div>
+          {% endif %}
+        </dl>
+      </div>
+
+      <div class="col-md-6">
+        <dl class="d-grid gap-3 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Approval &amp; Activation Matrix</dt>
+            <dd class="mb-0">
+              Approval: <code>{{ target.approval_status }}</code> &bull;
+              Activation: <code>{{ 'active (1)' if target.is_active else 'suspended (0)' }}</code>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Last Reviewer &amp; Timestamp</dt>
+            <dd class="mb-0">
+              {% if target.approved_by_name %}
+                {{ target.approved_by_name }}
+                {% if target.approved_at %}({{ target.approved_at }}){% endif %}
+              {% else %}
+                <span class="text-muted">Not reviewed by an administrator yet</span>
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Blockchain Wallet Link Status</dt>
+            <dd class="mb-0">
+              {% if target.wallet_linked %}
+                <span class="aura-status aura-status-info mb-1">Linked</span>
+                <code class="d-block text-break">{{ target.wallet_address }}</code>
+              {% else %}
+                <span class="text-muted">Unlinked — Web approval does not assign Ethereum keys or contract roles.</span>
+              {% endif %}
+            </dd>
+          </div>
+          {% if target.latest_reason %}
+          <div>
+            <dt class="text-muted fw-normal">Latest Administrative Note</dt>
+            <dd class="mb-0 text-break">{{ target.latest_reason }}</dd>
+          </div>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- State Transition Actions Panel -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Account Governance Actions</h2>
+      <span class="small text-muted">All actions require POST + CSRF and write an atomic entry to <code>audit_logs</code></span>
+    </div>
+  </div>
+
+  <div class="p-4">
+    {% if target.role == 'administrator' %}
+      <div class="alert alert-light border small mb-0">
+        <strong>Administrator Safeguard:</strong> Administrator accounts cannot be approved, rejected, suspended, or role-changed through stakeholder moderation endpoints to prevent accidental administrative lockout.
+      </div>
+    {% elif target.account_state == 'pending' %}
+      <div class="row g-3">
+        <div class="col-md-6">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <h3 class="h6 fw-bold text-success mb-2">Approve Stakeholder</h3>
+            <p class="small text-muted mb-3">
+              Grants platform sign-in access under role <strong>{{ role_labels.get(target.role, target.role) }}</strong>. Does not certify identity or smart-contract permissions.
+            </p>
+            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#detailApproveModal">
+              Approve Account
+            </button>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="border rounded-3 p-3 h-100 bg-light">
+            <h3 class="h6 fw-bold text-danger mb-2">Reject Registration</h3>
+            <p class="small text-muted mb-3">
+              Blocks authentication and preserves the account record with a required written audit reason.
+            </p>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#detailRejectModal">
+              Reject Registration
+            </button>
+          </div>
+        </div>
+      </div>
+    {% elif target.account_state == 'approved_active' %}
+      <div class="border rounded-3 p-3 bg-light">
+        <h3 class="h6 fw-bold mb-2">Suspend Active Stakeholder</h3>
+        <p class="small text-muted mb-3">
+          Suspending sets <code>is_active = 0</code> while keeping <code>approval_status = 'approved'</code> and preserving all batches, transfers, products, and audit logs. Active Flask sessions are invalidated on the next protected request.
+        </p>
+        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#detailSuspendModal">
+          Suspend Account
+        </button>
+      </div>
+    {% elif target.account_state == 'suspended' %}
+      <div class="border rounded-3 p-3 bg-light">
+        <h3 class="h6 fw-bold text-success mb-2">Reactivate Suspended Stakeholder</h3>
+        <p class="small text-muted mb-3">
+          This account remains approved in MySQL. Reactivation restores <code>is_active = 1</code> so the stakeholder can sign in again.
+        </p>
+        <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#detailReactivateModal">
+          Reactivate Account
+        </button>
+      </div>
+    {% elif target.account_state == 'rejected' %}
+      <div class="border rounded-3 p-3 bg-light">
+        <h3 class="h6 fw-bold mb-2">Reconsider Rejected Registration</h3>
+        <p class="small text-muted mb-3">
+          Rejected registrations stay preserved with login blocked. If reconsidered after review, you may approve the account with a documented explanation.
+        </p>
+        <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#detailApproveModal">
+          Approve After Reconsideration
+        </button>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Account Audit Trail -->
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <h2 class="h6 fw-bold mb-0">Administrative Audit History</h2>
+    <span class="aura-status aura-status-info">{{ target.history|length }} events</span>
+  </div>
+  {% if target.history %}
+    <div class="table-responsive">
+      <table class="table aura-table align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Action</th>
+            <th scope="col">Actor</th>
+            <th scope="col">Transition</th>
+            <th scope="col">Reason / Remarks</th>
+            <th scope="col">Timestamp</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for h in target.history %}
+          <tr>
+            <td><code>{{ h.action }}</code></td>
+            <td>{{ h.actor_name or 'System / Public' }}</td>
+            <td class="small">
+              {% if h.details.previous_state and h.details.new_state %}
+                <code>{{ h.details.previous_state }}</code> &rarr; <code>{{ h.details.new_state }}</code>
+              {% else %}
+                <span class="text-muted">&mdash;</span>
+              {% endif %}
+            </td>
+            <td class="small text-break">{{ h.details.reason or '—' }}</td>
+            <td class="small text-nowrap">{{ h.created_at }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    {{ empty_table_state('scroll-text', 'No User Audit Entries Yet', 'Approval, rejection, suspension, reactivation, and login events for this account will appear here.') }}
+  {% endif %}
+</div>
+
+<!-- Detail Modals (Non-Admin Targets Only) -->
+{% if target.role != 'administrator' %}
+  {% if target.account_state in ('pending', 'rejected') %}
+  <div class="modal fade" id="detailApproveModal" tabindex="-1" aria-labelledby="detailApproveTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="POST" action="{{ url_for('admin.approve_user', user_id=target.user_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="modal-header">
+            <h3 class="modal-title h6 fw-bold" id="detailApproveTitle">Confirm Account Approval</h3>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body small">
+            <p class="mb-2">Approve <strong>{{ target.full_name }}</strong> (<code>{{ target.email }}</code>) for platform access?</p>
+            <label for="detailApproveRemarks" class="form-label fw-semibold">Optional Remarks</label>
+            <textarea id="detailApproveRemarks" name="remarks" rows="2" maxlength="500" class="form-control form-control-sm" placeholder="Optional approval note"></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success btn-sm">Confirm Approval</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if target.account_state == 'pending' %}
+  <div class="modal fade" id="detailRejectModal" tabindex="-1" aria-labelledby="detailRejectTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="POST" action="{{ url_for('admin.reject_user', user_id=target.user_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="modal-header">
+            <h3 class="modal-title h6 fw-bold text-danger" id="detailRejectTitle">Confirm Account Rejection</h3>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body small">
+            <p class="mb-2">Reject registration for <strong>{{ target.full_name }}</strong>? Existing data remains preserved.</p>
+            <label for="detailRejectReason" class="form-label fw-semibold">Rejection Reason <span class="text-danger">*</span></label>
+            <textarea id="detailRejectReason" name="reason" rows="3" minlength="5" maxlength="500" required class="form-control form-control-sm" placeholder="Required reason (5–500 characters)"></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-danger btn-sm">Confirm Rejection</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if target.account_state == 'approved_active' %}
+  <div class="modal fade" id="detailSuspendModal" tabindex="-1" aria-labelledby="detailSuspendTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="POST" action="{{ url_for('admin.suspend_user', user_id=target.user_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="modal-header">
+            <h3 class="modal-title h6 fw-bold text-danger" id="detailSuspendTitle">Confirm Account Suspension</h3>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body small">
+            <p class="mb-2">Suspend <strong>{{ target.full_name }}</strong>? Active web sessions will be terminated on next request.</p>
+            <label for="detailSuspendReason" class="form-label fw-semibold">Suspension Reason <span class="text-danger">*</span></label>
+            <textarea id="detailSuspendReason" name="reason" rows="3" minlength="5" maxlength="500" required class="form-control form-control-sm" placeholder="Required reason (5–500 characters)"></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-danger btn-sm">Confirm Suspension</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if target.account_state == 'suspended' %}
+  <div class="modal fade" id="detailReactivateModal" tabindex="-1" aria-labelledby="detailReactivateTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form method="POST" action="{{ url_for('admin.reactivate_user', user_id=target.user_id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="modal-header">
+            <h3 class="modal-title h6 fw-bold" id="detailReactivateTitle">Confirm Account Reactivation</h3>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body small">
+            <p class="mb-2">Reactivate approved account for <strong>{{ target.full_name }}</strong>?</p>
+            <label for="detailReactivateRemarks" class="form-label fw-semibold">Optional Remarks</label>
+            <textarea id="detailReactivateRemarks" name="remarks" rows="2" maxlength="500" class="form-control form-control-sm" placeholder="Optional reactivation note"></textarea>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success btn-sm">Confirm Reactivation</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

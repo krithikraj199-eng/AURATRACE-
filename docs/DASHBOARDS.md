@@ -1,0 +1,33 @@
+# AURA TRACE — Role-Based Operational Dashboards
+
+## 1. Protected Dashboard Routes (`app/routes/dashboard.py`)
+
+Every stakeholder role signs in and redirects via `/dashboard/` to its dedicated workspace guarded by `@role_required(...)` (`app/auth/decorators.py`):
+*(Login pannina udane role-ku thagundha dashboard-ku secure-ah redirect aagum; vera role dashboard open panna 403 varum.)*
+
+| Role Key | Endpoint | Workspace Purpose |
+| --- | --- | --- |
+| `farmer_collector` | `/dashboard/farmer` | Harvest batches held/created, GPS vs manual harvest counts, blockchain anchor status |
+| `transporter` | `/dashboard/transporter` | Incoming/in-transit custody transfers, active vehicle stock, completed handoffs |
+| `processor` | `/dashboard/processor` | Facility custody batches, cumulative input/output yield, avg post-processing moisture |
+| `quality_inspector` | `/dashboard/quality-inspector` | Platform `qa_pending` batch queue (`ORDER BY updated_at ASC`) and inspector reports |
+| `manufacturer` | `/dashboard/manufacturer` | Approved (`qa_passed`) batches with remaining stock, products, QR scan metrics |
+| `administrator` | `/dashboard/admin` | Platform KPIs, MySQL/Hardhat node health, pending approval queue link, recent tx & audit feed |
+
+---
+
+## 2. Parameterized Data Service (`app/services/dashboard_service.py`)
+
+- All dashboard numbers are queried directly from MySQL 8.4 (`127.0.0.1:3307`, `auratrace`) using `%s` parameterized queries — zero fabricated demo counts or synthetic hashes.
+- **Per-User Isolation:** Farmer, transporter, processor, quality report, and manufacturer product queries filter strictly by `collector_id`, `from_user_id`/`to_user_id`, `processor_id`, `inspector_id`, or `manufacturer_id`.
+- **Queue Visibility Policies:**
+  - *Quality Inspector Queue:* Displays platform batches marked `batch_status = 'qa_pending'` so any authorized lab inspector can pick up awaiting batches.
+  - *Manufacturer Stock Eligibility:* Displays batches marked `batch_status = 'qa_passed'` with `remaining_quantity > 0`.
+- **Unit Aggregation Note:** Batch weight summations currently assume uniform units (`kg` default). Mixing `kg`, `g`, and `ton` across batches will require per-unit grouping or `kg` normalization in Phase 2/3 formulation workflows.
+
+---
+
+## 3. Frontend Components
+
+- **Shared Shell & Macros:** [layout.html](file:///d:/PROJECTS/AURA%20TRACE/app/templates/dashboard/layout.html) and [dashboard_macros.html](file:///d:/PROJECTS/AURA%20TRACE/app/templates/components/dashboard_macros.html) (`kpi_card`, `empty_table_state`, `tx_status_pill`, `batch_status_pill`, `account_state_pill`).
+- **Administrator Integration:** [admin.html](file:///d:/PROJECTS/AURA%20TRACE/app/templates/dashboard/admin.html) connects directly to `/admin/approvals`, `/admin/users`, `/admin/users/<id>`, and `/admin/audit-logs`.

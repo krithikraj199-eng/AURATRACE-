@@ -61,4 +61,25 @@
 - **Browser Testing & Screenshots (`docs/screenshots/day7/`):**
   - Chrome DevTools MCP could not attach (`DevToolsActivePort` missing / unexpected 403), so all six live dashboards were verified via isolated Playwright Chromium against `http://127.0.0.1:5000` at desktop (`1440x900`) and mobile (`390x844` farmer, `360x800` admin) viewports with `0` horizontal overflow, `0` console errors, `0` failed requests, verified `403` cross-role isolation UI, and clean removal of all temporary `browser_day7_` DB records afterward.
 - **Known Limitations:** Admin approval/rejection action controls begin Day 8; interactive herb batch, custody, processing, QA, and formulation write forms begin on Days 9–17.
-- **Next Milestone:** Day 8 — Administrator stakeholder approval, rejection, and account activation controls (awaiting user approval).
+
+## Day 8 — Administrator Management & Stakeholder Approval System (Completed)
+- **Transactional Admin Governance Service (`app/services/admin_service.py`):**
+  - Reused existing MySQL `users` (`approval_status`, `approved_by`, `approved_at`, `is_active`, `wallet_address`) and `audit_logs` columns without destructive migrations or schema resets.
+  - Implemented strict state transitions with `SELECT ... FOR UPDATE` row locking and conditional updates inside atomic `db_transaction(...)` blocks (updates + audit inserts commit or roll back together): `approve_stakeholder`, `reject_stakeholder`, `suspend_stakeholder`, and `reactivate_stakeholder`.
+  - Enforced server-side guards preventing duplicate approval, auto-reactivation of suspended accounts via approval, missing/short reasons on rejection or suspension, self-suspension, administrator target modification (`403`), last active administrator disablement (`409`), and role/wallet form tampering.
+- **Administrator Blueprint & Governance UI (`app/routes/admin.py`, `app/templates/admin/`):**
+  - Built `@admin_required` routes (`/admin/users`, `/admin/approvals`, `/admin/users/<id>`, `POST /approve`, `POST /reject`, `POST /suspend`, `POST /reactivate`, `/admin/audit-logs`) with CSRF protection and safe redirects.
+  - Built forest-green sidebar console (`admin/layout.html`), searchable/filterable/paginated directory (`admin/users.html`), pending approval queue with confirmation modals (`admin/approvals.html`), stakeholder detail & history page (`admin/user_detail.html`), filterable audit viewer (`admin/audit_logs.html`), accessible icon+label status badges (amber Pending, green Approved & Active, red Rejected, neutral grey Suspended), and wired Day 7 `/dashboard/admin` overview links.
+- **Documentation Added/Updated:** Created `docs/ADMINISTRATION.md` and `docs/DASHBOARDS.md`; updated `docs/ARCHITECTURE.md`, `README.md`, and `docs/PROGRESS.md`.
+- **Automated & Regression Results:**
+  - `tests.test_day8_admin`: `8/8` test groups (`30` scenarios) passed.
+  - `tests.test_day3_database`: `6/6` passed.
+  - `tests.test_day4_web3`: `3/3` passed.
+  - `tests.test_day5_frontend`: `6/6` passed.
+  - `tests.test_day6_auth`: `22/22` passed.
+  - `tests.test_day7_dashboards`: `10/10` passed.
+  - `npx hardhat test`: `25 passing (3 solidity, 22 mocha)`.
+- **Browser Testing & Screenshots (`docs/screenshots/day8/`):**
+  - Verified live 15-step registration -> pending block -> admin approval -> farmer login -> live suspension & mid-session revocation -> reactivation -> rejected account -> audit logs workflow in isolated Playwright Chromium (`1440x900` desktop, `768x1024` tablet, `390x844` and `360x800` mobile) with `0` horizontal overflow, `0` console errors, `0` unexpected network errors, and clean cleanup of temporary `browser_day8_` DB records.
+- **Known Limitations:** Web approval grants MySQL authentication only (does not auto-assign Ethereum private keys or contract roles); login rate limiter uses in-memory storage; `create-admin` CLI preserves single-CLI provisioning rules.
+- **Next Milestone:** Day 9 — Herb harvest batch registration with Leaflet.js GPS capture and SHA-256 hashing (awaiting user approval).
