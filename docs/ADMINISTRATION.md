@@ -17,8 +17,9 @@ Every route under `/admin` is protected by `@admin_required` (`app/auth/decorato
 | `GET` | `/admin/audit-logs` | Paginated administrative audit log viewer filtered by action, actor, date |
 | `GET` | `/admin/blockchain` | Deployment identity verification, node reset detection, wallet/event KPIs |
 | `GET` | `/admin/blockchain/wallets` | Stakeholder wallet governance queue (`Sync`, `Authorize`, `Revoke`) |
-| `GET` | `/admin/blockchain/events` | Operational blockchain event queue with status/event/batch filters |
-| `GET` | `/admin/blockchain/events/<uuid>` | Event prerequisite, canonical re-hash, simulation, confirmation & reconciliation |
+| `GET` | `/admin/blockchain/events` | Operational blockchain event queue with unified search, status chips, and pagination |
+| `GET` | `/admin/blockchain/events/<uuid>` | Event prerequisite, canonical re-hash, simulation, 14-point confirmation & reconciliation |
+| `POST` | `/admin/blockchain/scan-receipts` | Audit confirmed operational records for the active deployment against live Hardhat receipts |
 
 ---
 

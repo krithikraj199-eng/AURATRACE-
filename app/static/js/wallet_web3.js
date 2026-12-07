@@ -77,7 +77,41 @@
     return txHash;
   }
 
+  async function reportClientError(errorUrl, code, message) {
+    if (!errorUrl) return;
+    try {
+      await fetch(errorUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          "X-CSRFToken": getCsrfToken(),
+        },
+        body: JSON.stringify({ error_code: String(code || ""), error_message: String(message || "") }),
+      });
+    } catch (_ignored) {}
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    // Watch MetaMask account or network switches live
+    if (window.ethereum && typeof window.ethereum.on === "function") {
+      window.ethereum.on("accountsChanged", (accounts) => {
+        const msg = accounts && accounts.length
+          ? `Browser wallet account changed to ${accounts[0]}. Reload or reconnect before signing.`
+          : "Browser wallet disconnected.";
+        showStatus("wallet-js-status", msg, "warning");
+        showStatus("admin-wallet-js-status", msg, "warning");
+        showStatus("event-js-status", msg, "warning");
+      });
+      window.ethereum.on("chainChanged", (chainHex) => {
+        const cid = parseInt(chainHex, 16);
+        const msg = `Browser wallet network switched to chainId=${cid} (expected AURA TRACE Hardhat chainId=31337).`;
+        showStatus("wallet-js-status", msg, "warning");
+        showStatus("admin-wallet-js-status", msg, "warning");
+        showStatus("event-js-status", msg, "warning");
+      });
+    }
+
     // 1. Connect & Fill Wallet Input
     document.querySelectorAll("[data-connect-wallet-target]").forEach((btn) => {
       btn.addEventListener("click", async () => {
@@ -206,9 +240,10 @@
     document.querySelectorAll("[data-anchor-event-btn]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const bannerId = btn.getAttribute("data-status-banner") || "event-js-status";
+        const prepareUrl = btn.getAttribute("data-prepare-url");
+        const confirmUrl = btn.getAttribute("data-confirm-url");
+        const errorUrl = btn.getAttribute("data-error-url");
         try {
-          const prepareUrl = btn.getAttribute("data-prepare-url");
-          const confirmUrl = btn.getAttribute("data-confirm-url");
           showStatus(bannerId, "Verifying integrity, dependencies, and simulating contract call...", "info");
           const prep = await postJson(prepareUrl, {});
           const prepared = prep.prepared;
@@ -218,9 +253,17 @@
             `Prepared ${prepared.target_function}. Requesting signature from ${prepared.signer_address}...`,
             "info"
           );
-          const txHash = await sendPreparedTxViaBrowser(prepared.unsigned_tx, prepared.signer_address);
+          let txHash;
+          try {
+            txHash = await sendPreparedTxViaBrowser(prepared.unsigned_tx, prepared.signer_address);
+          } catch (walletErr) {
+            const errCode = walletErr && walletErr.code ? String(walletErr.code) : "";
+            const errMsg = walletErr && walletErr.message ? walletErr.message : "Wallet signing canceled.";
+            await reportClientError(errorUrl, errCode, errMsg);
+            throw walletErr;
+          }
 
-          showStatus(bannerId, `Tx broadcast (${txHash.slice(0, 12)}...). Waiting for confirmation receipt...`, "info");
+          showStatus(bannerId, `Tx broadcast (${txHash.slice(0, 12)}...). Waiting for receipt verification...`, "info");
           await postJson(confirmUrl, { tx_hash: txHash });
 
           showStatus(bannerId, "Event anchored and confirmed on-chain! Reloading...", "success");

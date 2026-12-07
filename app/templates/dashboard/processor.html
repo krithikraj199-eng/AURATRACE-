@@ -1,5 +1,5 @@
 {% extends "dashboard/layout.html" %}
-{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
+{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill, tx_status_pill %}
 
 {% block dashboard_upcoming %}
 <div class="d-grid gap-2 mb-2">
@@ -125,6 +125,7 @@
             <th scope="col">Input &rarr; Output</th>
             <th scope="col">Yield / Moisture</th>
             <th scope="col">Facility</th>
+            <th scope="col">Blockchain</th>
             <th scope="col">Details</th>
           </tr>
         </thead>
@@ -140,6 +141,7 @@
               <span class="d-block text-muted">Moisture: {{ row.moisture_after_pct ~ '%' if row.moisture_after_pct is not none else 'N/A' }}</span>
             </td>
             <td class="small">{{ row.facility_location }}</td>
+            <td>{{ tx_status_pill(row.blockchain_status, row.tx_hash, row.block_number) }}</td>
             <td>
               <a href="{{ url_for('processor.processing_detail', record_id=row.processing_id) }}" class="btn btn-aura-outline-dark btn-sm">
                 View

@@ -199,37 +199,70 @@
         <div class="aura-dash-panel p-4 mb-4">
           <h2 class="h5 fw-bold mb-3">2. My Supply Chain Anchoring Queue</h2>
           <div id="event-js-status" class="d-none" role="status" aria-live="polite"></div>
-          {% if personal_events['items'] %}
+          {% if personal_events %}
             <div class="table-responsive">
               <table class="table table-sm align-middle small mb-0">
                 <thead>
                   <tr>
                     <th>Batch / Product</th>
-                    <th>Event Type</th>
-                    <th>Status</th>
-                    <th>Tx Hash / Action</th>
+                    <th>Operation &amp; Integrity</th>
+                    <th>Dependencies &amp; Status</th>
+                    <th>Signing / Receipt</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {% for ev in personal_events['items'] %}
+                  {% for ev in personal_events %}
                     <tr>
-                      <td><code>{{ ev.batch_code }}</code></td>
-                      <td><code>{{ ev.event_type }}</code></td>
-                      <td><span class="aura-status aura-status-info">{{ ev.tx_status }}</span></td>
+                      <td>
+                        <code>{{ ev.batch_code }}</code>
+                        <span class="d-block text-muted">UUID: <code>{{ ev.event_uuid[:8] }}...</code></span>
+                      </td>
+                      <td>
+                        <strong>{{ ev.event_type }}</strong>
+                        <span class="d-block text-muted"><code>{{ ev.target_function }}</code></span>
+                        {% if ev.integrity_ok %}
+                          <span class="badge text-bg-success">Hash Verified</span>
+                        {% else %}
+                          <span class="badge text-bg-danger">Integrity Blocked</span>
+                        {% endif %}
+                      </td>
+                      <td>
+                        <span class="aura-status {% if ev.tx_status == 'confirmed' %}aura-status-success{% elif ev.tx_status == 'failed' %}aura-status-danger{% else %}aura-status-info{% endif %}">
+                          {{ ev.tx_status }}
+                        </span>
+                        {% if ev.tx_status != 'confirmed' and ev.blockers %}
+                          <ul class="mb-0 ps-3 mt-1 text-danger" style="max-width: 32ch;">
+                            {% for b in ev.blockers %}
+                              <li>{{ b.message }}</li>
+                            {% endfor %}
+                          </ul>
+                        {% elif ev.error_message and ev.tx_status != 'confirmed' %}
+                          <span class="d-block text-muted mt-1">{{ ev.error_message }}</span>
+                        {% endif %}
+                      </td>
                       <td>
                         {% if ev.tx_status == 'confirmed' and ev.tx_hash %}
-                          <code class="small">{{ ev.tx_hash[:14] }}...</code> (blk #{{ ev.block_number }})
+                          <code class="d-block">{{ ev.tx_hash[:14] }}...</code>
+                          <span class="text-muted">Block #{{ ev.block_number }} &bull; Gas {{ ev.gas_used or 'N/A' }}</span>
                         {% elif ev.tx_status in ('pending', 'awaiting_signature', 'blocked_prerequisites') %}
-                          <button
-                            type="button"
-                            class="btn btn-aura-primary btn-sm"
-                            data-anchor-event-btn="1"
-                            data-status-banner="event-js-status"
-                            data-prepare-url="{{ url_for('wallet.prepare_personal_event', event_uuid=ev.event_uuid) }}"
-                            data-confirm-url="{{ url_for('wallet.confirm_personal_event', event_uuid=ev.event_uuid) }}"
-                          >
-                            Sign &amp; Anchor via Wallet
-                          </button>
+                          <div class="d-flex flex-wrap gap-1">
+                            <button
+                              type="button"
+                              class="btn btn-aura-primary btn-sm"
+                              {% if not ev.ready %}disabled title="Resolve prerequisites first"{% endif %}
+                              data-anchor-event-btn="1"
+                              data-status-banner="event-js-status"
+                              data-prepare-url="{{ url_for('wallet.prepare_personal_event', event_uuid=ev.event_uuid) }}"
+                              data-confirm-url="{{ url_for('wallet.confirm_personal_event', event_uuid=ev.event_uuid) }}"
+                              data-error-url="{{ url_for('wallet.client_error_personal_event', event_uuid=ev.event_uuid) }}"
+                            >
+                              Sign &amp; Anchor
+                            </button>
+                            <form method="post" action="{{ url_for('wallet.prepare_personal_event', event_uuid=ev.event_uuid) }}">
+                              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                              <button type="submit" class="btn btn-aura-outline-dark btn-sm">Check / Prepare</button>
+                            </form>
+                          </div>
                         {% else %}
                           <span class="text-muted">{{ ev.tx_status }}</span>
                         {% endif %}
@@ -240,7 +273,7 @@
               </table>
             </div>
           {% else %}
-            <p class="small text-muted mb-0">No events currently prepared specifically under your signer ID. Administrators can inspect and prepare queue events in the Web3 Governance Console.</p>
+            <p class="small text-muted mb-0">No events currently assigned to your stakeholder account yet.</p>
           {% endif %}
         </div>
 

@@ -17,8 +17,9 @@ from flask import (
 from app.auth.decorators import login_required
 from app.services.blockchain_service import (
     BlockchainIntegrationError,
-    list_blockchain_events,
+    list_stakeholder_wallet_events,
     prepare_blockchain_event_tx,
+    record_client_tx_error,
     submit_or_confirm_blockchain_event,
     verify_and_record_deployment,
 )
@@ -57,7 +58,7 @@ def wallet_portal():
         abort(404)
 
     deployment = verify_and_record_deployment(record_snapshot=False)
-    personal_events = list_blockchain_events(signer_user_id=user_id, page=1, per_page=15)
+    personal_events = list_stakeholder_wallet_events(user_id, limit=20)
 
     return render_template(
         "wallet/index.html",
@@ -221,3 +222,20 @@ def confirm_personal_event(event_uuid: str):
         "success",
     )
     return redirect(url_for("wallet.wallet_portal"))
+
+
+@wallet_bp.route("/events/<event_uuid>/client-error", methods=["POST"])
+@login_required
+def client_error_personal_event(event_uuid: str):
+    """Record client-side wallet rejection/cancellation cleanly without corrupting tx state."""
+    payload = request.get_json(silent=True) or request.form
+    try:
+        res = record_client_tx_error(
+            event_uuid=event_uuid,
+            actor_user_id=int(g.current_user["user_id"]),
+            error_code=str(payload.get("error_code") or ""),
+            error_message=str(payload.get("error_message") or ""),
+        )
+    except BlockchainIntegrationError as err:
+        return jsonify({"ok": False, "error": err.message}), err.status_code
+    return jsonify({"ok": True, "result": res}), 200

@@ -28,6 +28,8 @@ from app.services.blockchain_service import (
     list_blockchain_events,
     prepare_blockchain_event_tx,
     reconcile_blockchain_event,
+    record_client_tx_error,
+    scan_confirmed_transactions_against_chain,
     submit_or_confirm_blockchain_event,
 )
 from app.services.wallet_service import (
@@ -437,19 +439,38 @@ def admin_confirm_governance_tx(gov_uuid: str):
     return redirect(url_for("admin.blockchain_wallets"))
 
 
+@admin_bp.route("/blockchain/scan-receipts", methods=["POST"])
+@admin_required
+def admin_scan_receipts():
+    """Verify confirmed DB events against active chain receipts and flag missing ones for reconciliation."""
+    try:
+        scan_res = scan_confirmed_transactions_against_chain(actor_user_id=int(g.current_user["user_id"]))
+    except BlockchainIntegrationError as err:
+        flash(err.message, "error")
+        return redirect(url_for("admin.blockchain_overview"))
+    if scan_res["missing_count"] > 0:
+        flash(
+            f"Scanned {scan_res['checked']} confirmed events: {scan_res['missing_count']} missing receipt(s) flagged reconciliation_required.",
+            "warning",
+        )
+    else:
+        flash(f"Scanned {scan_res['checked']} confirmed events: all receipts verified live on-chain.", "success")
+    return redirect(url_for("admin.blockchain_overview"))
+
+
 @admin_bp.route("/blockchain/events", methods=["GET"])
 @admin_required
 def blockchain_events_queue():
     """Filterable queue of pending, blocked, awaiting-signature, submitted, and confirmed events."""
     tx_status = (request.args.get("tx_status") or "").strip()
     event_type = (request.args.get("event_type") or "").strip()
-    batch_code = (request.args.get("batch_code") or "").strip()
+    search = (request.args.get("search") or request.args.get("batch_code") or "").strip()
     page = _safe_int(request.args.get("page"), 1)
 
     result = list_blockchain_events(
         tx_status=tx_status,
         event_type=event_type,
-        batch_code=batch_code,
+        search=search,
         page=page,
         per_page=20,
     )
@@ -460,7 +481,7 @@ def blockchain_events_queue():
         overview=overview,
         valid_tx_statuses=VALID_TX_STATUSES,
         event_function_map=EVENT_FUNCTION_MAP,
-        filters={"tx_status": tx_status, "event_type": event_type, "batch_code": batch_code},
+        filters={"tx_status": tx_status, "event_type": event_type, "search": search, "batch_code": search},
         pending_count=_pending_badge_count(),
         admin_section="blockchain_events",
     )
@@ -561,3 +582,20 @@ def admin_reconcile_event(event_uuid: str):
 
     flash(f"Reconciliation completed: tx_status={res['tx_status']} ({res.get('message', 'updated')}).", "info")
     return redirect(url_for("admin.blockchain_event_detail", event_uuid=event_uuid))
+
+
+@admin_bp.route("/blockchain/events/<event_uuid>/client-error", methods=["POST"])
+@admin_required
+def admin_client_error_event(event_uuid: str):
+    """Record client wallet signature cancellation/error cleanly without breaking tx state."""
+    payload = request.get_json(silent=True) or request.form
+    try:
+        res = record_client_tx_error(
+            event_uuid=event_uuid,
+            actor_user_id=int(g.current_user["user_id"]),
+            error_code=str(payload.get("error_code") or ""),
+            error_message=str(payload.get("error_message") or ""),
+        )
+    except BlockchainIntegrationError as err:
+        return jsonify({"ok": False, "error": err.message}), err.status_code
+    return jsonify({"ok": True, "result": res}), 200

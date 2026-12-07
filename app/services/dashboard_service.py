@@ -95,7 +95,21 @@ def get_farmer_dashboard_data(user_id: int) -> dict[str, Any]:
                 WHERE bt.batch_code = hb.batch_code
                 ORDER BY bt.tx_record_id DESC
                 LIMIT 1
-            ) AS blockchain_status
+            ) AS blockchain_status,
+            (
+                SELECT bt.tx_hash
+                FROM blockchain_transactions bt
+                WHERE bt.batch_code = hb.batch_code AND bt.tx_hash IS NOT NULL
+                ORDER BY bt.tx_record_id DESC
+                LIMIT 1
+            ) AS tx_hash,
+            (
+                SELECT bt.block_number
+                FROM blockchain_transactions bt
+                WHERE bt.batch_code = hb.batch_code AND bt.block_number IS NOT NULL
+                ORDER BY bt.tx_record_id DESC
+                LIMIT 1
+            ) AS block_number
         FROM herb_batches hb
         JOIN herbs h ON h.herb_id = hb.herb_id
         LEFT JOIN collection_records cr ON cr.batch_id = hb.batch_id
@@ -220,12 +234,17 @@ def get_transporter_dashboard_data(user_id: int) -> dict[str, Any]:
             ct.dispatch_time,
             ct.received_time,
             u_from.full_name AS from_name,
-            u_to.full_name AS to_name
+            u_to.full_name AS to_name,
+            bt.tx_status AS blockchain_status,
+            bt.tx_hash,
+            bt.block_number
         FROM custody_transfers ct
         JOIN herb_batches hb ON hb.batch_id = ct.batch_id
         JOIN herbs h ON h.herb_id = hb.herb_id
         JOIN users u_from ON u_from.user_id = ct.from_user_id
         JOIN users u_to ON u_to.user_id = ct.to_user_id
+        LEFT JOIN blockchain_transactions bt
+               ON bt.entity_type = 'custody_transfer' AND bt.entity_id = ct.transfer_id
         WHERE ct.from_user_id = %s OR ct.to_user_id = %s
         ORDER BY ct.dispatch_time DESC, ct.transfer_id DESC
         LIMIT 8
@@ -328,10 +347,15 @@ def get_processor_dashboard_data(user_id: int) -> dict[str, Any]:
             pr.unit,
             pr.moisture_after_pct,
             pr.facility_location,
-            pr.processed_at
+            pr.processed_at,
+            bt.tx_status AS blockchain_status,
+            bt.tx_hash,
+            bt.block_number
         FROM processing_records pr
         JOIN herb_batches hb ON hb.batch_id = pr.batch_id
         JOIN herbs h ON h.herb_id = hb.herb_id
+        LEFT JOIN blockchain_transactions bt
+               ON bt.entity_type = 'processing_record' AND bt.entity_id = pr.processing_id
         WHERE pr.processor_id = %s
         ORDER BY pr.processed_at DESC, pr.processing_id DESC
         LIMIT 8
@@ -571,10 +595,15 @@ def get_quality_dashboard_data(user_id: int) -> dict[str, Any]:
             qr.pesticide_residue_pass,
             qr.microbial_pass,
             qr.overall_status,
-            qr.tested_at
+            qr.tested_at,
+            bt.tx_status AS blockchain_status,
+            bt.tx_hash,
+            bt.block_number
         FROM quality_reports qr
         JOIN herb_batches hb ON hb.batch_id = qr.batch_id
         JOIN herbs h ON h.herb_id = hb.herb_id
+        LEFT JOIN blockchain_transactions bt
+               ON bt.entity_type = 'quality_report' AND bt.entity_id = qr.report_id
         WHERE qr.inspector_id = %s
         ORDER BY qr.tested_at DESC, qr.report_id DESC
         LIMIT 8
@@ -758,8 +787,13 @@ def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
             p.expiry_date,
             p.product_status,
             (SELECT COUNT(*) FROM product_ingredients pi WHERE pi.product_id = p.product_id) AS ingredient_count,
-            (SELECT qr.qr_token FROM qr_codes qr WHERE qr.product_id = p.product_id ORDER BY qr.qr_id DESC LIMIT 1) AS qr_token
+            (SELECT qr.qr_token FROM qr_codes qr WHERE qr.product_id = p.product_id ORDER BY qr.qr_id DESC LIMIT 1) AS qr_token,
+            bt.tx_status AS blockchain_status,
+            bt.tx_hash,
+            bt.block_number
         FROM products p
+        LEFT JOIN blockchain_transactions bt
+               ON bt.entity_type = 'product' AND bt.entity_id = p.product_id
         WHERE p.manufacturer_id = %s
         ORDER BY COALESCE(p.manufactured_at, p.created_at) DESC, p.product_id DESC
         LIMIT 8

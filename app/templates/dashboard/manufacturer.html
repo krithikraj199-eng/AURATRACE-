@@ -1,5 +1,5 @@
 {% extends "dashboard/layout.html" %}
-{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
+{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill, tx_status_pill %}
 
 {% block dashboard_upcoming %}
 <div class="d-grid gap-2 mb-2">
@@ -99,6 +99,7 @@
             <th scope="col">Batch Size</th>
             <th scope="col">QR Token</th>
             <th scope="col">Status</th>
+            <th scope="col">Blockchain</th>
             <th scope="col">Lineage</th>
           </tr>
         </thead>
@@ -120,6 +121,7 @@
               {% endif %}
             </td>
             <td>{{ batch_status_pill(p.product_status) }}</td>
+            <td>{{ tx_status_pill(p.blockchain_status, p.tx_hash, p.block_number) }}</td>
             <td>
               <a href="{{ url_for('manufacturer.product_detail', product_code=p.product_code) }}" class="btn btn-aura-outline-dark btn-sm">View</a>
             </td>

@@ -383,6 +383,20 @@ def verify_wallet_challenge(
             raise WalletGovernanceError("Only approved, active accounts can complete wallet verification.", 403)
 
         expected_wallet = validate_and_checksum_address(challenge["wallet_address"])
+        active_chain_id, active_contract_addr = _resolve_active_chain_context()
+        if (
+            int(challenge["chain_id"]) != int(active_chain_id)
+            or str(challenge["contract_address"]).lower() != active_contract_addr.lower()
+        ):
+            cursor.execute(
+                "UPDATE wallet_challenges SET status = 'cancelled' WHERE challenge_id = %s",
+                (challenge["challenge_id"],),
+            )
+            raise WalletGovernanceError(
+                "Active blockchain deployment or chain ID changed since this challenge was issued. Request a new challenge.",
+                409,
+            )
+
         cursor.execute(
             """
             SELECT user_id FROM users

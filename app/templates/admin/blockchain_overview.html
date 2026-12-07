@@ -102,7 +102,13 @@
     <div class="aura-dash-panel p-4 h-100">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="h6 fw-bold mb-0">Blockchain Anchoring Queue</h2>
-        <a href="{{ url_for('admin.blockchain_events_queue') }}" class="btn btn-aura-outline-dark btn-sm">Inspect Queue</a>
+        <div class="d-flex gap-2">
+          <form method="post" action="{{ url_for('admin.admin_scan_receipts') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Scan Chain Receipts</button>
+          </form>
+          <a href="{{ url_for('admin.blockchain_events_queue') }}" class="btn btn-aura-outline-dark btn-sm">Inspect Queue</a>
+        </div>
       </div>
       <ul class="list-unstyled small d-grid gap-2 mb-0">
         <li class="d-flex justify-content-between"><span>Confirmed On-Chain:</span><strong class="text-success">{{ counts.confirmed_count or 0 }}</strong></li>

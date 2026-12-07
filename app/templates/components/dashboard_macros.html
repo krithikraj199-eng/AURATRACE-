@@ -23,15 +23,26 @@
 </div>
 {% endmacro %}
 
-{% macro tx_status_pill(tx_status) %}
+{% macro tx_status_pill(tx_status, tx_hash=None, block_number=None) %}
   {% if tx_status == 'confirmed' %}
     <span class="aura-status aura-status-success">Confirmed</span>
+    {% if tx_hash %}
+      <code class="d-block small text-muted mt-1">{{ tx_hash[:12] }}...{% if block_number %} (#{{ block_number }}){% endif %}</code>
+    {% endif %}
   {% elif tx_status == 'pending' %}
     <span class="aura-status aura-status-warning">Pending</span>
+  {% elif tx_status == 'blocked_prerequisites' %}
+    <span class="aura-status aura-status-warning">Blocked Prerequisites</span>
+  {% elif tx_status == 'awaiting_signature' %}
+    <span class="aura-status aura-status-info">Awaiting Signature</span>
+  {% elif tx_status == 'submitted' %}
+    <span class="aura-status aura-status-info">Submitted</span>
+  {% elif tx_status == 'reconciliation_required' %}
+    <span class="aura-status aura-status-warning">Reconciliation Required</span>
   {% elif tx_status == 'failed' %}
-    <span class="aura-status aura-status-danger">Failed</span>
+    <span class="aura-status aura-status-danger">Review / Failed</span>
   {% else %}
-    <span class="aura-status aura-status-neutral">Not Anchored</span>
+    <span class="aura-status aura-status-neutral">DB Recorded</span>
   {% endif %}
 {% endmacro %}
 

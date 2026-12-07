@@ -83,7 +83,7 @@
             </td>
             <td>{{ row.original_quantity }} / {{ row.remaining_quantity }} {{ row.unit }}</td>
             <td>{{ batch_status_pill(row.batch_status) }}</td>
-            <td>{{ tx_status_pill(row.blockchain_status) }}</td>
+            <td>{{ tx_status_pill(row.blockchain_status, row.tx_hash, row.block_number) }}</td>
             <td>
               <a href="{{ url_for('farmer.batch_detail', batch_code=row.batch_code) }}" class="btn btn-aura-outline-dark btn-sm text-nowrap">
                 View

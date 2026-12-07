@@ -1,5 +1,5 @@
 {% extends "dashboard/layout.html" %}
-{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
+{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill, tx_status_pill %}
 
 {% block dashboard_upcoming %}
 <div class="d-grid gap-2 mb-2">
@@ -106,6 +106,7 @@
             <th scope="col">From &rarr; To</th>
             <th scope="col">Quantity</th>
             <th scope="col">Status</th>
+            <th scope="col">Blockchain</th>
             <th scope="col">Details</th>
           </tr>
         </thead>
@@ -118,6 +119,7 @@
             <td>{{ row.from_name }} &rarr; {{ row.to_name }}</td>
             <td>{{ row.transferred_quantity }} {{ row.unit }}</td>
             <td>{{ batch_status_pill(row.transfer_status) }}</td>
+            <td>{{ tx_status_pill(row.blockchain_status, row.tx_hash, row.block_number) }}</td>
             <td>
               <a href="{{ url_for('custody.transfer_detail', transfer_id=row.transfer_id) }}" class="btn btn-aura-outline-dark btn-sm">View</a>
             </td>

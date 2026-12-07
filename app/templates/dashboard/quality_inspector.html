@@ -1,5 +1,5 @@
 {% extends "dashboard/layout.html" %}
-{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill %}
+{% from "components/dashboard_macros.html" import kpi_card, empty_table_state, batch_status_pill, tx_status_pill %}
 
 {% block dashboard_upcoming %}
 <div class="d-grid gap-2">
@@ -15,7 +15,7 @@
 </div>
 <div class="aura-action-tile mt-2">
   <strong class="d-block">On-Chain QA Signing</strong>
-  <span class="text-muted">Canonical SHA-256 fingerprint prepared; wallet signing scheduled Days 15&ndash;17</span>
+  <span class="text-muted">Manage EIP-191 wallet and sign QA anchors via <a href="{{ url_for('wallet.wallet_portal') }}">Wallet Portal</a></span>
 </div>
 {% endblock %}
 
@@ -112,6 +112,7 @@
             <th scope="col">Moisture</th>
             <th scope="col">Heavy Metals</th>
             <th scope="col">Verdict</th>
+            <th scope="col">Blockchain</th>
             <th scope="col">Tested At</th>
             <th scope="col">Action</th>
           </tr>
@@ -124,6 +125,7 @@
             <td>{{ r.moisture_pct ~ '%' if r.moisture_pct is not none else 'N/A' }}</td>
             <td>{{ r.heavy_metals_ppm ~ ' ppm' if r.heavy_metals_ppm is not none else 'N/A' }}</td>
             <td>{{ batch_status_pill(r.overall_status) }}</td>
+            <td>{{ tx_status_pill(r.blockchain_status, r.tx_hash, r.block_number) }}</td>
             <td>{{ r.tested_at }}</td>
             <td>
               <a href="{{ url_for('quality.report_detail', report_id=r.report_id) }}" class="btn btn-aura-outline-dark btn-sm">View</a>

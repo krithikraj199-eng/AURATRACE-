@@ -70,4 +70,5 @@ Applied idempotently via `flask --app run.py init-db` (`app/db.py`, synced to `d
   - `GET /admin/blockchain` — Deployment verification identity, reset alerts, wallet counts, and event pipeline counts.
   - `GET /admin/blockchain/wallets` — Filterable stakeholder wallet governance queue, `Sync`, `Authorize (MetaMask)`, and `Revoke (MetaMask)`.
   - `POST /admin/blockchain/wallets/<id>/authorize`, `/revoke`, `/sync`, and `POST /admin/blockchain/governance/<gov_uuid>/confirm`.
-  - `GET /admin/blockchain/events` & `GET /admin/blockchain/events/<event_uuid>` — Inspect integrity/dependency blockers, simulate, prepare, confirm, or reconcile.
+  - `GET /admin/blockchain/events` & `GET /admin/blockchain/events/<event_uuid>` — Inspect integrity/dependency blockers, simulate, prepare, confirm, or reconcile (extended in Day 16 with `Scan Chain Receipts` and unified search/status chips).
+  - See [BLOCKCHAIN_RECORDING.md](BLOCKCHAIN_RECORDING.md) for the Day 16 14-point receipt verification, client error handling, reconciliation, and end-to-end live transaction evidence.

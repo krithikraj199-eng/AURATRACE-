@@ -116,5 +116,5 @@ All Hardhat commands run inside `D:\PROJECTS\AURA TRACE\blockchain`:
 - **Repeatable Redeployment:**
   1. Start `npx hardhat node --port 8545`.
   2. Run `npx hardhat run scripts/deploy.ts --network localhost`.
-  3. Update `CONTRACT_ADDRESS` in `.env` with the newly printed address (keeping `app/contracts/AuraTraceRegistry.abi.json` synced).
-  4. Verify `GET /health` shows `contract_deployed: true`.
+  3. Update `CONTRACT_ADDRESS` in `.env` with the newly printed address (keeping `app/contracts/AuraTraceRegistry.abi.json` and `app/contracts/deployment.json` synced).
+  4. Verify `GET /health` shows `contract_deployed: true` and `/admin/blockchain` shows `reset_detected: false`. See [BLOCKCHAIN_RECORDING.md](BLOCKCHAIN_RECORDING.md) for verified Day 16 on-chain recording rules.

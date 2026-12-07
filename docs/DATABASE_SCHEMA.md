@@ -177,7 +177,7 @@ Many-to-many bridge linking multiple source `herb_batches` to each finished `pro
 Columns: `ingredient_id`, `product_id`, `batch_id`, `quantity_used` (`DECIMAL(12,3)`), `unit`, `processing_id`, `quality_report_id`, `percentage_share` (`DECIMAL(5,2)`), `created_at`, `updated_at`.
 
 ### 10. `blockchain_transactions`
-On-chain anchor tracking extended in Migration `009_blockchain_integration.sql` with the 7-state lifecycle (`pending`, `blocked_prerequisites`, `awaiting_signature`, `submitted`, `confirmed`, `failed`, `reconciliation_required`), `target_function`, `signer_user_id`, `signer_address`, `unsigned_payload_json`, `integrity_verified`, `block_hash`, `gas_used`, `nonce_used`, `receipt_json`, `chain_id`, `deployment_block_hash`, `submitted_at`, `reconciled_at`, and `retry_count`.
+On-chain anchor tracking extended in Migration `009_blockchain_integration.sql` with the 7-state lifecycle (`pending`, `blocked_prerequisites`, `awaiting_signature`, `submitted`, `confirmed`, `failed`, `reconciliation_required`), `target_function`, `signer_user_id`, `signer_address`, `unsigned_payload_json`, `integrity_verified`, `block_hash`, `gas_used`, `nonce_used`, `receipt_json`, `chain_id`, `deployment_block_hash`, `submitted_at`, `reconciled_at`, and `retry_count` (verified under `FOR UPDATE` locks and scoped by `contract_address` during receipt audits).
 - **Primary Key:** `tx_record_id`
 - **Unique Keys:** `uq_btx_event_uuid` (`event_uuid`), `uq_btx_tx_hash` (`tx_hash`)
 

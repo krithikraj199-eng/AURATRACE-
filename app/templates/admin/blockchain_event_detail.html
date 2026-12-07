@@ -108,6 +108,7 @@
         data-status-banner="event-js-status"
         data-prepare-url="{{ url_for('admin.admin_prepare_event', event_uuid=btx.event_uuid) }}"
         data-confirm-url="{{ url_for('admin.admin_confirm_event', event_uuid=btx.event_uuid) }}"
+        data-error-url="{{ url_for('admin.admin_client_error_event', event_uuid=btx.event_uuid) }}"
       >
         Prepare &amp; Sign via MetaMask
       </button>

@@ -5,6 +5,18 @@
 {% block admin_subheading %}Dependency-ordered canonical SHA-256 operational events ready for simulation, signing, confirmation, or reconciliation.{% endblock %}
 
 {% block admin_main %}
+{% set counts = overview.event_counts %}
+<div class="d-flex flex-wrap gap-2 mb-3 small">
+  <a href="{{ url_for('admin.blockchain_events_queue') }}" class="btn btn-sm {% if not filters.tx_status %}btn-aura-primary{% else %}btn-outline-secondary{% endif %}">All ({{ counts.total_events or 0 }})</a>
+  <a href="{{ url_for('admin.blockchain_events_queue', tx_status='confirmed') }}" class="btn btn-sm {% if filters.tx_status == 'confirmed' %}btn-aura-primary{% else %}btn-outline-success{% endif %}">Confirmed ({{ counts.confirmed_count or 0 }})</a>
+  <a href="{{ url_for('admin.blockchain_events_queue', tx_status='pending') }}" class="btn btn-sm {% if filters.tx_status == 'pending' %}btn-aura-primary{% else %}btn-outline-secondary{% endif %}">Pending ({{ counts.pending_count or 0 }})</a>
+  <a href="{{ url_for('admin.blockchain_events_queue', tx_status='blocked_prerequisites') }}" class="btn btn-sm {% if filters.tx_status == 'blocked_prerequisites' %}btn-aura-primary{% else %}btn-outline-warning{% endif %}">Blocked ({{ counts.blocked_count or 0 }})</a>
+  <a href="{{ url_for('admin.blockchain_events_queue', tx_status='awaiting_signature') }}" class="btn btn-sm {% if filters.tx_status == 'awaiting_signature' %}btn-aura-primary{% else %}btn-outline-info{% endif %}">Awaiting Sig ({{ counts.awaiting_count or 0 }})</a>
+  <a href="{{ url_for('admin.blockchain_events_queue', tx_status='submitted') }}" class="btn btn-sm {% if filters.tx_status == 'submitted' %}btn-aura-primary{% else %}btn-outline-info{% endif %}">Submitted ({{ counts.submitted_count or 0 }})</a>
+  <a href="{{ url_for('admin.blockchain_events_queue', tx_status='reconciliation_required') }}" class="btn btn-sm {% if filters.tx_status == 'reconciliation_required' %}btn-aura-primary{% else %}btn-outline-warning{% endif %}">Reconciliation ({{ counts.reconciliation_count or 0 }})</a>
+  <a href="{{ url_for('admin.blockchain_events_queue', tx_status='failed') }}" class="btn btn-sm {% if filters.tx_status == 'failed' %}btn-aura-primary{% else %}btn-outline-danger{% endif %}">Failed ({{ counts.failed_count or 0 }})</a>
+</div>
+
 <div class="aura-dash-panel p-3 mb-4">
   <form method="get" action="{{ url_for('admin.blockchain_events_queue') }}" class="row g-2 align-items-end small">
     <div class="col-md-3">
@@ -26,8 +38,8 @@
       </select>
     </div>
     <div class="col-md-4">
-      <label for="filter_batch_code" class="form-label mb-1">Batch / Product Code</label>
-      <input id="filter_batch_code" type="text" name="batch_code" class="form-control form-control-sm" value="{{ filters.batch_code }}" placeholder="AT-HB-...">
+      <label for="filter_batch_code" class="form-label mb-1">Search Batch / Product / Event UUID / Tx Hash</label>
+      <input id="filter_batch_code" type="text" name="search" class="form-control form-control-sm" value="{{ filters.search or filters.batch_code or '' }}" placeholder="AT-HB- / AT-PD- / UUID / 0x...">
     </div>
     <div class="col-md-2 d-flex gap-1">
       <button type="submit" class="btn btn-aura-primary btn-sm w-100">Filter</button>
@@ -87,4 +99,18 @@
     </table>
   </div>
 </div>
+
+{% if result.total_pages > 1 %}
+<nav aria-label="Blockchain events pagination" class="mt-3">
+  <ul class="pagination pagination-sm justify-content-end mb-0">
+    <li class="page-item {% if result.page <= 1 %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for('admin.blockchain_events_queue', page=result.page-1, tx_status=filters.tx_status, event_type=filters.event_type, search=filters.search) }}">Previous</a>
+    </li>
+    <li class="page-item disabled"><span class="page-link">Page {{ result.page }} / {{ result.total_pages }}</span></li>
+    <li class="page-item {% if result.page >= result.total_pages %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for('admin.blockchain_events_queue', page=result.page+1, tx_status=filters.tx_status, event_type=filters.event_type, search=filters.search) }}">Next</a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
 {% endblock %}

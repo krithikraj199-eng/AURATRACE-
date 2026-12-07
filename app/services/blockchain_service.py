@@ -43,6 +43,14 @@ EVENT_FUNCTION_MAP = {
     "PRODUCT_MANUFACTURED": "registerProduct",
 }
 
+EVENT_EXPECTED_LOG_MAP = {
+    "BATCH_REGISTERED": "HerbBatchRegistered",
+    "CUSTODY_TRANSFERRED": "CustodyTransferred",
+    "PROCESSING_RECORDED": "ProcessingRecorded",
+    "QUALITY_INSPECTED": "QualityInspected",
+    "PRODUCT_MANUFACTURED": "ProductRegistered",
+}
+
 VALID_TX_STATUSES = (
     "pending",
     "blocked_prerequisites",
@@ -856,7 +864,7 @@ def prepare_blockchain_event_tx(
     requesting_user_id: int,
     ip_address: str | None = None,
 ) -> dict[str, Any]:
-    """Verify integrity/prerequisites, simulate contract call, and prepare unsigned tx payload."""
+    """Verify integrity/prerequisites, lock row safely, simulate contract call, and prepare unsigned tx."""
     clean_uuid = (event_uuid or "").strip().lower()
     eval_res = evaluate_event_prerequisites(clean_uuid)
     btx = eval_res["btx"]
@@ -893,6 +901,16 @@ def prepare_blockchain_event_tx(
         )
         with db_transaction(dictionary=True) as (_, cursor):
             cursor.execute(
+                "SELECT tx_status FROM blockchain_transactions WHERE tx_record_id = %s FOR UPDATE",
+                (btx["tx_record_id"],),
+            )
+            locked = cursor.fetchone()
+            if locked and locked["tx_status"] in ("confirmed", "submitted"):
+                raise BlockchainIntegrationError(
+                    f"Concurrent state change prevented preparation (status: {locked['tx_status']}).",
+                    409,
+                )
+            cursor.execute(
                 """
                 UPDATE blockchain_transactions
                 SET tx_status = %s,
@@ -902,7 +920,7 @@ def prepare_blockchain_event_tx(
                     integrity_verified = %s,
                     integrity_checked_at = %s,
                     error_message = %s
-                WHERE tx_record_id = %s AND tx_status != 'confirmed'
+                WHERE tx_record_id = %s AND tx_status NOT IN ('confirmed', 'submitted')
                 """,
                 (
                     next_status,
@@ -938,13 +956,23 @@ def prepare_blockchain_event_tx(
                     integrity_verified = 1,
                     integrity_checked_at = %s,
                     error_message = %s
-                WHERE tx_record_id = %s AND tx_status != 'confirmed'
+                WHERE tx_record_id = %s AND tx_status NOT IN ('confirmed', 'submitted')
                 """,
                 (now, exc.message[:500], btx["tx_record_id"]),
             )
         raise BlockchainIntegrationError(exc.message, exc.status_code) from exc
 
     with db_transaction(dictionary=True) as (_, cursor):
+        cursor.execute(
+            "SELECT tx_status FROM blockchain_transactions WHERE tx_record_id = %s FOR UPDATE",
+            (btx["tx_record_id"],),
+        )
+        locked = cursor.fetchone()
+        if not locked or locked["tx_status"] in ("confirmed", "submitted"):
+            raise BlockchainIntegrationError(
+                f"Concurrent update prevented preparation (current status: {locked['tx_status'] if locked else 'missing'}).",
+                409,
+            )
         cursor.execute(
             """
             UPDATE blockchain_transactions
@@ -960,7 +988,7 @@ def prepare_blockchain_event_tx(
                 deployment_block_hash = %s,
                 nonce_used = %s,
                 error_message = NULL
-            WHERE tx_record_id = %s AND tx_status != 'confirmed'
+            WHERE tx_record_id = %s AND tx_status NOT IN ('confirmed', 'submitted')
             """,
             (
                 eval_res["target_function"],
@@ -1003,6 +1031,194 @@ def prepare_blockchain_event_tx(
     }
 
 
+def _verify_mined_transaction_and_state(
+    *,
+    w3: Web3,
+    contract,
+    contract_addr: str,
+    active_chain: int,
+    btx: dict[str, Any],
+    submitted_hash: str,
+    receipt,
+) -> dict[str, Any]:
+    """Perform 14-point receipt, sender, destination, calldata, log, block, and state verification."""
+    event_uuid = str(btx["event_uuid"]).strip().lower()
+    ev_type = btx["event_type"]
+    expected_fn = EVENT_FUNCTION_MAP.get(ev_type)
+    expected_log_name = EVENT_EXPECTED_LOG_MAP.get(ev_type)
+    expected_bytes32 = sha256_hex_to_bytes32(btx["data_hash"])
+    expected_bytes32_hex = "0x" + btx["data_hash"].strip().lower()
+
+    if btx.get("chain_id") is not None and int(btx["chain_id"]) != int(active_chain):
+        raise BlockchainIntegrationError(
+            f"Chain ID mismatch: expected {btx['chain_id']}, active node reports {active_chain}.",
+            409,
+        )
+    if btx.get("contract_address") and str(btx["contract_address"]).lower() != contract_addr.lower():
+        raise BlockchainIntegrationError(
+            f"Contract mismatch: expected {btx['contract_address']}, active is {contract_addr}.",
+            409,
+        )
+
+    try:
+        tx_obj = w3.eth.get_transaction(submitted_hash)
+    except Exception as exc:
+        raise BlockchainIntegrationError(f"Transaction {submitted_hash} could not be fetched from node: {exc}", 404) from exc
+    if not tx_obj:
+        raise BlockchainIntegrationError(f"Transaction {submitted_hash} does not exist on active chain.", 404)
+
+    tx_chain = tx_obj.get("chainId")
+    if tx_chain is not None and int(tx_chain) != int(active_chain):
+        raise BlockchainIntegrationError(f"Transaction chainId={tx_chain} differs from active chainId={active_chain}.", 409)
+
+    ctx = _load_event_context(btx)
+    expected_signer = btx.get("signer_address")
+    if not expected_signer:
+        u_row = fetch_one("SELECT wallet_address FROM users WHERE user_id = %s", (ctx["historical_signer_id"],))
+        expected_signer = u_row["wallet_address"] if u_row else None
+    if not expected_signer:
+        raise BlockchainIntegrationError("Historical signer wallet address is missing for verification.", 409)
+    expected_signer_cs = validate_and_checksum_address(expected_signer)
+
+    tx_from = validate_and_checksum_address(tx_obj["from"])
+    if tx_from.lower() != expected_signer_cs.lower():
+        raise BlockchainIntegrationError(
+            f"Transaction sender {tx_from} does not match expected historical signer {expected_signer_cs}.",
+            403,
+        )
+
+    tx_to = tx_obj.get("to")
+    if not tx_to or str(tx_to).lower() != contract_addr.lower():
+        raise BlockchainIntegrationError(
+            f"Transaction destination {tx_to} does not match AuraTraceRegistry {contract_addr}.",
+            409,
+        )
+
+    # Verify calldata matches prepared payload (when recorded) AND decodes to exact function & event args
+    raw_input = tx_obj.get("input", b"")
+    tx_input_hex = raw_input if isinstance(raw_input, str) else "0x" + bytes(raw_input).hex()
+    if btx.get("unsigned_payload_json"):
+        try:
+            prep_payload = (
+                json.loads(btx["unsigned_payload_json"])
+                if isinstance(btx["unsigned_payload_json"], str)
+                else btx["unsigned_payload_json"]
+            )
+            prep_data = (prep_payload or {}).get("data")
+            if prep_data and tx_input_hex.lower() != str(prep_data).lower():
+                raise BlockchainIntegrationError(
+                    "Transaction calldata differs from prepared authorized AuraTraceRegistry calldata.",
+                    409,
+                )
+        except BlockchainIntegrationError:
+            raise
+        except Exception:
+            pass
+
+    try:
+        fn_obj, fn_args = contract.decode_function_input(tx_input_hex)
+    except Exception as exc:
+        raise BlockchainIntegrationError(f"Unable to decode transaction calldata against AuraTraceRegistry ABI: {exc}", 409) from exc
+
+    if fn_obj.fn_name != expected_fn:
+        raise BlockchainIntegrationError(
+            f"Transaction called '{fn_obj.fn_name}', expected '{expected_fn}'.",
+            409,
+        )
+    if str(fn_args.get("eventId", "")).lower() != event_uuid:
+        raise BlockchainIntegrationError(
+            f"Transaction calldata eventId='{fn_args.get('eventId')}' does not match '{event_uuid}'.",
+            409,
+        )
+    arg_hash = fn_args.get("dataHash")
+    arg_hash_hex = "0x" + (bytes(arg_hash).hex() if isinstance(arg_hash, (bytes, bytearray)) else str(arg_hash).lstrip("0x"))
+    if arg_hash_hex.lower() != expected_bytes32_hex.lower():
+        raise BlockchainIntegrationError("Transaction calldata dataHash does not match canonical record SHA-256.", 409)
+
+    entity_code = ctx["product_code"] if ev_type == "PRODUCT_MANUFACTURED" else ctx["batch_code"]
+    arg_code = fn_args.get("productId") if ev_type == "PRODUCT_MANUFACTURED" else fn_args.get("batchId")
+    if str(arg_code or "") != entity_code:
+        raise BlockchainIntegrationError(
+            f"Transaction calldata entity ID '{arg_code}' does not match '{entity_code}'.",
+            409,
+        )
+
+    decoded = decode_registry_receipt(contract, receipt)
+    if decoded["tx_hash"].lower() != submitted_hash.lower():
+        raise BlockchainIntegrationError("Receipt transaction hash mismatch.", 409)
+    if not decoded["to"] or decoded["to"].lower() != contract_addr.lower():
+        raise BlockchainIntegrationError("Receipt destination does not match AuraTraceRegistry.", 409)
+
+    # Validate receipt block identity directly against node block
+    try:
+        blk = w3.eth.get_block(decoded["block_number"])
+        blk_hash_hex = blk["hash"].hex()
+        if not blk_hash_hex.startswith("0x"):
+            blk_hash_hex = "0x" + blk_hash_hex
+        if blk_hash_hex.lower() != decoded["block_hash"].lower():
+            raise BlockchainIntegrationError("Receipt blockHash does not match canonical node block header.", 409)
+    except BlockchainIntegrationError:
+        raise
+    except Exception as exc:
+        raise BlockchainIntegrationError(f"Unable to verify receipt block #{decoded['block_number']}: {exc}", 409) from exc
+
+    if decoded["status"] != 1:
+        return {"reverted": True, "decoded": decoded}
+
+    # Verify contract-originated emitted events strictly
+    contract_events = [ev for ev in decoded["events"] if (ev.get("address") or "").lower() == contract_addr.lower()]
+    has_anchor_ev = any(
+        ev["event"] == "RecordHashAnchored"
+        and str(ev["args"].get("eventId", "")).lower() == event_uuid
+        and str(ev["args"].get("entityId", "")) == entity_code
+        and str(ev["args"].get("dataHash", "")).lower() == expected_bytes32_hex
+        for ev in contract_events
+    )
+    has_domain_ev = any(
+        ev["event"] == expected_log_name
+        and str(ev["args"].get("eventId", "")).lower() == event_uuid
+        and str(ev["args"].get("dataHash", "")).lower() == expected_bytes32_hex
+        for ev in contract_events
+    )
+    if not (has_anchor_ev and has_domain_ev):
+        raise BlockchainIntegrationError(
+            f"Missing matching {expected_log_name} and RecordHashAnchored events emitted by {contract_addr}.",
+            409,
+        )
+
+    # Read back authoritative smart-contract storage state after execution
+    ev_match, ev_committed = contract.functions.verifyEventHash(event_uuid, expected_bytes32).call()
+    if not ev_match or ev_committed != expected_bytes32:
+        raise BlockchainIntegrationError("On-chain verifyEventHash read-back failed to match canonical fingerprint.", 409)
+
+    if ev_type == "BATCH_REGISTERED":
+        b_chain = contract.functions.getBatch(entity_code).call()
+        if b_chain[2].lower() != expected_signer_cs.lower() or b_chain[6] != expected_bytes32:
+            raise BlockchainIntegrationError("On-chain getBatch read-back mismatch after collection anchoring.", 409)
+    elif ev_type == "CUSTODY_TRANSFERRED":
+        recip_row = fetch_one("SELECT wallet_address FROM users WHERE user_id = %s", (ctx["recipient_user_id"],))
+        recip_wallet = validate_and_checksum_address(recip_row["wallet_address"])
+        b_chain = contract.functions.getBatch(entity_code).call()
+        if b_chain[3].lower() != recip_wallet.lower():
+            raise BlockchainIntegrationError("On-chain currentCustodian does not reflect expected transfer recipient.", 409)
+    elif ev_type == "QUALITY_INSPECTED":
+        b_chain = contract.functions.getBatch(entity_code).call()
+        expected_q = 1 if ctx["approved"] else 2
+        if int(b_chain[5]) != expected_q:
+            raise BlockchainIntegrationError("On-chain qualityState does not reflect laboratory inspection verdict.", 409)
+    elif ev_type == "PRODUCT_MANUFACTURED":
+        p_chain = contract.functions.getProduct(entity_code).call()
+        expected_sources = [sb["batch_code"] for sb in ctx["source_batches"]]
+        if p_chain[2].lower() != expected_signer_cs.lower() or list(p_chain[3]) != expected_sources or p_chain[4] != expected_bytes32:
+            raise BlockchainIntegrationError("On-chain getProduct read-back mismatch.", 409)
+        for sb_code in expected_sources:
+            linked_ids = contract.functions.getBatchProductIds(sb_code).call()
+            if entity_code not in linked_ids:
+                raise BlockchainIntegrationError(f"Batch {sb_code} reverse lineage missing product {entity_code}.", 409)
+
+    return {"reverted": False, "decoded": decoded}
+
+
 def _finalize_confirmed_receipt(
     *,
     btx: dict[str, Any],
@@ -1014,20 +1230,24 @@ def _finalize_confirmed_receipt(
     reconciled: bool = False,
 ) -> dict[str, Any]:
     now = _utc_now()
-    # Verify emitted RecordHashAnchored or entity event dataHash matches stored data_hash
-    expected_bytes32_hex = "0x" + btx["data_hash"].strip().lower()
-    matching_anchor = any(
-        ev["event"] in ("RecordHashAnchored", "ProductRegistered", "HerbBatchRegistered", "CustodyTransferred", "ProcessingRecorded", "QualityInspected")
-        and str(ev["args"].get("dataHash", "")).lower() == expected_bytes32_hex
-        for ev in decoded.get("events", [])
-    )
-    if decoded.get("events") and not matching_anchor:
-        raise BlockchainIntegrationError(
-            "Emitted transaction event dataHash does not match AURA TRACE canonical record hash.",
-            409,
-        )
-
     with db_transaction(dictionary=True) as (_, cursor):
+        cursor.execute(
+            "SELECT tx_status, tx_hash FROM blockchain_transactions WHERE tx_record_id = %s FOR UPDATE",
+            (btx["tx_record_id"],),
+        )
+        locked = cursor.fetchone()
+        if locked and locked["tx_status"] == "confirmed":
+            return {
+                "event_uuid": btx["event_uuid"],
+                "tx_status": "confirmed",
+                "tx_hash": locked["tx_hash"],
+                "block_number": decoded["block_number"],
+                "block_hash": decoded["block_hash"],
+                "gas_used": decoded["gas_used"],
+                "events": decoded["events"],
+                "already_confirmed": True,
+            }
+
         cursor.execute(
             """
             UPDATE blockchain_transactions
@@ -1039,7 +1259,7 @@ def _finalize_confirmed_receipt(
                 contract_address = %s,
                 chain_id = %s,
                 receipt_json = %s,
-                confirmed_at = %s,
+                confirmed_at = COALESCE(confirmed_at, %s),
                 reconciled_at = %s,
                 error_message = NULL
             WHERE tx_record_id = %s
@@ -1081,7 +1301,43 @@ def _finalize_confirmed_receipt(
         "block_hash": decoded["block_hash"],
         "gas_used": decoded["gas_used"],
         "events": decoded["events"],
+        "already_confirmed": False,
     }
+
+
+def record_client_tx_error(
+    *,
+    event_uuid: str,
+    actor_user_id: int,
+    error_code: str = "",
+    error_message: str = "",
+) -> dict[str, Any]:
+    """Handle client-side wallet rejection/network abort cleanly without falsely failing confirmed/submitted txs."""
+    clean_uuid = (event_uuid or "").strip().lower()
+    btx = fetch_one("SELECT * FROM blockchain_transactions WHERE event_uuid = %s", (clean_uuid,))
+    if not btx:
+        raise BlockchainIntegrationError("Blockchain transaction event not found.", 404)
+    if btx["tx_status"] in ("confirmed", "submitted"):
+        return {"event_uuid": clean_uuid, "tx_status": btx["tx_status"], "preserved": True}
+
+    is_user_reject = str(error_code).strip() in ("4001", "user_rejected") or "user rejected" in error_message.lower() or "denied transaction" in error_message.lower()
+    if is_user_reject:
+        friendly = "Signature canceled in wallet before submission. No blockchain transaction was broadcast; you can re-sign safely."
+        next_status = "awaiting_signature" if btx["tx_status"] == "awaiting_signature" else btx["tx_status"]
+    else:
+        friendly = (error_message or "Client wallet error before broadcast.")[:450]
+        next_status = btx["tx_status"]
+
+    with db_transaction(dictionary=True) as (_, cursor):
+        cursor.execute(
+            """
+            UPDATE blockchain_transactions
+            SET tx_status = %s, error_message = %s
+            WHERE tx_record_id = %s AND tx_status NOT IN ('confirmed', 'submitted')
+            """,
+            (next_status, friendly, btx["tx_record_id"]),
+        )
+    return {"event_uuid": clean_uuid, "tx_status": next_status, "message": friendly}
 
 
 def submit_or_confirm_blockchain_event(
@@ -1091,8 +1347,9 @@ def submit_or_confirm_blockchain_event(
     tx_hash: str | None = None,
     raw_tx_hex: str | None = None,
     ip_address: str | None = None,
+    receipt_timeout: int = 30,
 ) -> dict[str, Any]:
-    """Broadcast raw signed tx (or track MetaMask tx_hash), await receipt, and persist verified anchor."""
+    """Broadcast raw signed tx (or confirm MetaMask tx_hash), run 14-point receipt verification, and persist."""
     clean_uuid = (event_uuid or "").strip().lower()
     if not tx_hash and not raw_tx_hex:
         raise BlockchainIntegrationError("Provide either a transaction hash or signed raw transaction.", 400)
@@ -1100,13 +1357,6 @@ def submit_or_confirm_blockchain_event(
     btx = fetch_one("SELECT * FROM blockchain_transactions WHERE event_uuid = %s", (clean_uuid,))
     if not btx:
         raise BlockchainIntegrationError("Blockchain transaction event not found.", 404)
-    if btx["tx_status"] == "confirmed":
-        raise BlockchainIntegrationError("Event anchor is already confirmed on-chain.", 409)
-    if btx["tx_status"] not in ("awaiting_signature", "submitted", "reconciliation_required"):
-        raise BlockchainIntegrationError(
-            f"Transaction must be prepared (`awaiting_signature`) before submission (current: {btx['tx_status']}).",
-            409,
-        )
 
     actor = fetch_one(
         "SELECT user_id, role, is_active, approval_status FROM users WHERE user_id = %s",
@@ -1116,6 +1366,36 @@ def submit_or_confirm_blockchain_event(
         raise BlockchainIntegrationError("Active approved user required.", 403)
     if actor["role"] != "administrator" and int(btx.get("signer_user_id") or 0) != int(actor_user_id):
         raise BlockchainIntegrationError("Only the assigned signer stakeholder or an Administrator can submit confirmation.", 403)
+
+    # Idempotency guard for repeated identical confirmation clicks/requests
+    if btx["tx_status"] == "confirmed":
+        if tx_hash and not raw_tx_hex and btx.get("tx_hash") and tx_hash.strip().lower() == str(btx["tx_hash"]).lower():
+            return {
+                "event_uuid": btx["event_uuid"],
+                "tx_status": "confirmed",
+                "tx_hash": btx["tx_hash"],
+                "block_number": btx["block_number"],
+                "block_hash": btx["block_hash"],
+                "gas_used": btx["gas_used"],
+                "already_confirmed": True,
+            }
+        raise BlockchainIntegrationError("Event anchor is already confirmed on-chain.", 409)
+
+    if btx["tx_status"] not in ("awaiting_signature", "submitted", "reconciliation_required"):
+        raise BlockchainIntegrationError(
+            f"Transaction must be prepared (`awaiting_signature`) before submission (current: {btx['tx_status']}).",
+            409,
+        )
+    if btx["tx_status"] == "submitted" and raw_tx_hex:
+        raise BlockchainIntegrationError(
+            "A transaction has already been broadcast for this event. Use Reconcile or confirm the original tx hash.",
+            409,
+        )
+    if btx["tx_status"] == "submitted" and tx_hash and btx.get("tx_hash") and tx_hash.strip().lower() != str(btx["tx_hash"]).lower():
+        raise BlockchainIntegrationError(
+            f"Conflicting tx_hash supplied; event already tracks submitted tx {btx['tx_hash']}.",
+            409,
+        )
 
     w3 = get_web3_client()
     if not w3.is_connected():
@@ -1152,6 +1432,23 @@ def submit_or_confirm_blockchain_event(
     now = _utc_now()
     with db_transaction(dictionary=True) as (_, cursor):
         cursor.execute(
+            "SELECT tx_status, tx_hash FROM blockchain_transactions WHERE tx_record_id = %s FOR UPDATE",
+            (btx["tx_record_id"],),
+        )
+        locked = cursor.fetchone()
+        if locked and locked["tx_status"] == "confirmed":
+            if locked.get("tx_hash") and str(locked["tx_hash"]).lower() == submitted_hash.lower():
+                return {
+                    "event_uuid": btx["event_uuid"],
+                    "tx_status": "confirmed",
+                    "tx_hash": locked["tx_hash"],
+                    "block_number": btx["block_number"],
+                    "block_hash": btx["block_hash"],
+                    "gas_used": btx["gas_used"],
+                    "already_confirmed": True,
+                }
+            raise BlockchainIntegrationError("Event anchor is already confirmed on-chain.", 409)
+        cursor.execute(
             """
             UPDATE blockchain_transactions
             SET tx_hash = %s, tx_status = 'submitted', submitted_at = COALESCE(submitted_at, %s),
@@ -1162,7 +1459,7 @@ def submit_or_confirm_blockchain_event(
         )
 
     try:
-        receipt = w3.eth.wait_for_transaction_receipt(submitted_hash, timeout=30)
+        receipt = w3.eth.wait_for_transaction_receipt(submitted_hash, timeout=receipt_timeout)
     except Exception as exc:
         with db_transaction(dictionary=True) as (_, cursor):
             cursor.execute(
@@ -1178,11 +1475,17 @@ def submit_or_confirm_blockchain_event(
             504,
         ) from exc
 
-    decoded = decode_registry_receipt(contract, receipt)
-    if decoded["to"] and decoded["to"].lower() != contract_addr.lower():
-        raise BlockchainIntegrationError("Transaction recipient address does not match AuraTraceRegistry.", 409)
-
-    if decoded["status"] != 1:
+    check = _verify_mined_transaction_and_state(
+        w3=w3,
+        contract=contract,
+        contract_addr=contract_addr,
+        active_chain=active_chain,
+        btx=btx,
+        submitted_hash=submitted_hash,
+        receipt=receipt,
+    )
+    decoded = check["decoded"]
+    if check["reverted"]:
         with db_transaction(dictionary=True) as (_, cursor):
             cursor.execute(
                 """
@@ -1218,6 +1521,13 @@ def reconcile_blockchain_event(
     btx = fetch_one("SELECT * FROM blockchain_transactions WHERE event_uuid = %s", (clean_uuid,))
     if not btx:
         raise BlockchainIntegrationError("Blockchain transaction event not found.", 404)
+
+    actor = fetch_one("SELECT user_id, role, is_active, approval_status FROM users WHERE user_id = %s", (actor_user_id,))
+    if not actor or not actor["is_active"] or actor["approval_status"] != "approved":
+        raise BlockchainIntegrationError("Active approved user required for reconciliation.", 403)
+    if actor["role"] != "administrator" and int(btx.get("signer_user_id") or 0) != int(actor_user_id):
+        raise BlockchainIntegrationError("Only an Administrator or the assigned historical signer can reconcile this event.", 403)
+
     if btx["tx_status"] == "confirmed":
         return {"event_uuid": clean_uuid, "tx_status": "confirmed", "reconciled": False, "message": "Already confirmed."}
 
@@ -1228,16 +1538,24 @@ def reconcile_blockchain_event(
     contract = get_registry_contract(w3, contract_addr)
     active_chain = int(w3.eth.chain_id)
 
-    # 1. If we already have a tx_hash, inspect receipt directly first
+    # 1. If we already have a tx_hash, verify it cleanly via full 14-point check
     if btx.get("tx_hash"):
         try:
             receipt = w3.eth.get_transaction_receipt(btx["tx_hash"])
             if receipt:
-                decoded = decode_registry_receipt(contract, receipt)
-                if decoded["status"] == 1:
+                check = _verify_mined_transaction_and_state(
+                    w3=w3,
+                    contract=contract,
+                    contract_addr=contract_addr,
+                    active_chain=active_chain,
+                    btx=btx,
+                    submitted_hash=btx["tx_hash"],
+                    receipt=receipt,
+                )
+                if not check["reverted"]:
                     return _finalize_confirmed_receipt(
                         btx=btx,
-                        decoded=decoded,
+                        decoded=check["decoded"],
                         contract_addr=contract_addr,
                         chain_id=active_chain,
                         actor_user_id=actor_user_id,
@@ -1250,49 +1568,41 @@ def reconcile_blockchain_event(
     # 2. Check authoritative on-chain event state by event_uuid (even when tx_hash was lost before DB commit!)
     expected_bytes32 = sha256_hex_to_bytes32(btx["data_hash"])
     try:
-        matches, committed_hash = contract.functions.verifyEventHash(clean_uuid, expected_bytes32).call()
+        matches, _ = contract.functions.verifyEventHash(clean_uuid, expected_bytes32).call()
     except Exception:
-        matches, committed_hash = False, b"\x00" * 32
+        matches = False
 
     if matches:
-        # Locate emitted RecordHashAnchored receipt via filtered get_logs scan
         logs = contract.events.RecordHashAnchored().get_logs(from_block=0, to_block="latest")
         matched_receipt = None
+        matched_hash = None
         for entry in logs:
-            if str(entry["args"].get("eventId", "")).lower() == clean_uuid:
-                matched_receipt = w3.eth.get_transaction_receipt(entry["transactionHash"])
+            if (entry.get("address") or "").lower() == contract_addr.lower() and str(entry["args"].get("eventId", "")).lower() == clean_uuid:
+                tx_h = entry["transactionHash"].hex()
+                matched_hash = tx_h if tx_h.startswith("0x") else "0x" + tx_h
+                matched_receipt = w3.eth.get_transaction_receipt(matched_hash)
                 break
 
-        if matched_receipt:
-            decoded = decode_registry_receipt(contract, matched_receipt)
-            return _finalize_confirmed_receipt(
-                btx=btx,
-                decoded=decoded,
+        if matched_receipt and matched_hash:
+            check = _verify_mined_transaction_and_state(
+                w3=w3,
+                contract=contract,
                 contract_addr=contract_addr,
-                chain_id=active_chain,
-                actor_user_id=actor_user_id,
-                ip_address=ip_address,
-                reconciled=True,
+                active_chain=active_chain,
+                btx=btx,
+                submitted_hash=matched_hash,
+                receipt=matched_receipt,
             )
-
-        # Fallback: event confirmed on-chain even if log scan omitted
-        now = _utc_now()
-        with db_transaction(dictionary=True) as (_, cursor):
-            cursor.execute(
-                """
-                UPDATE blockchain_transactions
-                SET tx_status = 'confirmed', contract_address = %s, chain_id = %s,
-                    confirmed_at = %s, reconciled_at = %s, error_message = NULL
-                WHERE tx_record_id = %s
-                """,
-                (contract_addr, active_chain, now, now, btx["tx_record_id"]),
-            )
-        return {
-            "event_uuid": clean_uuid,
-            "tx_status": "confirmed",
-            "reconciled": True,
-            "message": f"Recovered via verifyEventHash on {contract_addr}.",
-        }
+            if not check["reverted"]:
+                return _finalize_confirmed_receipt(
+                    btx=btx,
+                    decoded=check["decoded"],
+                    contract_addr=contract_addr,
+                    chain_id=active_chain,
+                    actor_user_id=actor_user_id,
+                    ip_address=ip_address,
+                    reconciled=True,
+                )
 
     # Not on-chain yet: reset safely back to pending so it can be cleanly prepared & submitted
     if btx["tx_status"] in ("submitted", "reconciliation_required", "failed"):
@@ -1313,6 +1623,75 @@ def reconcile_blockchain_event(
         }
 
     return {"event_uuid": clean_uuid, "tx_status": btx["tx_status"], "reconciled": False, "message": "No reconciliation changes needed."}
+
+
+def scan_confirmed_transactions_against_chain(
+    actor_user_id: int | None = None,
+    *,
+    target_contract_address: str | None = None,
+) -> dict[str, Any]:
+    """Detect missing historical receipts (e.g. Hardhat node restart) and mark stale confirmed rows reconciliation_required."""
+    w3 = get_web3_client()
+    if not w3.is_connected():
+        raise BlockchainIntegrationError("Ethereum RPC endpoint unreachable.", 503)
+
+    contract_addr = validate_and_checksum_address(
+        target_contract_address or current_app.config.get("CONTRACT_ADDRESS", "")
+    )
+    contract = get_registry_contract(w3, contract_addr)
+
+    confirmed_rows = fetch_all(
+        """
+        SELECT tx_record_id, event_uuid, tx_hash, data_hash
+        FROM blockchain_transactions
+        WHERE tx_status = 'confirmed'
+          AND (LOWER(COALESCE(contract_address, '')) = LOWER(%s) OR contract_address IS NULL)
+        """,
+        (contract_addr,),
+    )
+    if not confirmed_rows:
+        return {"checked": 0, "missing_count": 0, "flagged_uuids": []}
+
+    missing_ids: list[int] = []
+    flagged_uuids: list[str] = []
+    for row in confirmed_rows:
+        found = False
+        if row.get("tx_hash"):
+            try:
+                rcpt = w3.eth.get_transaction_receipt(row["tx_hash"])
+                if rcpt and int(rcpt.get("status", 0)) == 1 and str(rcpt.get("to", "")).lower() == contract_addr.lower():
+                    digest = sha256_hex_to_bytes32(row["data_hash"])
+                    m, _ = contract.functions.verifyEventHash(str(row["event_uuid"]).lower(), digest).call()
+                    found = bool(m)
+            except Exception:
+                found = False
+        if not found:
+            missing_ids.append(int(row["tx_record_id"]))
+            flagged_uuids.append(str(row["event_uuid"]))
+
+    if missing_ids:
+        with db_transaction(dictionary=True) as (_, cursor):
+            for tid in missing_ids:
+                cursor.execute(
+                    """
+                    UPDATE blockchain_transactions
+                    SET tx_status = 'reconciliation_required',
+                        error_message = 'Historical receipt missing on active chain deployment (possible Hardhat node restart). Original tx_hash preserved for audit.'
+                    WHERE tx_record_id = %s AND tx_status = 'confirmed'
+                    """,
+                    (tid,),
+                )
+            if actor_user_id:
+                _audit_tx(
+                    cursor,
+                    actor_user_id=actor_user_id,
+                    action="BLOCKCHAIN_MISSING_RECEIPTS_FLAGGED",
+                    entity_type="blockchain_deployment",
+                    entity_id=None,
+                    details={"flagged_count": len(missing_ids), "event_uuids": flagged_uuids[:25]},
+                )
+
+    return {"checked": len(confirmed_rows), "missing_count": len(missing_ids), "flagged_uuids": flagged_uuids}
 
 
 # ---------------------------------------------------------------------------
@@ -1352,11 +1731,12 @@ def list_blockchain_events(
     tx_status: str = "",
     event_type: str = "",
     batch_code: str = "",
+    search: str = "",
     signer_user_id: int | None = None,
     page: int = 1,
     per_page: int = 20,
 ) -> dict[str, Any]:
-    """List pending and anchored operational events with actor and batch context."""
+    """List pending and anchored operational events with batch, UUID, and tx_hash search."""
     clauses = []
     params: list[Any] = []
     if tx_status in VALID_TX_STATUSES:
@@ -1365,9 +1745,11 @@ def list_blockchain_events(
     if event_type in EVENT_FUNCTION_MAP:
         clauses.append("bt.event_type = %s")
         params.append(event_type)
-    if batch_code.strip():
-        clauses.append("bt.batch_code LIKE %s")
-        params.append(f"%{batch_code.strip()}%")
+    q = (search or batch_code or "").strip()
+    if q:
+        like_q = f"%{q}%"
+        clauses.append("(bt.batch_code LIKE %s OR bt.event_uuid LIKE %s OR COALESCE(bt.tx_hash, '') LIKE %s)")
+        params.extend([like_q, like_q, like_q])
     if signer_user_id is not None:
         uid = int(signer_user_id)
         clauses.append(
@@ -1448,3 +1830,23 @@ def get_blockchain_event_detail(event_uuid: str) -> dict[str, Any] | None:
         "signer": signer,
         "onchain_verified": onchain_verified,
     }
+
+
+def list_stakeholder_wallet_events(user_id: int, *, limit: int = 20) -> list[dict[str, Any]]:
+    """Return stakeholder's anchoring queue enriched with live prerequisite and integrity diagnostics."""
+    listing = list_blockchain_events(signer_user_id=user_id, page=1, per_page=limit)
+    enriched: list[dict[str, Any]] = []
+    for row in listing["items"]:
+        item = dict(row)
+        item["target_function"] = EVENT_FUNCTION_MAP.get(row["event_type"], "N/A")
+        try:
+            ev = evaluate_event_prerequisites(row["event_uuid"])
+            item["ready"] = ev["ready"]
+            item["integrity_ok"] = ev["integrity"]["ok"]
+            item["blockers"] = ev["blockers"]
+        except Exception as exc:
+            item["ready"] = False
+            item["integrity_ok"] = False
+            item["blockers"] = [{"type": "error", "message": str(exc)}]
+        enriched.append(item)
+    return enriched

@@ -313,6 +313,7 @@ def decode_registry_receipt(contract, receipt) -> dict[str, Any]:
             decoded_events.append(
                 {
                     "event": ev_name,
+                    "address": Web3.to_checksum_address(entry["address"]) if entry.get("address") else None,
                     "logIndex": int(entry.get("logIndex", 0)),
                     "args": _json_safe_event_args(dict(entry.get("args", {}))),
                 }
