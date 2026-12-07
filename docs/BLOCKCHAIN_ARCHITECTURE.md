@@ -25,10 +25,9 @@ Role | Permissions
 `Manufacturer` (6) | Register finished products referencing quality-approved source batches (`registerProduct`).
 Public Consumer | **No registration required.** Anyone can call all `view` verification and history retrieval functions.
 
-### Future MySQL-to-Blockchain Account Mapping (Not Yet Integrated)
-- MySQL `users.wallet_address` already has a dedicated `VARCHAR(42)` column.
-- In upcoming backend integration phases, when an admin approves a stakeholder in Flask, their assigned local Hardhat/Ethereum address will be registered on-chain via `registerAccount(wallet_address, role)` and persisted in `users.wallet_address`.
-- Currently, Flask authentication and on-chain wallet mapping are **not yet wired together**; Day 4 tests verify on-chain access control using local Hardhat accounts.
+### Active MySQL-to-Blockchain Account Governance (Implemented Day 15)
+- Platform web approval (`users.approval_status = 'approved'`) and on-chain authorization remain strictly separated: stakeholders link and verify their own Ethereum wallet via 10-minute one-time EIP-191 `personal_sign` challenges at `/wallet`, and Administrators explicitly govern `registerAccount` / `revokeAccount` via `/admin/blockchain/wallets`.
+- Pre-submission verification (`app/services/blockchain_service.py`) recomputes canonical SHA-256 and private evidence file digests, checks dependency ordering and historical actor attribution, simulates contract execution, decodes emitted receipts, and provides reconciliation recovery (`reconcile_blockchain_event`). See [BLOCKCHAIN_INTEGRATION.md](BLOCKCHAIN_INTEGRATION.md).
 
 ---
 
@@ -71,7 +70,7 @@ Public Consumer | **No registration required.** Anyone can call all `view` verif
 - `getBatch(string batchId)`
 - `getBatchEventIds(string batchId)` & `getBatchEventCount(string batchId)`
 - `getSupplyEvent(string eventId)` *(named `getSupplyEvent` to avoid `ethers` v6 `.getEvent()` helper collision)*
-- `getProduct(string productId)`
+- `getProduct(string productId)` & `getBatchProductIds(string batchId)`
 - `verifyBatchLatestHash(string batchId, bytes32 candidateHash)`
 - `verifyEventHash(string eventId, bytes32 candidateHash)`
 - `verifyProductHash(string productId, bytes32 candidateHash)`

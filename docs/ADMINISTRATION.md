@@ -15,6 +15,10 @@ Every route under `/admin` is protected by `@admin_required` (`app/auth/decorato
 | `POST` | `/admin/users/<int:user_id>/suspend` | Suspend active approved stakeholder (`is_active=0`) with required reason |
 | `POST` | `/admin/users/<int:user_id>/reactivate` | Reactivate suspended account only if `approval_status='approved'` |
 | `GET` | `/admin/audit-logs` | Paginated administrative audit log viewer filtered by action, actor, date |
+| `GET` | `/admin/blockchain` | Deployment identity verification, node reset detection, wallet/event KPIs |
+| `GET` | `/admin/blockchain/wallets` | Stakeholder wallet governance queue (`Sync`, `Authorize`, `Revoke`) |
+| `GET` | `/admin/blockchain/events` | Operational blockchain event queue with status/event/batch filters |
+| `GET` | `/admin/blockchain/events/<uuid>` | Event prerequisite, canonical re-hash, simulation, confirmation & reconciliation |
 
 ---
 
@@ -42,7 +46,8 @@ AURA TRACE strictly separates **approval status** (`users.approval_status`) from
 ## 3. Security & Safeguard Controls
 
 - **Administrator Lockout & Self-Harm Guards:** Administrators cannot self-suspend (`400`), non-stakeholder (`administrator`) targets are blocked on stakeholder endpoints (`403`), and `_ensure_not_last_active_admin_tx` enforces leaving at least one active approved administrator (`409`).
-- **Role & Wallet Immutability:** Admin moderation forms never update `users.role` or `users.wallet_address`.
+- **Suspended Wallet Revocation Flag:** When an Admin suspends an account with an active on-chain authorized wallet, `suspend_stakeholder` atomically marks `wallet_governance_state = 'revocation_pending'` and inserts a `wallet_governance_events` row so the Admin Blockchain Console highlights the pending on-chain `revokeAccount` step.
+- **Role & Wallet Immutability:** Admin moderation forms (`approve`/`reject`/`suspend`/`reactivate`) never update `users.role` or arbitrary `users.wallet_address`. Wallet linking requires stakeholder EIP-191 ownership proof (`/wallet`), followed by explicit Admin `registerAccount` execution (`/admin/blockchain/wallets`). See [BLOCKCHAIN_INTEGRATION.md](BLOCKCHAIN_INTEGRATION.md).
 - **Per-Request Session Revocation:** On every authenticated request, `load_logged_in_user()` in `app/__init__.py` re-reads MySQL `users`. As soon as a user is suspended or no longer `approved`, any active session is cleared (`session.clear()`) and redirected to `/login`.
 - **XSS & Secret Exclusion:** All admin remarks/reasons are rendered via Jinja2 autoescaping (`{{ ... }}`), and SQL projections (`SAFE_USER_SELECT_COLUMNS`) strictly exclude `password_hash`, private keys, and secrets.
 - **Audit History:** Written append-only by the application (`USER_APPROVED`, `USER_REJECTED`, `USER_SUSPENDED`, `USER_REACTIVATED`, storing `actor_user_id`, `target_user_id`, `previous_state`, `new_state`, `reason`, `ip_address`, `created_at`). Note: MySQL table permissions govern database-level immutability outside the Flask app; the application itself exposes zero edit/delete endpoints for `audit_logs`.

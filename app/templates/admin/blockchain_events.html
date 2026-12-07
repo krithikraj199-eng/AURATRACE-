@@ -1,0 +1,90 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}Blockchain Event Queue — AURA TRACE{% endblock %}
+{% block admin_heading %}Supply Chain Blockchain Anchoring Queue{% endblock %}
+{% block admin_subheading %}Dependency-ordered canonical SHA-256 operational events ready for simulation, signing, confirmation, or reconciliation.{% endblock %}
+
+{% block admin_main %}
+<div class="aura-dash-panel p-3 mb-4">
+  <form method="get" action="{{ url_for('admin.blockchain_events_queue') }}" class="row g-2 align-items-end small">
+    <div class="col-md-3">
+      <label for="filter_tx_status" class="form-label mb-1">Tx Status</label>
+      <select id="filter_tx_status" name="tx_status" class="form-select form-select-sm">
+        <option value="">All Statuses</option>
+        {% for st in valid_tx_statuses %}
+          <option value="{{ st }}" {% if filters.tx_status == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label for="filter_event_type" class="form-label mb-1">Event Type</label>
+      <select id="filter_event_type" name="event_type" class="form-select form-select-sm">
+        <option value="">All Event Types</option>
+        {% for ev_t, fn in event_function_map.items() %}
+          <option value="{{ ev_t }}" {% if filters.event_type == ev_t %}selected{% endif %}>{{ ev_t }} ({{ fn }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label for="filter_batch_code" class="form-label mb-1">Batch / Product Code</label>
+      <input id="filter_batch_code" type="text" name="batch_code" class="form-control form-control-sm" value="{{ filters.batch_code }}" placeholder="AT-HB-...">
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button type="submit" class="btn btn-aura-primary btn-sm w-100">Filter</button>
+    </div>
+  </form>
+</div>
+
+<div class="aura-dash-panel">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small mb-0">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Batch / Product</th>
+          <th>Event &amp; Target Function</th>
+          <th>SHA-256 Digest</th>
+          <th>Status</th>
+          <th>Tx / Block</th>
+          <th>Inspect</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in result['items'] %}
+          <tr>
+            <td>{{ row.tx_record_id }}</td>
+            <td><code>{{ row.batch_code }}</code></td>
+            <td>
+              <strong>{{ row.event_type }}</strong>
+              <span class="d-block text-muted"><code>{{ event_function_map.get(row.event_type, 'N/A') }}</code></span>
+            </td>
+            <td><code>{{ row.data_hash[:14] }}...</code></td>
+            <td>
+              <span class="aura-status {% if row.tx_status == 'confirmed' %}aura-status-success{% elif row.tx_status in ('blocked_prerequisites', 'reconciliation_required') %}aura-status-warning{% elif row.tx_status == 'failed' %}aura-status-danger{% else %}aura-status-info{% endif %}">
+                {{ row.tx_status }}
+              </span>
+            </td>
+            <td>
+              {% if row.tx_hash %}
+                <code>{{ row.tx_hash[:12] }}...</code>
+                {% if row.block_number %}<span class="d-block text-muted">Block #{{ row.block_number }}</span>{% endif %}
+              {% else %}
+                <span class="text-muted">Not submitted</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{{ url_for('admin.blockchain_event_detail', event_uuid=row.event_uuid) }}" class="btn btn-aura-outline-dark btn-sm">
+                Inspect &amp; Anchor
+              </a>
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="7" class="text-center text-muted py-4">No blockchain event records found for the active filter.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
+from eth_account import Account
+from eth_account.messages import encode_defunct
 from flask import current_app
 from web3 import Web3
+from web3.logs import DISCARD
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 PRIMARY_ABI_PATH = BASE_DIR / "app" / "contracts" / "AuraTraceRegistry.abi.json"
+DEPLOYMENT_META_PATH = BASE_DIR / "app" / "contracts" / "deployment.json"
 FALLBACK_ARTIFACT_PATH = (
     BASE_DIR
     / "blockchain"
@@ -19,9 +25,46 @@ FALLBACK_ARTIFACT_PATH = (
     / "AuraTraceRegistry.json"
 )
 
+ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
+
+ROLE_ENUM_MAP = {
+    "administrator": 1,
+    "farmer_collector": 2,
+    "transporter": 3,
+    "processor": 4,
+    "quality_inspector": 5,
+    "manufacturer": 6,
+}
+
+ROLE_ID_TO_NAME = {
+    0: None,
+    1: "administrator",
+    2: "farmer_collector",
+    3: "transporter",
+    4: "processor",
+    5: "quality_inspector",
+    6: "manufacturer",
+}
+
+EVENT_NAMES_TO_DECODE = (
+    "AccountAuthorizationUpdated",
+    "HerbBatchRegistered",
+    "CustodyTransferred",
+    "ProcessingRecorded",
+    "QualityInspected",
+    "ProductRegistered",
+    "BatchAllocatedToProduct",
+    "RecordHashAnchored",
+)
+
 
 class BlockchainError(Exception):
     """Domain wrapper for Web3 / smart-contract verification errors."""
+
+    def __init__(self, message: str, status_code: int = 400) -> None:
+        super().__init__(message)
+        self.message = message
+        self.status_code = status_code
 
 
 def get_web3_client() -> Web3:
@@ -37,7 +80,35 @@ def load_registry_abi() -> list[dict]:
     if FALLBACK_ARTIFACT_PATH.exists():
         artifact = json.loads(FALLBACK_ARTIFACT_PATH.read_text(encoding="utf-8"))
         return artifact["abi"]
-    raise BlockchainError("AuraTraceRegistry ABI file not found.")
+    raise BlockchainError("AuraTraceRegistry ABI file not found.", 500)
+
+
+def compute_abi_sha256() -> str:
+    """Compute SHA-256 hex digest of the canonicalized loaded ABI JSON."""
+    abi = load_registry_abi()
+    canonical = json.dumps(abi, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def load_deployment_metadata() -> dict[str, Any] | None:
+    """Read exported non-secret contract deployment metadata if present."""
+    if not DEPLOYMENT_META_PATH.exists():
+        return None
+    try:
+        return json.loads(DEPLOYMENT_META_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def validate_and_checksum_address(raw_address: str | None) -> str:
+    """Validate an Ethereum address, reject zero address, and return EIP-55 checksum form."""
+    cleaned = (raw_address or "").strip()
+    if not cleaned or not Web3.is_address(cleaned):
+        raise BlockchainError("Invalid Ethereum wallet or contract address format (expected 0x + 40 hex chars).", 400)
+    checksummed = Web3.to_checksum_address(cleaned)
+    if checksummed.lower() == ZERO_ADDRESS.lower():
+        raise BlockchainError("Ethereum zero address is prohibited.", 400)
+    return checksummed
 
 
 def verify_contract_bytecode(w3: Web3, contract_address: str) -> tuple[bool, int]:
@@ -49,21 +120,214 @@ def verify_contract_bytecode(w3: Web3, contract_address: str) -> tuple[bool, int
     return (len(code) > 0), len(code)
 
 
-def get_registry_contract(w3: Web3 | None = None):
+def compute_runtime_bytecode_hash(w3: Web3, contract_address: str) -> tuple[str, int]:
+    """Compute SHA-256 hex digest and byte length of live deployed contract runtime bytecode."""
+    checksum_addr = validate_and_checksum_address(contract_address)
+    code_bytes = bytes(w3.eth.get_code(checksum_addr))
+    if not code_bytes:
+        return "", 0
+    return hashlib.sha256(code_bytes).hexdigest(), len(code_bytes)
+
+
+def get_registry_contract(w3: Web3 | None = None, contract_address: str | None = None):
     """Return a bound Web3 Contract instance after verifying deployed bytecode."""
     client = w3 or get_web3_client()
     if not client.is_connected():
-        raise BlockchainError("Ethereum RPC endpoint unreachable.")
+        raise BlockchainError("Ethereum RPC endpoint unreachable.", 503)
 
-    raw_addr = current_app.config.get("CONTRACT_ADDRESS", "")
+    raw_addr = contract_address or current_app.config.get("CONTRACT_ADDRESS", "")
     deployed, _ = verify_contract_bytecode(client, raw_addr)
     if not deployed:
         raise BlockchainError(
-            "No contract bytecode at CONTRACT_ADDRESS (contract not deployed or Hardhat node restarted)."
+            "No contract bytecode at CONTRACT_ADDRESS (contract not deployed or Hardhat node restarted).",
+            503,
         )
 
     abi = load_registry_abi()
     return client.eth.contract(address=Web3.to_checksum_address(raw_addr), abi=abi)
+
+
+def verify_eip191_signature(
+    message_text: str,
+    signature_hex: str,
+    expected_address: str,
+) -> str:
+    """Verify EIP-191 personal_sign signature and ensure recovered signer matches expected_address."""
+    expected_checksum = validate_and_checksum_address(expected_address)
+    clean_sig = (signature_hex or "").strip()
+    if not clean_sig:
+        raise BlockchainError("Wallet signature is required.", 400)
+    if not clean_sig.startswith("0x"):
+        clean_sig = "0x" + clean_sig
+
+    try:
+        signable = encode_defunct(text=message_text)
+        recovered = Account.recover_message(signable, signature=clean_sig)
+    except Exception as exc:
+        raise BlockchainError(f"Malformed or invalid EIP-191 wallet signature: {exc}", 400) from exc
+
+    recovered_checksum = Web3.to_checksum_address(recovered)
+    if recovered_checksum.lower() != expected_checksum.lower():
+        raise BlockchainError(
+            f"Signature signer mismatch: recovered {recovered_checksum}, expected {expected_checksum}.",
+            403,
+        )
+    return recovered_checksum
+
+
+def get_onchain_account_role(
+    w3: Web3,
+    contract_address: str,
+    wallet_address: str,
+) -> dict[str, Any]:
+    """Read authoritative role integer, role name, and authorization bool from AuraTraceRegistry."""
+    contract = get_registry_contract(w3, contract_address)
+    wallet_checksum = validate_and_checksum_address(wallet_address)
+    role_id, is_authorized = contract.functions.getAccountRole(wallet_checksum).call()
+    role_id_int = int(role_id)
+    return {
+        "wallet_address": wallet_checksum,
+        "role_id": role_id_int,
+        "role_name": ROLE_ID_TO_NAME.get(role_id_int),
+        "is_authorized": bool(is_authorized),
+    }
+
+
+def get_onchain_admin(w3: Web3, contract_address: str) -> str:
+    """Return checksummed primary on-chain admin address from AuraTraceRegistry."""
+    contract = get_registry_contract(w3, contract_address)
+    return Web3.to_checksum_address(contract.functions.admin().call())
+
+
+def sha256_hex_to_bytes32(hex_str: str) -> bytes:
+    """Convert 64-char SHA-256 hex digest (optional 0x prefix) to non-zero 32-byte digest."""
+    clean = (hex_str or "").strip().lower()
+    if clean.startswith("0x"):
+        clean = clean[2:]
+    if len(clean) != 64:
+        raise BlockchainError("Canonical record hash must be a 64-character SHA-256 hex string.", 400)
+    try:
+        digest = bytes.fromhex(clean)
+    except ValueError as exc:
+        raise BlockchainError("Canonical record hash contains non-hexadecimal characters.", 400) from exc
+    if digest == b"\x00" * 32:
+        raise BlockchainError("Zero hash bytes32(0) is rejected by AuraTraceRegistry.", 400)
+    return digest
+
+
+def simulate_and_build_contract_tx(
+    w3: Web3,
+    contract_fn,
+    from_address: str,
+    chain_id: int | None = None,
+) -> dict[str, Any]:
+    """Simulate a contract call with `.call` + `.estimate_gas` and build an unsigned tx dict."""
+    sender = validate_and_checksum_address(from_address)
+    active_chain = int(chain_id if chain_id is not None else w3.eth.chain_id)
+
+    try:
+        contract_fn.call({"from": sender})
+    except Exception as exc:
+        raise BlockchainError(f"Smart-contract simulation reverted: {exc}", 409) from exc
+
+    try:
+        estimated_gas = int(contract_fn.estimate_gas({"from": sender}))
+    except Exception as exc:
+        raise BlockchainError(f"Gas estimation failed: {exc}", 409) from exc
+
+    gas_limit = int(estimated_gas * 1.2) + 25_000
+    nonce = int(w3.eth.get_transaction_count(sender, "pending"))
+
+    tx_params: dict[str, Any] = {
+        "from": sender,
+        "chainId": active_chain,
+        "nonce": nonce,
+        "gas": gas_limit,
+        "value": 0,
+    }
+    try:
+        built = contract_fn.build_transaction(tx_params)
+    except Exception as exc:
+        raise BlockchainError(f"Unable to encode contract transaction payload: {exc}", 400) from exc
+
+    # Serialize cleanly into JSON-safe unsigned transaction parameters (zero private keys!)
+    safe_payload: dict[str, Any] = {
+        "to": Web3.to_checksum_address(built["to"]),
+        "from": sender,
+        "data": built["data"] if isinstance(built["data"], str) else "0x" + bytes(built["data"]).hex(),
+        "value": hex(int(built.get("value", 0))),
+        "chainId": hex(active_chain),
+        "chainIdInt": active_chain,
+        "nonce": int(built["nonce"]),
+        "nonceHex": hex(int(built["nonce"])),
+        "gas": hex(int(built["gas"])),
+        "gasInt": int(built["gas"]),
+        "estimatedGas": estimated_gas,
+    }
+    if "maxFeePerGas" in built:
+        safe_payload["maxFeePerGas"] = hex(int(built["maxFeePerGas"]))
+    if "maxPriorityFeePerGas" in built:
+        safe_payload["maxPriorityFeePerGas"] = hex(int(built["maxPriorityFeePerGas"]))
+    if "gasPrice" in built:
+        safe_payload["gasPrice"] = hex(int(built["gasPrice"]))
+    return safe_payload
+
+
+def _json_safe_event_args(args: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, val in args.items():
+        if isinstance(val, (bytes, bytearray)):
+            out[key] = "0x" + bytes(val).hex()
+        elif isinstance(val, (list, tuple)):
+            out[key] = [
+                ("0x" + bytes(v).hex()) if isinstance(v, (bytes, bytearray)) else str(v) if isinstance(v, int) else v
+                for v in val
+            ]
+        elif isinstance(val, int):
+            out[key] = val
+        else:
+            out[key] = str(val) if not isinstance(val, (str, bool)) else val
+    return out
+
+
+def decode_registry_receipt(contract, receipt) -> dict[str, Any]:
+    """Decode emitted AuraTraceRegistry events and normalize receipt metadata."""
+    tx_hash_hex = receipt["transactionHash"].hex()
+    if not tx_hash_hex.startswith("0x"):
+        tx_hash_hex = "0x" + tx_hash_hex
+
+    block_hash_hex = receipt["blockHash"].hex()
+    if not block_hash_hex.startswith("0x"):
+        block_hash_hex = "0x" + block_hash_hex
+
+    decoded_events: list[dict[str, Any]] = []
+    for ev_name in EVENT_NAMES_TO_DECODE:
+        ev_factory = getattr(contract.events, ev_name, None)
+        if ev_factory is None:
+            continue
+        try:
+            logs = ev_factory().process_receipt(receipt, errors=DISCARD)
+        except Exception:
+            logs = []
+        for entry in logs:
+            decoded_events.append(
+                {
+                    "event": ev_name,
+                    "logIndex": int(entry.get("logIndex", 0)),
+                    "args": _json_safe_event_args(dict(entry.get("args", {}))),
+                }
+            )
+
+    return {
+        "tx_hash": tx_hash_hex,
+        "status": int(receipt["status"]),
+        "block_number": int(receipt["blockNumber"]),
+        "block_hash": block_hash_hex,
+        "gas_used": int(receipt["gasUsed"]),
+        "to": Web3.to_checksum_address(receipt["to"]) if receipt.get("to") else None,
+        "from": Web3.to_checksum_address(receipt["from"]) if receipt.get("from") else None,
+        "events": decoded_events,
+    }
 
 
 def check_blockchain_health() -> dict:
@@ -79,6 +343,9 @@ def check_blockchain_health() -> dict:
             }
         contract_addr = current_app.config.get("CONTRACT_ADDRESS", "")
         contract_deployed, bytecode_bytes = verify_contract_bytecode(w3, contract_addr)
+        bytecode_hash = ""
+        if contract_deployed:
+            bytecode_hash, _ = compute_runtime_bytecode_hash(w3, contract_addr)
         return {
             "connected": True,
             "rpc_url": current_app.config["ETH_RPC_URL"],
@@ -87,6 +354,7 @@ def check_blockchain_health() -> dict:
             "contract_address": contract_addr or None,
             "contract_deployed": contract_deployed,
             "contract_bytecode_bytes": bytecode_bytes,
+            "runtime_bytecode_hash": bytecode_hash or None,
         }
     except Exception as exc:
         return {

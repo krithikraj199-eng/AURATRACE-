@@ -58,6 +58,9 @@ EXPECTED_TABLES = {
     "blockchain_transactions",
     "qr_codes",
     "audit_logs",
+    "wallet_challenges",
+    "blockchain_deployments",
+    "wallet_governance_events",
 }
 
 

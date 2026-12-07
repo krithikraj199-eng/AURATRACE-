@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}AURA TRACE — From Roots to Remedies{% endblock %}</title>
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="description" content="{% block meta_description %}AURA TRACE: From Roots to Remedies — Every Step, Verified. Blockchain-powered botanical traceability for Ayurvedic herbs.{% endblock %}">
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo-mark.svg') }}">
 

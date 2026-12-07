@@ -45,22 +45,35 @@
               <dd class="mb-0 fw-semibold">{{ user.organization_name or 'Independent Stakeholder' }}</dd>
             </div>
             <div>
-              <dt class="text-muted fw-normal">Blockchain Address</dt>
+              <dt class="text-muted fw-normal">Blockchain Wallet</dt>
               <dd class="mb-0">
                 {% if user.wallet_address %}
-                  <code class="text-break">{{ user.wallet_address }}</code>
+                  <code class="d-block text-break mb-1">{{ user.wallet_address }}</code>
+                  {% if user.wallet_governance_state == 'role_authorized' %}
+                    <span class="aura-status aura-status-success">On-Chain Role Authorized</span>
+                  {% elif user.wallet_ownership_verified %}
+                    <span class="aura-status aura-status-info">Ownership Verified</span>
+                  {% else %}
+                    <span class="aura-status aura-status-warning">Linked (Unverified)</span>
+                  {% endif %}
                 {% else %}
-                  <span class="text-muted">Not linked yet (planned)</span>
+                  <span class="text-muted">Not linked yet</span>
                 {% endif %}
               </dd>
             </div>
           </dl>
 
           <div class="d-grid gap-2">
+            <a href="{{ url_for('wallet.wallet_portal') }}" class="btn btn-aura-primary btn-sm">
+              Manage &amp; Verify Wallet
+            </a>
             <a href="{{ url_for('main.verify_product') }}" class="btn btn-aura-outline-dark btn-sm">
               Public Verify Portal
             </a>
             {% if user.role == 'administrator' %}
+              <a href="{{ url_for('admin.blockchain_overview') }}" class="btn btn-aura-outline-dark btn-sm">
+                Blockchain Governance
+              </a>
               <a href="{{ url_for('main.system_status') }}" class="btn btn-aura-outline-dark btn-sm">
                 System Diagnostics
               </a>

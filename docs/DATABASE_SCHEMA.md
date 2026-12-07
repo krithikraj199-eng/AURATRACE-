@@ -10,6 +10,7 @@
   - [database/migrations/002_user_approval_status.sql](../database/migrations/002_user_approval_status.sql) — Stakeholder approval tracking columns
   - [database/migrations/003_user_session_version.sql](../database/migrations/003_user_session_version.sql) — Session invalidation version counter
   - [database/migrations/004_collection_location_metadata.sql](../database/migrations/004_collection_location_metadata.sql) — Collection `location_captured_at` & `hash_schema_version`
+  - [database/migrations/009_blockchain_integration.sql](../database/migrations/009_blockchain_integration.sql) — Day 15 wallet governance columns, `wallet_challenges`, `blockchain_deployments`, `wallet_governance_events`, and expanded `blockchain_transactions` lifecycle columns
   - [database/init_db.py](../database/init_db.py) — Repeatable Python initialization runner
 
 ---
@@ -176,11 +177,9 @@ Many-to-many bridge linking multiple source `herb_batches` to each finished `pro
 Columns: `ingredient_id`, `product_id`, `batch_id`, `quantity_used` (`DECIMAL(12,3)`), `unit`, `processing_id`, `quality_report_id`, `percentage_share` (`DECIMAL(5,2)`), `created_at`, `updated_at`.
 
 ### 10. `blockchain_transactions`
-On-chain anchor tracking for future Solidity smart contract events (`pending`, `confirmed`, `failed` states; `tx_hash`, `block_number`, `contract_address`, `confirmed_at` remain `NULL` until genuinely submitted and confirmed).
+On-chain anchor tracking extended in Migration `009_blockchain_integration.sql` with the 7-state lifecycle (`pending`, `blocked_prerequisites`, `awaiting_signature`, `submitted`, `confirmed`, `failed`, `reconciliation_required`), `target_function`, `signer_user_id`, `signer_address`, `unsigned_payload_json`, `integrity_verified`, `block_hash`, `gas_used`, `nonce_used`, `receipt_json`, `chain_id`, `deployment_block_hash`, `submitted_at`, `reconciled_at`, and `retry_count`.
 - **Primary Key:** `tx_record_id`
 - **Unique Keys:** `uq_btx_event_uuid` (`event_uuid`), `uq_btx_tx_hash` (`tx_hash`)
-
-Columns: `tx_record_id`, `event_uuid` (`CHAR(36)`), `entity_type`, `entity_id`, `batch_code`, `event_type`, `data_hash` (`CHAR(64)`), `tx_hash` (`CHAR(66)`), `block_number`, `contract_address`, `tx_status`, `confirmed_at`, `error_message`, `created_at`, `updated_at`.
 
 ### 11. `qr_codes`
 Generated consumer verification QR tokens, verification URLs, PNG paths, and scan counters.
@@ -192,6 +191,15 @@ Generated consumer verification QR tokens, verification URLs, PNG paths, and sca
 Append-only audit log for stakeholder actions and anonymous public QR scans (`actor_user_id` nullable with `ON DELETE SET NULL`).
 - **Primary Key:** `audit_id`
 - **Foreign Key:** `actor_user_id -> users(user_id)`
+
+### 13. `wallet_challenges` (Migration `009`)
+Server-issued 10-minute one-time EIP-191 ownership challenges (`challenge_uuid`, `user_id`, `wallet_address`, `nonce`, `chain_id`, `contract_address`, `message_text`, `message_sha256`, `status`, `expires_at`, `verified_at`, `signature_sha256`). Zero private keys stored.
+
+### 14. `blockchain_deployments` (Migration `009`)
+Tracks active/historical `AuraTraceRegistry` deployments (`chain_id`, `contract_address`, `deployment_tx_hash`, `deployment_block_hash`, `runtime_bytecode_hash`, `abi_sha256`, `is_active`, `reset_detected`).
+
+### 15. `wallet_governance_events` (Migration `009`)
+Tracks wallet links, EIP-191 ownership proofs, `registerAccount` / `revokeAccount` transactions, unlinks, and detected on-chain role mismatches.
 
 ---
 

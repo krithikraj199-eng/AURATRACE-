@@ -397,7 +397,7 @@ class Day7DashboardTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         body = resp.data.decode("utf-8")
         self.assertIn("Pending Collector Day7", body)
-        self.assertIn("Scheduled for Day 8", body)
+        self.assertIn("Web3 Governance Console", body)
         self.assertIn(f"{TEST_PREFIX}DASHBOARD_AUDIT", body)
         self.assertIn("BATCH_REGISTERED", body)
         self.assertIn("Infrastructure &amp; Node Health", body)

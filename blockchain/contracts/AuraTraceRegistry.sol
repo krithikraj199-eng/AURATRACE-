@@ -103,6 +103,7 @@ contract AuraTraceRegistry {
     mapping(bytes32 => SupplyEvent) private eventsById;
     mapping(bytes32 => string[]) private batchEventIds;
     mapping(bytes32 => ProductRecord) private products;
+    mapping(bytes32 => string[]) private batchProductIds;
 
     // -------------------------------------------------------------------------
     // Events
@@ -163,6 +164,14 @@ contract AuraTraceRegistry {
         address indexed manufacturer,
         uint256 sourceBatchCount,
         bytes32 dataHash,
+        uint256 timestamp
+    );
+
+    event BatchAllocatedToProduct(
+        string indexed batchIdIndexed,
+        string batchId,
+        string productId,
+        address indexed manufacturer,
         uint256 timestamp
     );
 
@@ -508,6 +517,12 @@ contract AuraTraceRegistry {
         );
     }
 
+    /**
+     * @notice Anchor a finished Ayurvedic product formulated from QA-approved batches held by msg.sender.
+     * @dev Partial vs full decimal stock allocation is governed off-chain in MySQL (`available_quantity`);
+     *      on-chain `BatchStatus.Manufactured` denotes manufacturing allocation has occurred and still
+     *      allows subsequent products to reference remaining approved quantity from the same batch.
+     */
     function registerProduct(
         string calldata productId,
         string calldata eventId,
@@ -531,6 +546,9 @@ contract AuraTraceRegistry {
             bytes32 bKey = _key(sourceBatchIds[i]);
             HerbBatch storage batch = batches[bKey];
             if (!batch.exists) revert BatchNotFound(sourceBatchIds[i]);
+            if (batch.currentCustodian != msg.sender) {
+                revert UnauthorizedCustodian(msg.sender, batch.currentCustodian);
+            }
             if (batch.qualityState != QualityState.Approved) {
                 revert BatchNotQualityApproved(sourceBatchIds[i]);
             }
@@ -542,6 +560,14 @@ contract AuraTraceRegistry {
             }
 
             batch.status = BatchStatus.Manufactured;
+            batchProductIds[bKey].push(productId);
+            emit BatchAllocatedToProduct(
+                sourceBatchIds[i],
+                sourceBatchIds[i],
+                productId,
+                msg.sender,
+                block.timestamp
+            );
         }
 
         ProductRecord storage product = products[productKey];
@@ -682,6 +708,12 @@ contract AuraTraceRegistry {
         bytes32 batchKey = _key(batchId);
         if (!batches[batchKey].exists) revert BatchNotFound(batchId);
         return batchEventIds[batchKey].length;
+    }
+
+    function getBatchProductIds(string calldata batchId) external view returns (string[] memory) {
+        bytes32 batchKey = _key(batchId);
+        if (!batches[batchKey].exists) revert BatchNotFound(batchId);
+        return batchProductIds[batchKey];
     }
 
     function getSupplyEvent(string calldata eventId)

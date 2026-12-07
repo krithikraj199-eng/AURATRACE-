@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
 
 from app.auth.decorators import admin_required
 from app.auth.validators import is_safe_redirect_url
@@ -18,6 +18,25 @@ from app.services.admin_service import (
     reactivate_stakeholder,
     reject_stakeholder,
     suspend_stakeholder,
+)
+from app.services.blockchain_service import (
+    EVENT_FUNCTION_MAP,
+    VALID_TX_STATUSES,
+    BlockchainIntegrationError,
+    get_blockchain_event_detail,
+    get_blockchain_overview,
+    list_blockchain_events,
+    prepare_blockchain_event_tx,
+    reconcile_blockchain_event,
+    submit_or_confirm_blockchain_event,
+)
+from app.services.wallet_service import (
+    WALLET_STATE_LABELS,
+    WalletGovernanceError,
+    list_wallet_governance_users,
+    prepare_role_governance_tx,
+    submit_or_confirm_governance_tx,
+    sync_user_onchain_role,
 )
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -261,3 +280,284 @@ def audit_logs_list():
         pending_count=_pending_badge_count(),
         admin_section="audit_logs",
     )
+
+
+def _wants_json() -> bool:
+    if request.is_json:
+        return True
+    accept = request.headers.get("Accept", "")
+    return "application/json" in accept and "text/html" not in accept
+
+
+@admin_bp.route("/blockchain", methods=["GET"])
+@admin_required
+def blockchain_overview():
+    """Administrator Web3 deployment verification, node health, and event pipeline overview."""
+    overview = get_blockchain_overview()
+    wallet_data = list_wallet_governance_users(page=1, per_page=5)
+    return render_template(
+        "admin/blockchain_overview.html",
+        overview=overview,
+        wallet_summary=wallet_data["summary"],
+        pending_count=_pending_badge_count(),
+        admin_section="blockchain_overview",
+    )
+
+
+@admin_bp.route("/blockchain/wallets", methods=["GET"])
+@admin_required
+def blockchain_wallets():
+    """Manage stakeholder wallet verification state and on-chain registerAccount/revokeAccount actions."""
+    filter_state = (request.args.get("state") or "").strip()
+    page = _safe_int(request.args.get("page"), 1)
+    result = list_wallet_governance_users(filter_state=filter_state, page=page, per_page=20)
+    overview = get_blockchain_overview()
+    return render_template(
+        "admin/blockchain_wallets.html",
+        result=result,
+        filter_state=filter_state,
+        wallet_state_labels=WALLET_STATE_LABELS,
+        role_labels=ROLE_LABELS,
+        deployment=overview["deployment"],
+        pending_count=_pending_badge_count(),
+        admin_section="blockchain_wallets",
+    )
+
+
+@admin_bp.route("/blockchain/wallets/<int:user_id>/sync", methods=["POST"])
+@admin_required
+def admin_sync_wallet(user_id: int):
+    """Read live getAccountRole from AuraTraceRegistry for a stakeholder and reconcile DB state."""
+    try:
+        res = sync_user_onchain_role(user_id, actor_user_id=int(g.current_user["user_id"]))
+    except WalletGovernanceError as err:
+        flash(err.message, "error")
+        return redirect(url_for("admin.blockchain_wallets"))
+
+    flash(
+        f"Synchronized user #{user_id} wallet state: {WALLET_STATE_LABELS.get(res['wallet_governance_state'], res['wallet_governance_state'])}.",
+        "info",
+    )
+    return redirect(url_for("admin.blockchain_wallets"))
+
+
+@admin_bp.route("/blockchain/wallets/<int:user_id>/authorize", methods=["POST"])
+@admin_required
+def admin_authorize_wallet(user_id: int):
+    """Prepare and simulate registerAccount(wallet, role) tx for MetaMask/raw admin signing."""
+    payload = request.get_json(silent=True) or request.form
+    admin_wallet = (payload.get("admin_wallet_address") or g.current_user.get("wallet_address") or "").strip()
+
+    try:
+        prepared = prepare_role_governance_tx(
+            action="grant",
+            target_user_id=user_id,
+            admin_user_id=int(g.current_user["user_id"]),
+            admin_wallet_address=admin_wallet,
+            ip_address=_client_ip(),
+        )
+    except WalletGovernanceError as err:
+        if _wants_json():
+            return jsonify({"ok": False, "error": err.message}), err.status_code
+        flash(err.message, "error")
+        return redirect(url_for("admin.blockchain_wallets"))
+
+    if _wants_json():
+        return jsonify({"ok": True, "prepared": prepared}), 200
+
+    flash(
+        f"Prepared registerAccount({prepared['target_wallet']}, {prepared['target_role']}) [gov={prepared['governance_event_uuid']}]. Confirm tx hash or raw tx below.",
+        "info",
+    )
+    return redirect(url_for("admin.blockchain_wallets", prepared_gov=prepared["governance_event_uuid"]))
+
+
+@admin_bp.route("/blockchain/wallets/<int:user_id>/revoke", methods=["POST"])
+@admin_required
+def admin_revoke_wallet(user_id: int):
+    """Prepare and simulate revokeAccount(wallet) tx for suspended or revoked stakeholders."""
+    payload = request.get_json(silent=True) or request.form
+    admin_wallet = (payload.get("admin_wallet_address") or g.current_user.get("wallet_address") or "").strip()
+    wallet_override = (payload.get("wallet_address") or "").strip() or None
+
+    try:
+        prepared = prepare_role_governance_tx(
+            action="revoke",
+            target_user_id=user_id,
+            admin_user_id=int(g.current_user["user_id"]),
+            admin_wallet_address=admin_wallet,
+            wallet_override=wallet_override,
+            ip_address=_client_ip(),
+        )
+    except WalletGovernanceError as err:
+        if _wants_json():
+            return jsonify({"ok": False, "error": err.message}), err.status_code
+        flash(err.message, "error")
+        return redirect(url_for("admin.blockchain_wallets"))
+
+    if _wants_json():
+        return jsonify({"ok": True, "prepared": prepared}), 200
+
+    flash(
+        f"Prepared revokeAccount({prepared['target_wallet']}) [gov={prepared['governance_event_uuid']}]. Confirm tx hash or raw tx below.",
+        "warning",
+    )
+    return redirect(url_for("admin.blockchain_wallets", prepared_gov=prepared["governance_event_uuid"]))
+
+
+@admin_bp.route("/blockchain/governance/<gov_uuid>/confirm", methods=["POST"])
+@admin_required
+def admin_confirm_governance_tx(gov_uuid: str):
+    """Submit signed raw governance tx or confirm MetaMask tx_hash receipt & sync getAccountRole."""
+    payload = request.get_json(silent=True) or request.form
+    tx_hash = (payload.get("tx_hash") or "").strip() or None
+    raw_tx_hex = (payload.get("raw_tx_hex") or "").strip() or None
+
+    try:
+        confirmed = submit_or_confirm_governance_tx(
+            governance_event_uuid=gov_uuid,
+            admin_user_id=int(g.current_user["user_id"]),
+            tx_hash=tx_hash,
+            raw_tx_hex=raw_tx_hex,
+            ip_address=_client_ip(),
+        )
+    except WalletGovernanceError as err:
+        if _wants_json():
+            return jsonify({"ok": False, "error": err.message}), err.status_code
+        flash(err.message, "error")
+        return redirect(url_for("admin.blockchain_wallets"))
+
+    if _wants_json():
+        return jsonify({"ok": True, "confirmed": confirmed}), 200
+
+    flash(
+        f"On-chain role governance confirmed in block #{confirmed['block_number']} (role={confirmed['onchain_role_name']}, auth={confirmed['onchain_role_authorized']}).",
+        "success",
+    )
+    return redirect(url_for("admin.blockchain_wallets"))
+
+
+@admin_bp.route("/blockchain/events", methods=["GET"])
+@admin_required
+def blockchain_events_queue():
+    """Filterable queue of pending, blocked, awaiting-signature, submitted, and confirmed events."""
+    tx_status = (request.args.get("tx_status") or "").strip()
+    event_type = (request.args.get("event_type") or "").strip()
+    batch_code = (request.args.get("batch_code") or "").strip()
+    page = _safe_int(request.args.get("page"), 1)
+
+    result = list_blockchain_events(
+        tx_status=tx_status,
+        event_type=event_type,
+        batch_code=batch_code,
+        page=page,
+        per_page=20,
+    )
+    overview = get_blockchain_overview()
+    return render_template(
+        "admin/blockchain_events.html",
+        result=result,
+        overview=overview,
+        valid_tx_statuses=VALID_TX_STATUSES,
+        event_function_map=EVENT_FUNCTION_MAP,
+        filters={"tx_status": tx_status, "event_type": event_type, "batch_code": batch_code},
+        pending_count=_pending_badge_count(),
+        admin_section="blockchain_events",
+    )
+
+
+@admin_bp.route("/blockchain/events/<event_uuid>", methods=["GET"])
+@admin_required
+def blockchain_event_detail(event_uuid: str):
+    """Detailed prerequisite, canonical re-hash, dependency, and tx payload inspection for one event."""
+    detail = get_blockchain_event_detail(event_uuid)
+    if not detail:
+        abort(404)
+    return render_template(
+        "admin/blockchain_event_detail.html",
+        detail=detail,
+        role_labels=ROLE_LABELS,
+        pending_count=_pending_badge_count(),
+        admin_section="blockchain_events",
+    )
+
+
+@admin_bp.route("/blockchain/events/<event_uuid>/prepare", methods=["POST"])
+@admin_required
+def admin_prepare_event(event_uuid: str):
+    """Run integrity + dependency checks, simulate Solidity call, and prepare unsigned tx payload."""
+    try:
+        prepared = prepare_blockchain_event_tx(
+            event_uuid=event_uuid,
+            requesting_user_id=int(g.current_user["user_id"]),
+            ip_address=_client_ip(),
+        )
+    except BlockchainIntegrationError as err:
+        if _wants_json():
+            return jsonify({"ok": False, "error": err.message, "blockers": err.blockers}), err.status_code
+        flash(err.message, "error")
+        return redirect(url_for("admin.blockchain_event_detail", event_uuid=event_uuid))
+
+    if _wants_json():
+        return jsonify({"ok": True, "prepared": prepared}), 200
+
+    flash(
+        f"Simulated and prepared {prepared['target_function']} for signer {prepared['signer_address']}.",
+        "success",
+    )
+    return redirect(url_for("admin.blockchain_event_detail", event_uuid=event_uuid))
+
+
+@admin_bp.route("/blockchain/events/<event_uuid>/confirm", methods=["POST"])
+@admin_required
+def admin_confirm_event(event_uuid: str):
+    """Broadcast signed raw tx or confirm submitted tx_hash receipt for an event."""
+    payload = request.get_json(silent=True) or request.form
+    tx_hash = (payload.get("tx_hash") or "").strip() or None
+    raw_tx_hex = (payload.get("raw_tx_hex") or "").strip() or None
+
+    try:
+        confirmed = submit_or_confirm_blockchain_event(
+            event_uuid=event_uuid,
+            actor_user_id=int(g.current_user["user_id"]),
+            tx_hash=tx_hash,
+            raw_tx_hex=raw_tx_hex,
+            ip_address=_client_ip(),
+        )
+    except BlockchainIntegrationError as err:
+        if _wants_json():
+            return jsonify({"ok": False, "error": err.message}), err.status_code
+        flash(err.message, "error")
+        return redirect(url_for("admin.blockchain_event_detail", event_uuid=event_uuid))
+
+    if _wants_json():
+        return jsonify({"ok": True, "confirmed": confirmed}), 200
+
+    flash(
+        f"Event anchored on-chain in block #{confirmed['block_number']} (gas={confirmed['gas_used']}).",
+        "success",
+    )
+    return redirect(url_for("admin.blockchain_event_detail", event_uuid=event_uuid))
+
+
+@admin_bp.route("/blockchain/events/<event_uuid>/reconcile", methods=["POST"])
+@admin_required
+def admin_reconcile_event(event_uuid: str):
+    """Reconcile a submitted, failed, or interrupted transaction against live Ethereum chain state."""
+    try:
+        res = reconcile_blockchain_event(
+            event_uuid=event_uuid,
+            actor_user_id=int(g.current_user["user_id"]),
+            ip_address=_client_ip(),
+        )
+    except BlockchainIntegrationError as err:
+        if _wants_json():
+            return jsonify({"ok": False, "error": err.message}), err.status_code
+        flash(err.message, "error")
+        return redirect(url_for("admin.blockchain_event_detail", event_uuid=event_uuid))
+
+    if _wants_json():
+        return jsonify({"ok": True, "reconciliation": res}), 200
+
+    flash(f"Reconciliation completed: tx_status={res['tx_status']} ({res.get('message', 'updated')}).", "info")
+    return redirect(url_for("admin.blockchain_event_detail", event_uuid=event_uuid))

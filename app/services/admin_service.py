@@ -18,6 +18,10 @@ SAFE_USER_SELECT_COLUMNS = """
     u.organization_name,
     u.license_number,
     u.wallet_address,
+    u.wallet_ownership_verified,
+    u.wallet_governance_state,
+    u.onchain_role_name,
+    u.onchain_role_authorized,
     u.is_active,
     u.approval_status,
     u.approved_by,
@@ -367,6 +371,14 @@ def suspend_stakeholder(
         )
         if cursor.rowcount != 1:
             raise AdminActionError("Concurrent update detected while suspending this account. Please refresh and retry.", 409)
+
+        from app.services.wallet_service import mark_revocation_pending_on_suspend_tx
+
+        mark_revocation_pending_on_suspend_tx(
+            cursor,
+            target_user_id=target_user_id,
+            admin_user_id=admin_user_id,
+        )
 
         audit_id = _insert_audit_log_tx(
             cursor,

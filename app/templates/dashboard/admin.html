@@ -21,13 +21,18 @@
   <a href="{{ url_for('quality.reports_list') }}" class="btn btn-aura-outline-dark btn-sm">
     Quality Monitor (Read-Only)
   </a>
+  <a href="{{ url_for('admin.blockchain_overview') }}" class="btn btn-aura-primary btn-sm">
+    Web3 Governance Console
+  </a>
+  <a href="{{ url_for('admin.blockchain_wallets') }}" class="btn btn-aura-outline-dark btn-sm">
+    Wallet Role Authorizations
+  </a>
+  <a href="{{ url_for('admin.blockchain_events_queue') }}" class="btn btn-aura-outline-dark btn-sm">
+    Blockchain Anchoring Queue
+  </a>
   <a href="{{ url_for('manufacturer.products_list') }}" class="btn btn-aura-outline-dark btn-sm">
     Manufacturing Monitor (Read-Only)
   </a>
-</div>
-<div class="aura-action-tile">
-  <strong class="d-block">Authorize Wallet Addresses</strong>
-  <span class="text-muted">Scheduled for Day 8+ Blockchain Sync</span>
 </div>
 {% endblock %}
 

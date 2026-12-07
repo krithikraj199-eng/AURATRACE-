@@ -1,0 +1,117 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}Blockchain Governance Overview — AURA TRACE{% endblock %}
+{% block admin_heading %}Web3 &amp; Smart Contract Governance{% endblock %}
+{% block admin_subheading %}Verified AuraTraceRegistry deployment identity, stakeholder wallet readiness, and blockchain anchoring queue.{% endblock %}
+
+{% block admin_main %}
+{% set dep = overview.deployment %}
+{% set counts = overview.event_counts %}
+
+{% if dep.reset_detected %}
+<div class="alert alert-warning mb-4" role="alert">
+  <strong>Local Blockchain State Change Detected:</strong> Current node deployment identity or event counts changed since the prior snapshot. Verify contract state and reconcile any previously confirmed rows before new submissions.
+</div>
+{% endif %}
+
+<!-- Deployment Identity Panel -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h5 fw-bold mb-0">Active AuraTraceRegistry Deployment Identity</h2>
+      <span class="small text-muted">Verified live via RPC <code>{{ dep.rpc_url }}</code></span>
+    </div>
+    {% if dep.connected and dep.contract_deployed %}
+      <span class="aura-status aura-status-success">Contract Live</span>
+    {% else %}
+      <span class="aura-status aura-status-danger">Unavailable / Needs Deploy</span>
+    {% endif %}
+  </div>
+  <div class="p-4">
+    <div class="row g-3 small">
+      <div class="col-md-6">
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Chain ID &amp; Block Height</dt>
+            <dd class="mb-0"><code>{{ dep.get('chain_id', 'N/A') }}</code> &bull; Latest block <code>#{{ dep.get('block_number', 'N/A') }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Contract Address</dt>
+            <dd class="mb-0"><code class="text-break">{{ dep.get('contract_address') or 'Not set' }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Primary On-Chain Admin</dt>
+            <dd class="mb-0"><code class="text-break">{{ dep.get('onchain_admin') or 'Unavailable' }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Deployment Block Hash</dt>
+            <dd class="mb-0"><code class="text-break">{{ dep.get('deployment_block_hash') or 'Not available' }}</code></dd>
+          </div>
+        </dl>
+      </div>
+      <div class="col-md-6">
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Runtime Bytecode Size &amp; SHA-256</dt>
+            <dd class="mb-0">
+              {{ dep.get('bytecode_bytes', 0) }} bytes
+              <code class="d-block text-break">{{ dep.get('runtime_bytecode_hash') or 'N/A' }}</code>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">ABI SHA-256 Digest</dt>
+            <dd class="mb-0"><code class="text-break">{{ dep.get('abi_sha256') or 'N/A' }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">On-Chain Counters</dt>
+            <dd class="mb-0">
+              {% if dep.get('onchain_counts') %}
+                Batches: <strong>{{ dep.onchain_counts.batches }}</strong> &bull;
+                Events: <strong>{{ dep.onchain_counts.events }}</strong> &bull;
+                Products: <strong>{{ dep.onchain_counts.products }}</strong>
+              {% else %}
+                <span class="text-muted">Contract unreachable</span>
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Governance & Pipeline Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="aura-dash-panel p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Stakeholder Wallet Governance</h2>
+        <a href="{{ url_for('admin.blockchain_wallets') }}" class="btn btn-aura-primary btn-sm">Manage Wallets</a>
+      </div>
+      <ul class="list-unstyled small d-grid gap-2 mb-0">
+        <li class="d-flex justify-content-between"><span>Authorized On-Chain Roles:</span><strong>{{ wallet_summary.role_authorized_count or 0 }}</strong></li>
+        <li class="d-flex justify-content-between"><span>Ownership Verified (Awaiting Admin Role):</span><strong>{{ wallet_summary.ownership_verified_count or 0 }}</strong></li>
+        <li class="d-flex justify-content-between"><span>Suspended / Revocation Pending:</span><strong class="text-danger">{{ wallet_summary.revocation_pending_count or 0 }}</strong></li>
+        <li class="d-flex justify-content-between"><span>Linked (Unverified):</span><strong>{{ wallet_summary.linked_unverified_count or 0 }}</strong></li>
+        <li class="d-flex justify-content-between"><span>Revoked / Mismatched:</span><strong>{{ wallet_summary.mismatched_count or 0 }}</strong></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="aura-dash-panel p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 fw-bold mb-0">Blockchain Anchoring Queue</h2>
+        <a href="{{ url_for('admin.blockchain_events_queue') }}" class="btn btn-aura-outline-dark btn-sm">Inspect Queue</a>
+      </div>
+      <ul class="list-unstyled small d-grid gap-2 mb-0">
+        <li class="d-flex justify-content-between"><span>Confirmed On-Chain:</span><strong class="text-success">{{ counts.confirmed_count or 0 }}</strong></li>
+        <li class="d-flex justify-content-between"><span>Pending Preparation:</span><strong>{{ counts.pending_count or 0 }}</strong></li>
+        <li class="d-flex justify-content-between"><span>Blocked (Prerequisites / Custody / Wallet):</span><strong class="text-warning">{{ counts.blocked_count or 0 }}</strong></li>
+        <li class="d-flex justify-content-between"><span>Awaiting Signature / Submitted:</span><strong>{{ (counts.awaiting_count or 0) + (counts.submitted_count or 0) }}</strong></li>
+        <li class="d-flex justify-content-between"><span>Failed / Reconciliation Required:</span><strong class="text-danger">{{ (counts.failed_count or 0) + (counts.reconciliation_count or 0) }}</strong></li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

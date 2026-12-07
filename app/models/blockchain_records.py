@@ -9,6 +9,17 @@ from datetime import datetime
 from app.db import execute_statement
 
 
+VALID_BLOCKCHAIN_TX_STATUSES = (
+    "pending",
+    "blocked_prerequisites",
+    "awaiting_signature",
+    "submitted",
+    "confirmed",
+    "failed",
+    "reconciliation_required",
+)
+
+
 def create_blockchain_transaction(
     entity_type: str,
     entity_id: int,
@@ -19,8 +30,8 @@ def create_blockchain_transaction(
     event_uuid: str | None = None,
 ) -> int:
     """Record a blockchain-ready event anchor before or during on-chain submission."""
-    if tx_status not in ("pending", "confirmed", "failed"):
-        raise ValueError("tx_status must be 'pending', 'confirmed', or 'failed'.")
+    if tx_status not in VALID_BLOCKCHAIN_TX_STATUSES:
+        raise ValueError(f"tx_status must be one of {VALID_BLOCKCHAIN_TX_STATUSES}.")
 
     ev_id = event_uuid or str(uuid.uuid4())
     query = """
@@ -46,8 +57,8 @@ def update_blockchain_transaction_status(
     error_message: str | None = None,
 ) -> None:
     """Update a blockchain transaction state after genuine submission/confirmation."""
-    if tx_status not in ("pending", "confirmed", "failed"):
-        raise ValueError("tx_status must be 'pending', 'confirmed', or 'failed'.")
+    if tx_status not in VALID_BLOCKCHAIN_TX_STATUSES:
+        raise ValueError(f"tx_status must be one of {VALID_BLOCKCHAIN_TX_STATUSES}.")
 
     query = """
         UPDATE blockchain_transactions

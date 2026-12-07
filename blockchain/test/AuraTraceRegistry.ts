@@ -266,25 +266,31 @@ describe("AuraTraceRegistry", function () {
     ).to.be.revertedWithCustomError(registry, "BatchRejectedForProcessing");
   });
 
-  it("13. Should allow manufacturing with quality-approved herb batches", async function () {
+  it("13. Should allow manufacturing with quality-approved herb batches held by manufacturer", async function () {
     const { registry, farmer, inspector, manufacturer } = await deployWithActorsFixture();
     await registry.connect(farmer).registerHerbBatch("AURA-B007", "EV-601", "ASHWA", sha256Bytes32("c7"));
     await registry.connect(inspector).recordQualityInspection("AURA-B007", "EV-602", true, sha256Bytes32("qa7"), "Passed");
+    await registry.connect(farmer).recordCustodyTransfer("AURA-B007", "EV-602B", manufacturer.address, sha256Bytes32("tr7"), "Ship to manufacturer");
 
     const prodHash = sha256Bytes32("PROD-001|AURA-B007");
     await expect(
       registry.connect(manufacturer).registerProduct("PROD-001", "EV-603", ["AURA-B007"], prodHash),
-    ).to.emit(registry, "ProductRegistered");
+    )
+      .to.emit(registry, "ProductRegistered")
+      .and.to.emit(registry, "BatchAllocatedToProduct");
 
     const batch = await registry.getBatch("AURA-B007");
     expect(batch.status).to.equal(BatchStatus.Manufactured);
+    expect(await registry.getBatchProductIds("AURA-B007")).to.deep.equal(["PROD-001"]);
   });
 
   it("14. Should prevent manufacturing with rejected or uninspected herb batches", async function () {
     const { registry, farmer, inspector, manufacturer } = await deployWithActorsFixture();
     await registry.connect(farmer).registerHerbBatch("AURA-B008", "EV-701", "TULSI", sha256Bytes32("c8"));
+    await registry.connect(farmer).recordCustodyTransfer("AURA-B008", "EV-701B", manufacturer.address, sha256Bytes32("tr8"), "Transfer");
     await registry.connect(farmer).registerHerbBatch("AURA-B009", "EV-702", "BRAHMI", sha256Bytes32("c9"));
     await registry.connect(inspector).recordQualityInspection("AURA-B009", "EV-703", false, sha256Bytes32("qa9-fail"), "Failed");
+    await registry.connect(farmer).recordCustodyTransfer("AURA-B009", "EV-703B", manufacturer.address, sha256Bytes32("tr9"), "Quarantine transfer");
 
     await expect(
       registry.connect(manufacturer).registerProduct("PROD-PEND", "EV-704", ["AURA-B008"], sha256Bytes32("pp")),
@@ -305,6 +311,8 @@ describe("AuraTraceRegistry", function () {
     await registry.connect(farmer).registerHerbBatch("AURA-M2", "EV-802", "TULSI", sha256Bytes32("m2"));
     await registry.connect(inspector).recordQualityInspection("AURA-M1", "EV-803", true, sha256Bytes32("qa-m1"), "OK");
     await registry.connect(inspector).recordQualityInspection("AURA-M2", "EV-804", true, sha256Bytes32("qa-m2"), "OK");
+    await registry.connect(farmer).recordCustodyTransfer("AURA-M1", "EV-804A", manufacturer.address, sha256Bytes32("tr-m1"), "Ship");
+    await registry.connect(farmer).recordCustodyTransfer("AURA-M2", "EV-804B", manufacturer.address, sha256Bytes32("tr-m2"), "Ship");
 
     await expect(
       registry.connect(manufacturer).registerProduct("PROD-DUP-B", "EV-805", ["AURA-M1", "AURA-M1"], sha256Bytes32("dup")),
@@ -324,6 +332,7 @@ describe("AuraTraceRegistry", function () {
     const { registry, farmer, inspector, manufacturer } = await deployWithActorsFixture();
     await registry.connect(farmer).registerHerbBatch("AURA-P1", "EV-901", "ASHWA", sha256Bytes32("p1"));
     await registry.connect(inspector).recordQualityInspection("AURA-P1", "EV-902", true, sha256Bytes32("qap1"), "OK");
+    await registry.connect(farmer).recordCustodyTransfer("AURA-P1", "EV-902B", manufacturer.address, sha256Bytes32("tr-p1"), "Ship");
 
     await registry.connect(manufacturer).registerProduct("PROD-UNIQ", "EV-903", ["AURA-P1"], sha256Bytes32("prod-1"));
 
@@ -338,16 +347,18 @@ describe("AuraTraceRegistry", function () {
     const { registry, farmer, inspector, manufacturer, stranger } = await deployWithActorsFixture();
     const batchHash = sha256Bytes32("canonical-batch-json");
     const qaHash = sha256Bytes32("canonical-qa-json");
+    const trHash = sha256Bytes32("canonical-transfer-json");
     const prodHash = sha256Bytes32("canonical-product-json");
 
     await registry.connect(farmer).registerHerbBatch("AURA-V1", "EV-1001", "GUDUCHI", batchHash);
     await registry.connect(inspector).recordQualityInspection("AURA-V1", "EV-1002", true, qaHash, "OK");
+    await registry.connect(farmer).recordCustodyTransfer("AURA-V1", "EV-1002B", manufacturer.address, trHash, "Ship");
     await registry.connect(manufacturer).registerProduct("PROD-V1", "EV-1003", ["AURA-V1"], prodHash);
 
     // Public consumer (stranger) can verify without registration
-    const [batchMatch, committedBatchHash] = await registry.connect(stranger).verifyBatchLatestHash("AURA-V1", qaHash);
+    const [batchMatch, committedBatchHash] = await registry.connect(stranger).verifyBatchLatestHash("AURA-V1", trHash);
     expect(batchMatch).to.equal(true);
-    expect(committedBatchHash).to.equal(qaHash);
+    expect(committedBatchHash).to.equal(trHash);
 
     const [evMatch] = await registry.connect(stranger).verifyEventHash("EV-1001", batchHash);
     expect(evMatch).to.equal(true);
@@ -423,5 +434,78 @@ describe("AuraTraceRegistry", function () {
     await expect(
       registry.connect(farmer).registerHerbBatch("AURA-ACL3", "EV-1305", "TULSI", h),
     ).to.be.revertedWithCustomError(registry, "UnauthorizedAccount");
+  });
+
+  it("21. Should reject registerProduct when manufacturer does not hold source batch custody", async function () {
+    const { registry, farmer, processor, inspector, manufacturer } = await deployWithActorsFixture();
+    await registry.connect(farmer).registerHerbBatch("AURA-CUST-1", "EV-1401", "ASHWA", sha256Bytes32("c14"));
+    await registry.connect(farmer).recordCustodyTransfer("AURA-CUST-1", "EV-1402", processor.address, sha256Bytes32("t14"), "To processor");
+    await registry.connect(inspector).recordQualityInspection("AURA-CUST-1", "EV-1403", true, sha256Bytes32("qa14"), "Approved");
+
+    // Batch is still held by processor, NOT manufacturer
+    await expect(
+      registry.connect(manufacturer).registerProduct("PROD-UNAUTH-CUST", "EV-1404", ["AURA-CUST-1"], sha256Bytes32("p14")),
+    )
+      .to.be.revertedWithCustomError(registry, "UnauthorizedCustodian")
+      .withArgs(manufacturer.address, processor.address);
+  });
+
+  it("22. Should allow repeated partial-batch usage across multiple distinct products and track lineage", async function () {
+    const { registry, farmer, inspector, manufacturer } = await deployWithActorsFixture();
+    await registry.connect(farmer).registerHerbBatch("AURA-PART-1", "EV-1501", "AMLA", sha256Bytes32("c15"));
+    await registry.connect(inspector).recordQualityInspection("AURA-PART-1", "EV-1502", true, sha256Bytes32("qa15"), "Approved");
+    await registry.connect(farmer).recordCustodyTransfer("AURA-PART-1", "EV-1503", manufacturer.address, sha256Bytes32("t15"), "To mfg");
+
+    await registry.connect(manufacturer).registerProduct("PROD-PART-A", "EV-1504", ["AURA-PART-1"], sha256Bytes32("pa"));
+    await registry.connect(manufacturer).registerProduct("PROD-PART-B", "EV-1505", ["AURA-PART-1"], sha256Bytes32("pb"));
+
+    expect(await registry.getBatchProductIds("AURA-PART-1")).to.deep.equal(["PROD-PART-A", "PROD-PART-B"]);
+    const counts = await registry.getTotalCounts();
+    expect(counts[2]).to.equal(2n);
+  });
+
+  it("23. Should atomically revert multi-batch product if any ingredient lacks manufacturer custody", async function () {
+    const { registry, farmer, processor, inspector, manufacturer } = await deployWithActorsFixture();
+    await registry.connect(farmer).registerHerbBatch("AURA-MIX-OK", "EV-1601", "TULSI", sha256Bytes32("ok"));
+    await registry.connect(inspector).recordQualityInspection("AURA-MIX-OK", "EV-1602", true, sha256Bytes32("qa-ok"), "Approved");
+    await registry.connect(farmer).recordCustodyTransfer("AURA-MIX-OK", "EV-1603", manufacturer.address, sha256Bytes32("t-ok"), "To mfg");
+
+    await registry.connect(farmer).registerHerbBatch("AURA-MIX-HOLD", "EV-1604", "NEEM", sha256Bytes32("hold"));
+    await registry.connect(farmer).recordCustodyTransfer("AURA-MIX-HOLD", "EV-1605", processor.address, sha256Bytes32("t-hold"), "To proc");
+    await registry.connect(inspector).recordQualityInspection("AURA-MIX-HOLD", "EV-1606", true, sha256Bytes32("qa-hold"), "Approved");
+
+    await expect(
+      registry.connect(manufacturer).registerProduct(
+        "PROD-MIX-FAIL",
+        "EV-1607",
+        ["AURA-MIX-OK", "AURA-MIX-HOLD"],
+        sha256Bytes32("mix-fail"),
+      ),
+    )
+      .to.be.revertedWithCustomError(registry, "UnauthorizedCustodian")
+      .withArgs(manufacturer.address, processor.address);
+
+    // Ensure first batch was NOT mutated on revert
+    expect(await registry.getBatchProductIds("AURA-MIX-OK")).to.deep.equal([]);
+  });
+
+  it("24. Should complete full 5-role pipeline from farmer through QA to manufacturer product anchoring", async function () {
+    const { registry, farmer, transporter, processor, inspector, manufacturer } = await deployWithActorsFixture();
+    await registry.connect(farmer).registerHerbBatch("AURA-E2E-1", "EV-1701", "ASHWAGANDHA", sha256Bytes32("e2e-col"));
+    await registry.connect(farmer).recordCustodyTransfer("AURA-E2E-1", "EV-1702", transporter.address, sha256Bytes32("e2e-tr1"), "Pickup");
+    await registry.connect(transporter).recordCustodyTransfer("AURA-E2E-1", "EV-1703", processor.address, sha256Bytes32("e2e-tr2"), "To plant");
+    await registry.connect(processor).recordProcessing("AURA-E2E-1", "EV-1704", "SHADE_DRYING", sha256Bytes32("e2e-proc"), "Dried");
+    await registry.connect(inspector).recordQualityInspection("AURA-E2E-1", "EV-1705", true, sha256Bytes32("e2e-qa"), "Lab pass");
+    await registry.connect(processor).recordCustodyTransfer("AURA-E2E-1", "EV-1706", transporter.address, sha256Bytes32("e2e-tr3"), "Dispatch");
+    await registry.connect(transporter).recordCustodyTransfer("AURA-E2E-1", "EV-1707", manufacturer.address, sha256Bytes32("e2e-tr4"), "Delivered");
+
+    await registry.connect(manufacturer).registerProduct("PROD-E2E-1", "EV-1708", ["AURA-E2E-1"], sha256Bytes32("e2e-prod"));
+
+    const batch = await registry.getBatch("AURA-E2E-1");
+    expect(batch.currentCustodian).to.equal(manufacturer.address);
+    expect(batch.qualityState).to.equal(QualityState.Approved);
+    expect(batch.status).to.equal(BatchStatus.Manufactured);
+    expect(await registry.getBatchEventCount("AURA-E2E-1")).to.equal(7n);
+    expect(await registry.getBatchProductIds("AURA-E2E-1")).to.deep.equal(["PROD-E2E-1"]);
   });
 });

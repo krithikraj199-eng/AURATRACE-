@@ -64,13 +64,10 @@ Inside `app/services/manufacturing_service.py`:
 - Includes `product_id`, `product_code`, `product_name`, `formulation_type`, `manufacturer_id`, `facility_reference`, `production_reference`, `manufactured_at_utc`, `expiry_date`, `output_quantity`, `output_unit`, `package_count`, `net_quantity_per_package`, `net_package_unit`, `manufacturing_loss`, `packaging_info`, `product_description`, `formulation_notes`, `photo_sha256`, and `ingredients[]` **sorted by `(batch_id, batch_code)`** (`batch_id`, `batch_code`, `herb_id`, `quantity_used`, `unit`, `percentage_share`, `processing_id`, `quality_report_id`).
 - Mutable fields (`remaining_quantity`, user profile updates) are excluded; changing any ingredient quantity or batch ID invalidates verification in `verify_persisted_product_hash(...)`.
 
-### Smart Contract Compatibility (`AuraTraceRegistry.sol::registerProduct`)
+### Smart Contract Compatibility (`AuraTraceRegistry.sol::registerProduct` — Resolved in Day 15)
 - Signature: `registerProduct(string productId, string eventId, string[] sourceBatchIds, bytes32 dataHash)`.
-- Supports multiple source batches (`sourceBatchIds[]`), rejects duplicates in the same product, and enforces `QualityState.Approved` for each ingredient batch.
-- **Observed Contract Limitations (Documented Without Altering Active Deployment):**
-  1. `registerProduct` sets `batch.status = BatchStatus.Manufactured` immediately without tracking partial decimal stock balances on-chain (MySQL `remaining_quantity` remains authoritative for multi-product splits; `qualityState` stays `Approved` so subsequent products referencing the same batch are not blocked on `QualityState`).
-  2. `registerProduct` checks `onlyAuthorizedRole(Role.Manufacturer)` and `QualityState.Approved`, but does not enforce `batch.currentCustodian == msg.sender` or `quantity_used` math inside Solidity (Flask + MySQL strictly enforce manufacturer custody and decimal deductions before creating pending events).
-  3. Day 15–16 blockchain orchestration must anchor events in exact order: **Collection &rarr; Custody Transfers &rarr; Processing &rarr; Quality Inspection &rarr; Processor-to-Manufacturer Custody &rarr; Product Registration** using authorized stakeholder wallets rather than arbitrary admin keys.
+- Enforces `batch.currentCustodian == msg.sender` per source batch (`UnauthorizedCustodian` revert otherwise), verifies `QualityState.Approved`, rejects duplicate batch IDs in the same call, and records multi-product reverse lineage via `getBatchProductIds(batchId)` + `BatchAllocatedToProduct`.
+- Partial vs. full decimal stock depletion (`herb_batches.remaining_quantity`) remains authoritatively governed in MySQL 8.4 so multiple finished products referencing remaining approved quantity from the same batch can be anchored independently. See [BLOCKCHAIN_INTEGRATION.md](BLOCKCHAIN_INTEGRATION.md).
 
 ---
 

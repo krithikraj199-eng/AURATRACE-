@@ -1,0 +1,169 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}Stakeholder Wallet Governance — AURA TRACE{% endblock %}
+{% block admin_heading %}Stakeholder Wallet Role Governance{% endblock %}
+{% block admin_subheading %}Authorize or revoke on-chain roles strictly after EIP-191 ownership verification and platform account approval.{% endblock %}
+
+{% block admin_main %}
+<div id="admin-wallet-js-status" class="d-none" role="status" aria-live="polite"></div>
+
+<!-- Admin Wallet Signer Toolbar -->
+<div class="aura-dash-panel p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-7">
+      <label for="admin_signer_wallet" class="form-label small fw-semibold mb-1">
+        Administrator Signer Wallet Address (must match on-chain <code>admin()</code> or <code>Role.Administrator</code>)
+      </label>
+      <input
+        type="text"
+        id="admin_signer_wallet"
+        class="form-control form-control-sm font-monospace"
+        value="{{ current_user.wallet_address or deployment.get('onchain_admin') or '' }}"
+        placeholder="0x..."
+      >
+    </div>
+    <div class="col-md-5 d-flex gap-2">
+      <button
+        type="button"
+        class="btn btn-aura-outline-dark btn-sm"
+        data-connect-wallet-target="admin_signer_wallet"
+        data-status-banner="admin-wallet-js-status"
+      >
+        Connect Admin MetaMask
+      </button>
+      <a href="{{ url_for('admin.blockchain_wallets') }}" class="btn btn-outline-secondary btn-sm">Reset Filters</a>
+    </div>
+  </div>
+</div>
+
+<!-- State Filter Pills -->
+<div class="d-flex flex-wrap gap-2 mb-3 small">
+  <a href="{{ url_for('admin.blockchain_wallets') }}" class="btn btn-sm {% if not filter_state %}btn-aura-primary{% else %}btn-outline-secondary{% endif %}">
+    All ({{ result.summary.total_users or 0 }})
+  </a>
+  <a href="{{ url_for('admin.blockchain_wallets', state='ownership_verified') }}" class="btn btn-sm {% if filter_state == 'ownership_verified' %}btn-aura-primary{% else %}btn-outline-secondary{% endif %}">
+    Ready to Authorize ({{ result.summary.ownership_verified_count or 0 }})
+  </a>
+  <a href="{{ url_for('admin.blockchain_wallets', state='revocation_pending') }}" class="btn btn-sm {% if filter_state == 'revocation_pending' %}btn-aura-primary{% else %}btn-outline-danger{% endif %}">
+    Revocation Pending ({{ result.summary.revocation_pending_count or 0 }})
+  </a>
+  <a href="{{ url_for('admin.blockchain_wallets', state='role_authorized') }}" class="btn btn-sm {% if filter_state == 'role_authorized' %}btn-aura-primary{% else %}btn-outline-success{% endif %}">
+    Authorized ({{ result.summary.role_authorized_count or 0 }})
+  </a>
+</div>
+
+{% if request.args.get('prepared_gov') %}
+<div class="aura-dash-panel p-3 mb-4 border-primary">
+  <h2 class="h6 fw-bold mb-2">Confirm Prepared Governance Transaction (<code>{{ request.args.get('prepared_gov') }}</code>)</h2>
+  <form method="post" action="{{ url_for('admin.admin_confirm_governance_tx', gov_uuid=request.args.get('prepared_gov')) }}" class="row g-2 align-items-end">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-md-5">
+      <label class="form-label small mb-1">Submitted Tx Hash (from MetaMask)</label>
+      <input type="text" name="tx_hash" class="form-control form-control-sm font-monospace" placeholder="0x...">
+    </div>
+    <div class="col-md-5">
+      <label class="form-label small mb-1">Or Signed Raw Tx Hex</label>
+      <input type="text" name="raw_tx_hex" class="form-control form-control-sm font-monospace" placeholder="0x...">
+    </div>
+    <div class="col-md-2">
+      <button type="submit" class="btn btn-aura-primary btn-sm w-100">Confirm</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<!-- Stakeholder Wallets Table -->
+<div class="aura-dash-panel">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small mb-0">
+      <thead>
+        <tr>
+          <th>Stakeholder</th>
+          <th>DB Role / Access</th>
+          <th>Bound Wallet</th>
+          <th>Governance State</th>
+          <th>On-Chain Sync</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in result['items'] %}
+          <tr>
+            <td>
+              <a href="{{ url_for('admin.user_detail', user_id=u.user_id) }}" class="fw-semibold text-decoration-none">{{ u.full_name }}</a>
+              <span class="d-block text-muted">{{ u.email }}</span>
+            </td>
+            <td>
+              <code>{{ u.role }}</code>
+              <span class="d-block text-muted">{{ u.approval_status }} / {{ 'active' if u.is_active else 'suspended' }}</span>
+            </td>
+            <td>
+              {% if u.wallet_address %}
+                <code class="text-break">{{ u.wallet_address }}</code>
+              {% else %}
+                <span class="text-muted">Not linked</span>
+              {% endif %}
+            </td>
+            <td>
+              {% set st = u.wallet_governance_state %}
+              <span class="aura-status {% if st == 'role_authorized' %}aura-status-success{% elif st == 'ownership_verified' %}aura-status-info{% elif st in ('revocation_pending', 'revoked_or_mismatched') %}aura-status-danger{% else %}aura-status-warning{% endif %}">
+                {{ u.wallet_state_label }}
+              </span>
+              {% if u.wallet_notes %}
+                <span class="d-block text-muted mt-1">{{ u.wallet_notes }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if u.onchain_role_authorized %}
+                <span class="text-success fw-semibold">Authorized ({{ u.onchain_role_name }})</span>
+              {% else %}
+                <span class="text-muted">Unauthorized</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="d-flex flex-wrap gap-1">
+                {% if u.wallet_address %}
+                  <form method="post" action="{{ url_for('admin.admin_sync_wallet', user_id=u.user_id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">Sync</button>
+                  </form>
+                  {% if u.wallet_ownership_verified and u.is_active and u.approval_status == 'approved' and not u.onchain_role_authorized %}
+                    <button
+                      type="button"
+                      class="btn btn-aura-primary btn-sm"
+                      data-admin-gov-btn="1"
+                      data-prepare-url="{{ url_for('admin.admin_authorize_wallet', user_id=u.user_id) }}"
+                      data-confirm-url-template="{{ url_for('admin.admin_confirm_governance_tx', gov_uuid='__GOV_UUID__') }}"
+                    >
+                      Authorize (MetaMask)
+                    </button>
+                  {% endif %}
+                  {% if u.onchain_role_authorized or u.wallet_governance_state == 'revocation_pending' %}
+                    <button
+                      type="button"
+                      class="btn btn-outline-danger btn-sm"
+                      data-admin-gov-btn="1"
+                      data-prepare-url="{{ url_for('admin.admin_revoke_wallet', user_id=u.user_id) }}"
+                      data-confirm-url-template="{{ url_for('admin.admin_confirm_governance_tx', gov_uuid='__GOV_UUID__') }}"
+                    >
+                      Revoke (MetaMask)
+                    </button>
+                  {% endif %}
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="6" class="text-center text-muted py-4">No stakeholder wallets match this filter.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/wallet_web3.js') }}"></script>
+{% endblock %}

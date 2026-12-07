@@ -82,6 +82,8 @@ def get_user_by_id(user_id: int) -> dict | None:
     query = """
         SELECT user_id, full_name, email, phone, role,
                organization_name, license_number, wallet_address,
+               wallet_ownership_verified, wallet_governance_state,
+               onchain_role_name, onchain_role_authorized,
                is_active, approval_status, approved_by, approved_at,
                session_version, created_at, updated_at
         FROM users

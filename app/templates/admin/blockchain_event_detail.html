@@ -1,0 +1,149 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}Inspect Event {{ detail.btx.event_uuid[:8] }} — AURA TRACE{% endblock %}
+{% block admin_heading %}Event Anchoring Diagnostics &amp; Execution{% endblock %}
+{% block admin_subheading %}Canonical SHA-256 verification, dependency ordering, historical actor attribution, and transaction lifecycle control.{% endblock %}
+
+{% block admin_main %}
+{% set btx = detail.btx %}
+{% set ev = detail.evaluation %}
+
+<div class="mb-3 d-flex justify-content-between align-items-center">
+  <a href="{{ url_for('admin.blockchain_events_queue') }}" class="btn btn-aura-outline-dark btn-sm">&larr; Back to Event Queue</a>
+  <span class="aura-status {% if btx.tx_status == 'confirmed' %}aura-status-success{% elif btx.tx_status in ('blocked_prerequisites', 'reconciliation_required') %}aura-status-warning{% elif btx.tx_status == 'failed' %}aura-status-danger{% else %}aura-status-info{% endif %}">
+    {{ btx.tx_status }}
+  </span>
+</div>
+
+<div id="event-js-status" class="d-none" role="status" aria-live="polite"></div>
+
+<div class="aura-dash-panel p-4 mb-4">
+  <h2 class="h5 fw-bold mb-3">1. Canonical Integrity &amp; Actor Attribution</h2>
+  <div class="row g-3 small">
+    <div class="col-md-6">
+      <dl class="d-grid gap-2 mb-0">
+        <div><dt class="text-muted fw-normal">Event UUID</dt><dd class="mb-0"><code>{{ btx.event_uuid }}</code></dd></div>
+        <div><dt class="text-muted fw-normal">Batch / Product</dt><dd class="mb-0"><code>{{ btx.batch_code }}</code> ({{ btx.entity_type }} #{{ btx.entity_id }})</dd></div>
+        <div><dt class="text-muted fw-normal">Target Contract Function</dt><dd class="mb-0"><code>{{ ev.target_function }}</code></dd></div>
+        <div><dt class="text-muted fw-normal">Stored Canonical SHA-256</dt><dd class="mb-0"><code class="text-break">{{ btx.data_hash }}</code></dd></div>
+      </dl>
+    </div>
+    <div class="col-md-6">
+      <dl class="d-grid gap-2 mb-0">
+        <div>
+          <dt class="text-muted fw-normal">Pre-Submission Re-Hash &amp; Evidence Check</dt>
+          <dd class="mb-0">
+            {% if ev.integrity.ok %}
+              <span class="text-success fw-semibold">Verified Match</span> — {{ ev.integrity.reason }}
+            {% else %}
+              <span class="text-danger fw-semibold">MISMATCH BLOCKED</span> — {{ ev.integrity.reason }}
+            {% endif %}
+          </dd>
+        </div>
+        <div>
+          <dt class="text-muted fw-normal">Required Historical Signer</dt>
+          <dd class="mb-0">
+            {% if detail.signer %}
+              <strong>{{ detail.signer.full_name }}</strong> (<code>{{ detail.signer.role }}</code>)<br>
+              <code class="text-break">{{ detail.signer.wallet_address or 'No wallet linked' }}</code>
+            {% else %}
+              <span class="text-muted">Unknown signer</span>
+            {% endif %}
+          </dd>
+        </div>
+        {% if detail.onchain_verified %}
+        <div>
+          <dt class="text-muted fw-normal">Live On-Chain <code>verifyEventHash</code></dt>
+          <dd class="mb-0">
+            {% if detail.onchain_verified.matches %}
+              <span class="text-success fw-semibold">MATCHED ON-CHAIN</span>
+            {% else %}
+              <span class="text-warning">Not yet anchored or hash mismatch</span>
+            {% endif %}
+          </dd>
+        </div>
+        {% endif %}
+      </dl>
+    </div>
+  </div>
+</div>
+
+<!-- Prerequisites / Blockers -->
+<div class="aura-dash-panel p-4 mb-4">
+  <h2 class="h5 fw-bold mb-3">2. Prerequisite &amp; Dependency Gate</h2>
+  {% if ev.ready %}
+    <div class="alert alert-success small mb-0">
+      All integrity checks, prior batch custody/QA dependencies, and historical actor wallet authorizations are satisfied.
+    </div>
+  {% else %}
+    <div class="alert alert-warning small mb-0">
+      <strong>Anchoring Blocked ({{ ev.blockers|length }} issue{{ '' if ev.blockers|length == 1 else 's' }}):</strong>
+      <ul class="mb-0 mt-2">
+        {% for b in ev.blockers %}
+          <li><strong>{{ b.type }}:</strong> {{ b.message }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Execution & Reconciliation Controls -->
+<div class="aura-dash-panel p-4">
+  <h2 class="h5 fw-bold mb-3">3. Transaction Preparation, Confirmation &amp; Reconciliation</h2>
+  {% if btx.tx_status == 'confirmed' %}
+    <div class="small">
+      <strong>Confirmed On-Chain:</strong> Tx <code class="text-break">{{ btx.tx_hash }}</code> &bull;
+      Block <code>#{{ btx.block_number }}</code> &bull; Gas Used <code>{{ btx.gas_used }}</code>
+    </div>
+  {% else %}
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <form method="post" action="{{ url_for('admin.admin_prepare_event', event_uuid=btx.event_uuid) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-aura-outline-dark btn-sm">Simulate &amp; Prepare Payload</button>
+      </form>
+      <button
+        type="button"
+        class="btn btn-aura-primary btn-sm"
+        data-anchor-event-btn="1"
+        data-status-banner="event-js-status"
+        data-prepare-url="{{ url_for('admin.admin_prepare_event', event_uuid=btx.event_uuid) }}"
+        data-confirm-url="{{ url_for('admin.admin_confirm_event', event_uuid=btx.event_uuid) }}"
+      >
+        Prepare &amp; Sign via MetaMask
+      </button>
+      <form method="post" action="{{ url_for('admin.admin_reconcile_event', event_uuid=btx.event_uuid) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Reconcile Against Chain</button>
+      </form>
+    </div>
+
+    {% if btx.unsigned_payload_json %}
+      <div class="mb-3">
+        <strong class="small d-block mb-1">Prepared Unsigned Transaction Payload (Zero Private Keys):</strong>
+        <pre class="small bg-light border rounded p-2 mb-0 text-break" style="max-height: 220px; overflow: auto;">{{ btx.unsigned_payload_json }}</pre>
+      </div>
+    {% endif %}
+
+    {% if btx.tx_status in ('awaiting_signature', 'submitted', 'reconciliation_required') %}
+      <form method="post" action="{{ url_for('admin.admin_confirm_event', event_uuid=btx.event_uuid) }}" class="row g-2 align-items-end small">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-md-5">
+          <label class="form-label mb-1">Confirm Submitted Tx Hash</label>
+          <input type="text" name="tx_hash" class="form-control form-control-sm font-monospace" placeholder="0x...">
+        </div>
+        <div class="col-md-5">
+          <label class="form-label mb-1">Or Broadcast Pre-Signed Raw Tx Hex</label>
+          <input type="text" name="raw_tx_hex" class="form-control form-control-sm font-monospace" placeholder="0x...">
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-aura-primary btn-sm w-100">Confirm</button>
+        </div>
+      </form>
+    {% endif %}
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/wallet_web3.js') }}"></script>
+{% endblock %}

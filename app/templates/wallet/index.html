@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+
+{% block title %}Wallet Governance &amp; Ownership Verification — AURA TRACE{% endblock %}
+
+{% block content %}
+<section class="py-4">
+  <div class="container-xxl">
+    <div class="aura-dash-hero mb-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <span class="aura-eyebrow aura-eyebrow-hero mb-2">Web3 Identity &amp; Ownership Proof</span>
+          <h1>Ethereum Wallet Governance</h1>
+          <p class="small aura-text-ivory-soft mb-0">
+            Prove wallet ownership via EIP-191 <code>personal_sign</code>. AURA TRACE never requests or stores private keys.
+          </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('dashboard.index') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+            &larr; Back to Dashboard
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div id="wallet-js-status" class="d-none" role="status" aria-live="polite"></div>
+
+    <div class="row g-4">
+      <!-- Current Governance Status -->
+      <div class="col-lg-5">
+        <div class="aura-dash-panel p-4 mb-4">
+          <h2 class="h5 fw-bold mb-3 d-flex align-items-center gap-2">
+            <i data-lucide="wallet" width="18" height="18" class="text-success" aria-hidden="true"></i>
+            Current Wallet State
+          </h2>
+
+          <dl class="small d-grid gap-3 mb-4">
+            <div>
+              <dt class="text-muted fw-normal">Stakeholder Account</dt>
+              <dd class="mb-0 fw-semibold">{{ wallet_info.full_name }} (<code>{{ wallet_info.role }}</code>)</dd>
+            </div>
+            <div>
+              <dt class="text-muted fw-normal">Bound Wallet Address</dt>
+              <dd class="mb-0">
+                {% if wallet_info.wallet_address %}
+                  <code class="text-break">{{ wallet_info.wallet_address }}</code>
+                {% else %}
+                  <span class="text-muted">No wallet linked yet</span>
+                {% endif %}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-muted fw-normal">Governance Lifecycle State</dt>
+              <dd class="mb-0">
+                {% set st = wallet_info.wallet_governance_state %}
+                <span class="aura-status {% if st == 'role_authorized' %}aura-status-success{% elif st == 'ownership_verified' %}aura-status-info{% elif st in ('revocation_pending', 'revoked_or_mismatched') %}aura-status-danger{% else %}aura-status-warning{% endif %}">
+                  {{ wallet_info.wallet_state_label }}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt class="text-muted fw-normal">On-Chain Smart Contract Role</dt>
+              <dd class="mb-0">
+                {% if wallet_info.onchain_role_authorized %}
+                  <span class="text-success fw-semibold">Authorized ({{ wallet_info.onchain_role_name }})</span>
+                  {% if wallet_info.onchain_role_block_number %}
+                    <span class="d-block text-muted">Confirmed in block #{{ wallet_info.onchain_role_block_number }}</span>
+                  {% endif %}
+                {% else %}
+                  <span class="text-muted">Not authorized on AuraTraceRegistry</span>
+                {% endif %}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-muted fw-normal">Active Network / Contract Context</dt>
+              <dd class="mb-0">
+                Chain ID: <code>{{ deployment.get('chain_id', 'N/A') }}</code><br>
+                Contract: <code class="text-break">{{ deployment.get('contract_address') or 'Not deployed' }}</code>
+              </dd>
+            </div>
+          </dl>
+
+          <div class="d-flex flex-wrap gap-2">
+            <form method="post" action="{{ url_for('wallet.sync_own_wallet') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-aura-outline-dark btn-sm">Sync On-Chain Status</button>
+            </form>
+            {% if wallet_info.wallet_address %}
+              <form method="post" action="{{ url_for('wallet.unlink_wallet') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm">Unlink Wallet</button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="aura-dash-panel p-4">
+          <h2 class="h6 fw-bold mb-2">Security Boundaries</h2>
+          <ul class="small text-muted mb-0 ps-3 d-grid gap-1">
+            <li>Proving ownership signs an off-chain EIP-191 challenge nonce valid for 10 minutes.</li>
+            <li>Linking/verifying your wallet does <strong>not</strong> grant on-chain permissions automatically; an Administrator must explicitly run <code>registerAccount</code>.</li>
+            <li>Private keys remain exclusively inside your own wallet extension or signing tool.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Link & Verify Wallet -->
+      <div class="col-lg-7">
+        <div class="aura-dash-panel p-4 mb-4">
+          <h2 class="h5 fw-bold mb-3">1. Link &amp; Verify Wallet Ownership</h2>
+
+          <div class="p-3 rounded-3 bg-light border mb-3">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+              <div>
+                <strong class="small d-block">Browser Wallet (MetaMask / EIP-1193)</strong>
+                <span class="small text-muted">Connect, generate server nonce, and complete <code>personal_sign</code> automatically.</span>
+              </div>
+              <button
+                type="button"
+                id="btn-metamask-verify-wallet"
+                class="btn btn-aura-primary btn-sm text-nowrap"
+                data-challenge-url="{{ url_for('wallet.issue_challenge') }}"
+                data-verify-url="{{ url_for('wallet.verify_signature') }}"
+              >
+                Connect &amp; Verify via MetaMask
+              </button>
+            </div>
+          </div>
+
+          <form method="post" action="{{ url_for('wallet.issue_challenge') }}" class="mb-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="wallet_address_input" class="form-label small fw-semibold">
+              Ethereum Wallet Address (EIP-55 Checksum / Hex)
+            </label>
+            <div class="input-group">
+              <input
+                type="text"
+                class="form-control form-control-sm font-monospace"
+                id="wallet_address_input"
+                name="wallet_address"
+                value="{{ wallet_info.wallet_address or '' }}"
+                placeholder="0x..."
+                required
+              >
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm"
+                data-connect-wallet-target="wallet_address_input"
+                data-status-banner="wallet-js-status"
+              >
+                Fill Connected
+              </button>
+              <button type="submit" class="btn btn-aura-outline-dark btn-sm">Issue Challenge</button>
+            </div>
+          </form>
+
+          {% if wallet_info.pending_challenge %}
+            {% set ch = wallet_info.pending_challenge %}
+            <div class="border rounded-3 p-3 bg-light">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <strong class="small">Active One-Time Challenge (<code>{{ ch.challenge_uuid[:12] }}...</code>)</strong>
+                <span class="badge bg-warning text-dark">Expires {{ ch.expires_at }} UTC</span>
+              </div>
+              <pre id="pending-challenge-message" class="small bg-white border rounded p-2 mb-3 text-break" style="white-space: pre-wrap;">{{ ch.message_text }}</pre>
+
+              <div class="mb-3">
+                <button
+                  type="button"
+                  id="btn-sign-existing-challenge"
+                  class="btn btn-aura-primary btn-sm"
+                  data-expected-wallet="{{ ch.wallet_address }}"
+                  data-challenge-uuid="{{ ch.challenge_uuid }}"
+                  data-verify-url="{{ url_for('wallet.verify_signature') }}"
+                >
+                  Sign Pending Challenge with MetaMask
+                </button>
+              </div>
+
+              <form method="post" action="{{ url_for('wallet.verify_signature') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="challenge_uuid" value="{{ ch.challenge_uuid }}">
+                <label for="signature_hex_input" class="form-label small fw-semibold">Or Paste EIP-191 Signature Hex</label>
+                <div class="input-group">
+                  <input
+                    type="text"
+                    class="form-control form-control-sm font-monospace"
+                    id="signature_hex_input"
+                    name="signature_hex"
+                    placeholder="0x..."
+                    required
+                  >
+                  <button type="submit" class="btn btn-aura-outline-dark btn-sm">Verify Signature</button>
+                </div>
+              </form>
+            </div>
+          {% endif %}
+        </div>
+
+        <!-- Personal Operational Events Ready / Pending Anchor -->
+        <div class="aura-dash-panel p-4 mb-4">
+          <h2 class="h5 fw-bold mb-3">2. My Supply Chain Anchoring Queue</h2>
+          <div id="event-js-status" class="d-none" role="status" aria-live="polite"></div>
+          {% if personal_events['items'] %}
+            <div class="table-responsive">
+              <table class="table table-sm align-middle small mb-0">
+                <thead>
+                  <tr>
+                    <th>Batch / Product</th>
+                    <th>Event Type</th>
+                    <th>Status</th>
+                    <th>Tx Hash / Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for ev in personal_events['items'] %}
+                    <tr>
+                      <td><code>{{ ev.batch_code }}</code></td>
+                      <td><code>{{ ev.event_type }}</code></td>
+                      <td><span class="aura-status aura-status-info">{{ ev.tx_status }}</span></td>
+                      <td>
+                        {% if ev.tx_status == 'confirmed' and ev.tx_hash %}
+                          <code class="small">{{ ev.tx_hash[:14] }}...</code> (blk #{{ ev.block_number }})
+                        {% elif ev.tx_status in ('pending', 'awaiting_signature', 'blocked_prerequisites') %}
+                          <button
+                            type="button"
+                            class="btn btn-aura-primary btn-sm"
+                            data-anchor-event-btn="1"
+                            data-status-banner="event-js-status"
+                            data-prepare-url="{{ url_for('wallet.prepare_personal_event', event_uuid=ev.event_uuid) }}"
+                            data-confirm-url="{{ url_for('wallet.confirm_personal_event', event_uuid=ev.event_uuid) }}"
+                          >
+                            Sign &amp; Anchor via Wallet
+                          </button>
+                        {% else %}
+                          <span class="text-muted">{{ ev.tx_status }}</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="small text-muted mb-0">No events currently prepared specifically under your signer ID. Administrators can inspect and prepare queue events in the Web3 Governance Console.</p>
+          {% endif %}
+        </div>
+
+        <!-- Wallet Audit History -->
+        <div class="aura-dash-panel p-4">
+          <h2 class="h6 fw-bold mb-3">Wallet Governance History</h2>
+          {% if wallet_info.governance_history %}
+            <div class="table-responsive">
+              <table class="table table-sm small mb-0">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Action</th>
+                    <th>Wallet</th>
+                    <th>Status</th>
+                    <th>Tx / Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for h in wallet_info.governance_history %}
+                    <tr>
+                      <td>{{ h.created_at }}</td>
+                      <td><code>{{ h.action_type }}</code></td>
+                      <td><code>{{ h.wallet_address[:10] }}...{{ h.wallet_address[-4:] }}</code></td>
+                      <td>{{ h.tx_status }}</td>
+                      <td>
+                        {% if h.tx_hash %}<code>{{ h.tx_hash[:12] }}...</code>{% endif %}
+                        {% if h.error_message %}<span class="text-muted">{{ h.error_message }}</span>{% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="small text-muted mb-0">No wallet governance events recorded yet.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/wallet_web3.js') }}"></script>
+{% endblock %}

@@ -74,11 +74,18 @@
             </dd>
           </div>
           <div>
-            <dt class="text-muted fw-normal">Blockchain Wallet Link Status</dt>
+            <dt class="text-muted fw-normal">Blockchain Wallet Governance Status</dt>
             <dd class="mb-0">
               {% if target.wallet_linked %}
-                <span class="aura-status aura-status-info mb-1">Linked</span>
-                <code class="d-block text-break">{{ target.wallet_address }}</code>
+                <span class="aura-status {% if target.wallet_governance_state == 'role_authorized' %}aura-status-success{% elif target.wallet_ownership_verified %}aura-status-info{% else %}aura-status-warning{% endif %} mb-1">
+                  {{ target.wallet_governance_state or 'linked_unverified' }}
+                </span>
+                <code class="d-block text-break mb-1">{{ target.wallet_address }}</code>
+                <span class="text-muted d-block">
+                  Ownership Verified: {{ 'Yes' if target.wallet_ownership_verified else 'No' }} &bull;
+                  On-Chain Authorized: {{ 'Yes (' ~ (target.onchain_role_name or target.role) ~ ')' if target.onchain_role_authorized else 'No' }}
+                </span>
+                <a href="{{ url_for('admin.blockchain_wallets') }}" class="btn btn-link btn-sm p-0 mt-1">Open Wallet Governance &rarr;</a>
               {% else %}
                 <span class="text-muted">Unlinked — Web approval does not assign Ethereum keys or contract roles.</span>
               {% endif %}

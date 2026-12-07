@@ -75,6 +75,33 @@
                 Admin Audit Logs
               </span>
             </a>
+            <a
+              href="{{ url_for('admin.blockchain_overview') }}"
+              class="aura-admin-nav-link {% if admin_section == 'blockchain_overview' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="blocks" width="16" height="16" aria-hidden="true"></i>
+                Blockchain Overview
+              </span>
+            </a>
+            <a
+              href="{{ url_for('admin.blockchain_wallets') }}"
+              class="aura-admin-nav-link {% if admin_section == 'blockchain_wallets' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="wallet" width="16" height="16" aria-hidden="true"></i>
+                Wallet Governance
+              </span>
+            </a>
+            <a
+              href="{{ url_for('admin.blockchain_events_queue') }}"
+              class="aura-admin-nav-link {% if admin_section == 'blockchain_events' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="link-2" width="16" height="16" aria-hidden="true"></i>
+                Blockchain Events
+              </span>
+            </a>
             <a href="{{ url_for('main.system_status') }}" class="aura-admin-nav-link">
               <span class="d-inline-flex align-items-center gap-2">
                 <i data-lucide="activity" width="16" height="16" aria-hidden="true"></i>
