@@ -1,0 +1,210 @@
+{% extends "admin/layout.html" %}
+{% from "components/dashboard_macros.html" import kpi_card, integrity_status_pill, batch_status_pill, empty_table_state %}
+
+{% block title %}Integrity Centre — AURA TRACE{% endblock %}
+{% block admin_heading %}Administrator Integrity Centre{% endblock %}
+{% block admin_subheading %}Bounded live three-way SHA-256 verification across operational data, protected uploads, and AuraTraceRegistry proofs.{% endblock %}
+
+{% block admin_main %}
+{% set counts = centre.live_counts %}
+{% set dep = centre.deployment %}
+
+<!-- Active Deployment Identity Bar -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Active Blockchain Verification Context</h2>
+      <span class="small text-muted">
+        RPC: <code>{{ dep.rpc_url }}</code> &bull;
+        Last Audit Scan:
+        {% if centre.last_scan %}
+          <strong>{{ centre.last_scan.verified_at }}</strong> by {{ centre.last_scan.actor_name or 'Admin' }}
+        {% else %}
+          <span class="text-muted">No bounded scan logged yet</span>
+        {% endif %}
+      </span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      {% if dep.available and dep.contract_deployed %}
+        <span class="aura-status aura-status-success">RPC Live (Chain {{ dep.chain_id }}, Block #{{ dep.latest_block }})</span>
+      {% elif dep.available %}
+        <span class="aura-status aura-status-danger">Deployment Mismatch / Missing Bytecode</span>
+      {% else %}
+        <span class="aura-status aura-status-suspended">Blockchain Unavailable</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="p-3 small">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div>Contract: <code class="text-break">{{ dep.contract_address or 'Unset' }}</code></div>
+        {% if dep.deployment_block_hash %}
+          <div class="text-muted">Deployment Block: <code class="text-break">{{ dep.deployment_block_hash[:20] }}...</code> &bull; Bytecode SHA-256: <code>{{ (dep.runtime_bytecode_hash or '')[:16] }}...</code></div>
+        {% endif %}
+      </div>
+      <form method="post" action="{{ url_for('admin.admin_integrity_scan') }}" class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="scan_limit" class="visually-hidden">Scan limit</label>
+        <select id="scan_limit" name="limit" class="form-select form-select-sm" style="width: auto;">
+          <option value="25">Scan Latest 25</option>
+          <option value="50" selected>Scan Latest 50</option>
+          <option value="100">Scan Max 100</option>
+        </select>
+        <button type="submit" class="btn btn-aura-primary btn-sm">
+          Run Bounded Integrity Scan
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Integrity KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    {{ kpi_card('scan-line', 'Events Inspected', counts.scanned, 'Total in DB: ' ~ counts.total_events) }}
+  </div>
+  <div class="col-6 col-md-3">
+    {{ kpi_card('shield-check', 'Verified Matches', counts.verified_match, 'Three-way + receipt OK') }}
+  </div>
+  <div class="col-6 col-md-3">
+    {{ kpi_card('shield-alert', 'Mismatches / Evidence', counts.integrity_mismatch + counts.evidence_missing, 'Hash: ' ~ counts.integrity_mismatch ~ ' • Ev: ' ~ counts.evidence_missing) }}
+  </div>
+  <div class="col-6 col-md-3">
+    {{ kpi_card('package-check', 'Verified Products', counts.verified_products ~ ' / ' ~ counts.total_products, 'Pending: ' ~ counts.pending_anchor ~ ' • Unavail: ' ~ counts.unavailable) }}
+  </div>
+</div>
+
+<!-- Product Lineage Summary -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Finished Product Complete Lineage Proofs</h2>
+      <span class="small text-muted">Full multi-ingredient verification deduplicating shared herb batch histories.</span>
+    </div>
+    <a href="{{ url_for('admin.integrity_events') }}" class="btn btn-aura-outline-dark btn-sm">
+      Browse All Events ({{ counts.total_events }})
+    </a>
+  </div>
+  {% if centre.products %}
+  <div class="table-responsive">
+    <table class="table aura-table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th scope="col">Product Code</th>
+          <th scope="col">Product Name</th>
+          <th scope="col">Ingredients</th>
+          <th scope="col">Lineage Status</th>
+          <th scope="col">Anchor Tx</th>
+          <th scope="col">Inspect</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for pv in centre.products %}
+        <tr>
+          <td><code>{{ pv.product_code }}</code></td>
+          <td><strong>{{ pv.product.product_name }}</strong></td>
+          <td>{{ pv.ingredient_count }} batch(es)</td>
+          <td>{{ integrity_status_pill(pv.status, status_meta) }}</td>
+          <td>
+            {% if pv.product_event and pv.product_event.tx_hash %}
+              <code>{{ pv.product_event.tx_hash[:12] }}... (#{{ pv.product_event.block_number }})</code>
+            {% else %}
+              <span class="text-muted">Not anchored</span>
+            {% endif %}
+          </td>
+          <td>
+            <a href="{{ url_for('admin.integrity_product_detail', product_code=pv.product_code) }}" class="btn btn-aura-outline-dark btn-sm">
+              Lineage Proof
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_table_state('package', 'No Manufactured Products Yet', 'Finished product lineage proofs appear after Day 14 formulations are created.') }}
+  {% endif %}
+</div>
+
+<!-- Herb Batches Quick Lineage Audit -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Herb Batch Lineage &amp; Inventory Verification</h2>
+      <span class="small text-muted">Inspect complete batch histories (QA-passed or QA-failed) and MySQL inventory consistency.</span>
+    </div>
+  </div>
+  {% if centre.batches %}
+  <div class="table-responsive">
+    <table class="table aura-table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th scope="col">Batch Code</th>
+          <th scope="col">Batch Status</th>
+          <th scope="col">Remaining Stock</th>
+          <th scope="col">Inspect Full Lineage</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in centre.batches %}
+        <tr>
+          <td><code>{{ b.batch_code }}</code></td>
+          <td>{{ batch_status_pill(b.batch_status) }}</td>
+          <td>{{ b.remaining_quantity }} {{ b.unit }}</td>
+          <td>
+            <a href="{{ url_for('admin.integrity_batch_detail', batch_code=b.batch_code) }}" class="btn btn-aura-outline-dark btn-sm">
+              Verify Batch Lineage
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_table_state('sprout', 'No Herb Batches', 'No batches available for verification.') }}
+  {% endif %}
+</div>
+
+<!-- Recent Bounded Scan Audit Trail -->
+<div class="aura-dash-panel">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Recent Verification Scan Audit History</h2>
+      <span class="small text-muted">Read-only verification snapshots recorded in <code>integrity_verifications</code>.</span>
+    </div>
+  </div>
+  {% if centre.recent_scans %}
+  <div class="table-responsive">
+    <table class="table aura-table align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th scope="col">Timestamp (UTC)</th>
+          <th scope="col">Actor</th>
+          <th scope="col">Result</th>
+          <th scope="col">Scanned / Verified / Issues</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sc in centre.recent_scans %}
+        <tr>
+          <td class="text-nowrap">{{ sc.verified_at }}</td>
+          <td>{{ sc.actor_name or 'System' }}</td>
+          <td>{{ integrity_status_pill(sc.overall_status, status_meta) }}</td>
+          <td>
+            {{ sc.scanned_count }} scanned &bull;
+            <span class="text-success">{{ sc.verified_count }} verified</span> &bull;
+            <span class="text-danger">{{ sc.mismatch_count + sc.evidence_issue_count }} issues</span> &bull;
+            <span class="text-muted">{{ sc.pending_count }} pending / {{ sc.unavailable_count }} unavail</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_table_state('clipboard-check', 'No Integrity Scans Logged', 'Click Run Bounded Integrity Scan above to persist an auditable verification snapshot.') }}
+  {% endif %}
+</div>
+{% endblock %}

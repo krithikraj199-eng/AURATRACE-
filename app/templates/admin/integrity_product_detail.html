@@ -1,0 +1,16 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}Product Lineage {{ report.product_code }} — AURA TRACE{% endblock %}
+{% block admin_heading %}Product Lineage {{ report.product_code }}{% endblock %}
+{% block admin_subheading %}Multi-ingredient end-to-end verification against MySQL ledger and AuraTraceRegistry.sol.{% endblock %}
+
+{% block admin_main %}
+<div class="mb-3">
+  <a href="{{ url_for('admin.integrity_overview') }}" class="btn btn-aura-outline-dark btn-sm">
+    &larr; Back to Integrity Centre
+  </a>
+</div>
+
+{% set is_admin_view = true %}
+{% include "components/_integrity_product_panel.html" %}
+{% endblock %}

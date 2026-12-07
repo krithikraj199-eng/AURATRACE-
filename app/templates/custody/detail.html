@@ -15,9 +15,16 @@
   <a href="{{ url_for('custody.transfers_list') }}" class="btn btn-aura-outline-dark btn-sm">
     &larr; Back to Custody Transfers
   </a>
-  {% if detail.is_admin_readonly %}
-    <span class="aura-status aura-status-info">Read-Only Oversight View</span>
-  {% endif %}
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    {% if t.event_uuid %}
+      <a href="{{ url_for('integrity.verify_transfer_view', transfer_id=t.transfer_id) }}" class="btn btn-aura-primary btn-sm">
+        Verify Transfer Integrity
+      </a>
+    {% endif %}
+    {% if detail.is_admin_readonly %}
+      <span class="aura-status aura-status-info">Read-Only Oversight View</span>
+    {% endif %}
+  </div>
 </div>
 
 <!-- Transfer Status & Parties Summary -->

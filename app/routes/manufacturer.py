@@ -20,6 +20,7 @@ from flask import (
 
 from app.auth.decorators import role_required
 from app.services.custody_service import STAGE_LABELS
+from app.services.integrity_service import INTEGRITY_STATUS_META, verify_product_integrity
 from app.services.manufacturing_service import (
     ALLOWED_FORMULATION_TYPES,
     ALLOWED_OUTPUT_UNITS,
@@ -240,9 +241,12 @@ def product_detail(product_code: str):
     if status_code in (403, 404) or detail is None:
         abort(status_code)
 
+    integrity_report = verify_product_integrity(product_code)
     return render_template(
         "manufacturer/detail.html",
         detail=detail,
+        integrity_report=integrity_report,
+        status_meta=INTEGRITY_STATUS_META,
         stage_labels=STAGE_LABELS,
         mfg_section="products",
         dashboard_home_url=_dashboard_home_url(),

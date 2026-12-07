@@ -20,6 +20,7 @@ MIGRATION_006_PATH = BASE_DIR / "database" / "migrations" / "006_processing_gove
 MIGRATION_007_PATH = BASE_DIR / "database" / "migrations" / "007_quality_inspection_governance.sql"
 MIGRATION_008_PATH = BASE_DIR / "database" / "migrations" / "008_manufacturing_governance.sql"
 MIGRATION_009_PATH = BASE_DIR / "database" / "migrations" / "009_blockchain_integration.sql"
+MIGRATION_010_PATH = BASE_DIR / "database" / "migrations" / "010_integrity_verification.sql"
 
 
 class DatabaseError(Exception):
@@ -305,6 +306,41 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                     upper_mig = mig_stmt.upper()
                     if "DROP DATABASE" in upper_mig or "DROP TABLE" in upper_mig or "TRUNCATE " in upper_mig:
                         raise DatabaseError("Refusing destructive SQL statement in migration 009.")
+                    cursor.execute(mig_stmt)
+
+        # Apply versioned Migration 010 safely if `integrity_verifications` or `wallet_challenges.deployment_block_hash` missing
+        if sql_file_path is None and MIGRATION_010_PATH.exists():
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = 'auratrace'
+                  AND TABLE_NAME = 'wallet_challenges'
+                  AND COLUMN_NAME = 'deployment_block_hash'
+                """
+            )
+            has_chal_dep = cursor.fetchone()[0] > 0
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = 'auratrace'
+                  AND TABLE_NAME = 'integrity_verifications'
+                """
+            )
+            has_iv_table = cursor.fetchone()[0] > 0
+            if not (has_chal_dep and has_iv_table):
+                for mig_stmt in _split_sql_statements(
+                    MIGRATION_010_PATH.read_text(encoding="utf-8")
+                ):
+                    upper_mig = mig_stmt.upper()
+                    if "DROP DATABASE" in upper_mig or "DROP TABLE" in upper_mig or "TRUNCATE " in upper_mig:
+                        raise DatabaseError("Refusing destructive SQL statement in migration 010.")
+                    stmt_up = upper_mig.strip()
+                    if stmt_up.startswith("ALTER TABLE") and has_chal_dep:
+                        continue
+                    if stmt_up.startswith("CREATE TABLE") and has_iv_table:
+                        continue
                     cursor.execute(mig_stmt)
 
         cursor.execute("SHOW TABLES")

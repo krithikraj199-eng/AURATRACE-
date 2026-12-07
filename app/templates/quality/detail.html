@@ -12,9 +12,16 @@
   <a href="{{ url_for('quality.reports_list') }}" class="btn btn-aura-outline-dark btn-sm">
     &larr; Back to Quality Reports
   </a>
-  {% if detail.is_admin_readonly %}
-    <span class="aura-status aura-status-info">Read-Only Administrator Oversight</span>
-  {% endif %}
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    {% if r.event_uuid %}
+      <a href="{{ url_for('integrity.verify_quality_view', report_id=r.report_id) }}" class="btn btn-aura-primary btn-sm">
+        Verify Report Integrity
+      </a>
+    {% endif %}
+    {% if detail.is_admin_readonly %}
+      <span class="aura-status aura-status-info">Read-Only Administrator Oversight</span>
+    {% endif %}
+  </div>
 </div>
 
 <!-- QA Summary Card -->

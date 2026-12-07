@@ -12,9 +12,16 @@
   <a href="{{ url_for('processor.processing_history') }}" class="btn btn-aura-outline-dark btn-sm">
     &larr; Back to Processing History
   </a>
-  {% if detail.is_admin_readonly %}
-    <span class="aura-status aura-status-info">Read-Only Administrator Oversight</span>
-  {% endif %}
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    {% if r.event_uuid %}
+      <a href="{{ url_for('integrity.verify_processing_view', record_id=r.processing_id) }}" class="btn btn-aura-primary btn-sm">
+        Verify Processing Integrity
+      </a>
+    {% endif %}
+    {% if detail.is_admin_readonly %}
+      <span class="aura-status aura-status-info">Read-Only Administrator Oversight</span>
+    {% endif %}
+  </div>
 </div>
 
 <!-- Processing Record Summary -->

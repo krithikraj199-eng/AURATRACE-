@@ -18,6 +18,9 @@
     &larr; Back to My Herb Batches
   </a>
   <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('integrity.verify_batch_view', batch_code=b.batch_code) }}" class="btn btn-aura-outline-dark btn-sm">
+      Verify Batch Integrity
+    </a>
     {% if detail.can_initiate_transfer %}
       <a href="{{ url_for('custody.new_transfer', batch_code=b.batch_code) }}" class="btn btn-aura-outline-dark btn-sm">
         Initiate Custody Transfer

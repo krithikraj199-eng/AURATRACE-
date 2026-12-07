@@ -32,6 +32,14 @@ from app.services.blockchain_service import (
     scan_confirmed_transactions_against_chain,
     submit_or_confirm_blockchain_event,
 )
+from app.services.integrity_service import (
+    INTEGRITY_STATUS_META,
+    get_integrity_centre_overview,
+    run_admin_integrity_scan,
+    verify_herb_batch_integrity,
+    verify_operational_event_integrity,
+    verify_product_integrity,
+)
 from app.services.wallet_service import (
     WALLET_STATE_LABELS,
     WalletGovernanceError,
@@ -599,3 +607,142 @@ def admin_client_error_event(event_uuid: str):
     except BlockchainIntegrationError as err:
         return jsonify({"ok": False, "error": err.message}), err.status_code
     return jsonify({"ok": True, "result": res}), 200
+
+
+# ---------------------------------------------------------------------------
+# Day 17: Administrator Integrity Centre
+# ---------------------------------------------------------------------------
+
+
+@admin_bp.route("/integrity", methods=["GET"])
+@admin_required
+def integrity_overview():
+    """Display Administrator Data Integrity Centre KPIs, product proofs, and scan controls."""
+    search = request.args.get("search", "").strip()
+    event_type = request.args.get("event_type", "").strip()
+    tx_status = request.args.get("tx_status", "").strip()
+    page = _safe_int(request.args.get("page"), 1)
+    centre = get_integrity_centre_overview(
+        search=search,
+        event_type=event_type,
+        tx_status=tx_status,
+        page=page,
+        per_page=25,
+    )
+    return render_template(
+        "admin/integrity_overview.html",
+        centre=centre,
+        status_meta=INTEGRITY_STATUS_META,
+        event_types=sorted(EVENT_FUNCTION_MAP.keys()),
+        tx_statuses=VALID_TX_STATUSES,
+        pending_count=_pending_badge_count(),
+        admin_section="integrity",
+    )
+
+
+@admin_bp.route("/integrity/events", methods=["GET"])
+@admin_required
+def integrity_events():
+    """Search, filter, and inspect bounded live integrity verification across operational events."""
+    search = request.args.get("search", "").strip()
+    event_type = request.args.get("event_type", "").strip()
+    tx_status = request.args.get("tx_status", "").strip()
+    page = _safe_int(request.args.get("page"), 1)
+    centre = get_integrity_centre_overview(
+        search=search,
+        event_type=event_type,
+        tx_status=tx_status,
+        page=page,
+        per_page=25,
+    )
+    return render_template(
+        "admin/integrity_events.html",
+        centre=centre,
+        status_meta=INTEGRITY_STATUS_META,
+        event_types=sorted(EVENT_FUNCTION_MAP.keys()),
+        tx_statuses=VALID_TX_STATUSES,
+        pending_count=_pending_badge_count(),
+        admin_section="integrity",
+    )
+
+
+@admin_bp.route("/integrity/events/<event_uuid>", methods=["GET"])
+@admin_required
+def integrity_event_detail(event_uuid: str):
+    """Display detailed three-way hash comparison, evidence check, and on-chain proof for one event."""
+    report = verify_operational_event_integrity(event_uuid)
+    if report["status"] == "verification_error" and "not found" in (report.get("explanation") or "").lower():
+        abort(404)
+    return render_template(
+        "admin/integrity_event_detail.html",
+        report=report,
+        status_meta=INTEGRITY_STATUS_META,
+        pending_count=_pending_badge_count(),
+        admin_section="integrity",
+    )
+
+
+@admin_bp.route("/integrity/batches/<batch_code>", methods=["GET"])
+@admin_required
+def integrity_batch_detail(batch_code: str):
+    """Display complete herb batch chronological lineage, inventory consistency, and QA separation."""
+    report = verify_herb_batch_integrity(batch_code)
+    if not report.get("found"):
+        abort(404)
+    return render_template(
+        "admin/integrity_batch_detail.html",
+        report=report,
+        status_meta=INTEGRITY_STATUS_META,
+        pending_count=_pending_badge_count(),
+        admin_section="integrity",
+    )
+
+
+@admin_bp.route("/integrity/products/<product_code>", methods=["GET"])
+@admin_required
+def integrity_product_detail(product_code: str):
+    """Display multi-ingredient finished product lineage integrity and independent on-chain proofs."""
+    report = verify_product_integrity(product_code)
+    if not report.get("found"):
+        abort(404)
+    return render_template(
+        "admin/integrity_product_detail.html",
+        report=report,
+        status_meta=INTEGRITY_STATUS_META,
+        pending_count=_pending_badge_count(),
+        admin_section="integrity",
+    )
+
+
+@admin_bp.route("/integrity/scan", methods=["POST"])
+@admin_required
+def admin_integrity_scan():
+    """Execute bounded CSRF-protected administrative integrity verification scan."""
+    payload = request.get_json(silent=True) or request.form
+    limit = _safe_int(str(payload.get("limit") or "50"), 50)
+    limit = min(limit, 100)
+    search = (payload.get("search") or "").strip()
+    event_type = (payload.get("event_type") or "").strip()
+    tx_status = (payload.get("tx_status") or "").strip()
+
+    scan = run_admin_integrity_scan(
+        actor_user_id=int(g.current_user["user_id"]),
+        limit=limit,
+        event_type=event_type,
+        tx_status=tx_status,
+        search=search,
+        ip_address=_client_ip(),
+    )
+
+    if _wants_json():
+        return jsonify({"ok": True, "scan": scan}), 200
+
+    c = scan["counts"]
+    flash(
+        f"Integrity scan #{scan['verification_uuid'][:8]} completed ({scan['verified_at']}): "
+        f"scanned {c['scanned']} event(s) — {c['verified_match']} verified, "
+        f"{c['integrity_mismatch']} mismatch(es), {c['evidence_issue']} evidence issue(s), "
+        f"{c['pending_anchor']} pending, {c['unavailable']} unavailable.",
+        "success" if scan["overall_status"] == "verified_match" else "warning",
+    )
+    return redirect(url_for("admin.integrity_overview", search=search, event_type=event_type, tx_status=tx_status))

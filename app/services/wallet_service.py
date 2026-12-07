@@ -14,11 +14,13 @@ from web3 import Web3
 from app.blockchain import (
     ROLE_ENUM_MAP,
     BlockchainError,
+    compute_runtime_bytecode_hash,
     decode_registry_receipt,
     get_onchain_account_role,
     get_onchain_admin,
     get_registry_contract,
     get_web3_client,
+    load_deployment_metadata,
     simulate_and_build_contract_tx,
     validate_and_checksum_address,
     verify_contract_bytecode,
@@ -78,7 +80,8 @@ def _audit_tx(
     return int(cursor.lastrowid)
 
 
-def _resolve_active_chain_context() -> tuple[int, str]:
+def _resolve_active_chain_context() -> tuple[int, str, str | None, str]:
+    """Return active (chain_id, contract_address, deployment_block_hash, runtime_bytecode_hash)."""
     contract_addr_raw = (current_app.config.get("CONTRACT_ADDRESS") or "").strip()
     contract_addr = validate_and_checksum_address(contract_addr_raw)
     w3 = get_web3_client()
@@ -90,7 +93,27 @@ def _resolve_active_chain_context() -> tuple[int, str]:
             "No contract bytecode found at CONTRACT_ADDRESS. Deploy AuraTraceRegistry before wallet binding.",
             503,
         )
-    return int(w3.eth.chain_id), contract_addr
+    runtime_hash, _ = compute_runtime_bytecode_hash(w3, contract_addr)
+    deploy_block_hash: str | None = None
+    meta = load_deployment_metadata()
+    if meta and str(meta.get("contractAddress", "")).lower() == contract_addr.lower():
+        cand_tx = meta.get("deploymentTxHash")
+        if cand_tx:
+            try:
+                rcpt = w3.eth.get_transaction_receipt(cand_tx)
+                if rcpt and str(rcpt.get("contractAddress", "")).lower() == contract_addr.lower():
+                    bhash = rcpt["blockHash"].hex()
+                    deploy_block_hash = bhash if bhash.startswith("0x") else "0x" + bhash
+            except Exception:
+                deploy_block_hash = None
+    if deploy_block_hash is None:
+        try:
+            genesis = w3.eth.get_block(0)
+            ghash = genesis["hash"].hex()
+            deploy_block_hash = ghash if ghash.startswith("0x") else "0x" + ghash
+        except Exception:
+            deploy_block_hash = None
+    return int(w3.eth.chain_id), contract_addr, deploy_block_hash, runtime_hash
 
 
 def build_eip191_challenge_message(
@@ -101,25 +124,34 @@ def build_eip191_challenge_message(
     wallet_address: str,
     chain_id: int,
     contract_address: str,
+    deployment_block_hash: str | None = None,
+    runtime_bytecode_hash: str | None = None,
     challenge_uuid: str,
     nonce: str,
     expires_at: datetime,
 ) -> str:
-    """Construct human-readable EIP-191 personal_sign challenge bound to user, wallet, chain, and contract."""
-    return (
-        "AURA TRACE Wallet Ownership Verification\n"
-        f"User ID: {int(user_id)}\n"
-        f"Email: {email.strip().lower()}\n"
-        f"Role: {role.strip()}\n"
-        f"Wallet: {wallet_address}\n"
-        f"Chain ID: {int(chain_id)}\n"
-        f"Contract: {contract_address}\n"
-        f"Challenge UUID: {challenge_uuid}\n"
-        f"Nonce: {nonce}\n"
-        f"Expires UTC: {_format_utc_z(expires_at)}\n"
+    """Construct human-readable EIP-191 personal_sign challenge bound to user, wallet, and active deployment."""
+    lines = [
+        "AURA TRACE Wallet Ownership Verification",
+        f"User ID: {int(user_id)}",
+        f"Email: {email.strip().lower()}",
+        f"Role: {role.strip()}",
+        f"Wallet: {wallet_address}",
+        f"Chain ID: {int(chain_id)}",
+        f"Contract: {contract_address}",
+    ]
+    if deployment_block_hash:
+        lines.append(f"Deployment Block: {deployment_block_hash}")
+    if runtime_bytecode_hash:
+        lines.append(f"Runtime Bytecode SHA-256: {runtime_bytecode_hash}")
+    lines.extend([
+        f"Challenge UUID: {challenge_uuid}",
+        f"Nonce: {nonce}",
+        f"Expires UTC: {_format_utc_z(expires_at)}",
         "Statement: Sign this one-time message to prove control of your Ethereum wallet for AURA TRACE. "
-        "Signing never transmits or stores a private key and does not automatically grant smart-contract roles."
-    )
+        "Signing never transmits or stores a private key and does not automatically grant smart-contract roles.",
+    ])
+    return "\n".join(lines)
 
 
 def get_user_wallet_status(user_id: int) -> dict[str, Any] | None:
@@ -184,7 +216,7 @@ def create_wallet_challenge(
     except BlockchainError as exc:
         raise WalletGovernanceError(exc.message, exc.status_code) from exc
 
-    chain_id, contract_addr = _resolve_active_chain_context()
+    chain_id, contract_addr, deploy_block_hash, runtime_hash = _resolve_active_chain_context()
     now = _utc_now()
     expires_at = now + timedelta(minutes=CHALLENGE_TTL_MINUTES)
     challenge_uuid = str(uuid.uuid4())
@@ -242,6 +274,8 @@ def create_wallet_challenge(
             wallet_address=checksum_wallet,
             chain_id=chain_id,
             contract_address=contract_addr,
+            deployment_block_hash=deploy_block_hash,
+            runtime_bytecode_hash=runtime_hash,
             challenge_uuid=challenge_uuid,
             nonce=nonce,
             expires_at=expires_at,
@@ -252,9 +286,10 @@ def create_wallet_challenge(
             """
             INSERT INTO wallet_challenges (
                 challenge_uuid, user_id, wallet_address, nonce, chain_id,
-                contract_address, message_text, message_sha256, status, expires_at, request_ip
+                contract_address, deployment_block_hash, runtime_bytecode_hash,
+                message_text, message_sha256, status, expires_at, request_ip
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s, %s)
             """,
             (
                 challenge_uuid,
@@ -263,6 +298,8 @@ def create_wallet_challenge(
                 nonce,
                 chain_id,
                 contract_addr,
+                deploy_block_hash,
+                runtime_hash,
                 message_text,
                 message_sha256,
                 expires_at,
@@ -320,6 +357,8 @@ def create_wallet_challenge(
         "wallet_address": checksum_wallet,
         "chain_id": chain_id,
         "contract_address": contract_addr,
+        "deployment_block_hash": deploy_block_hash,
+        "runtime_bytecode_hash": runtime_hash,
         "nonce": nonce,
         "expires_at": _format_utc_z(expires_at),
         "message_text": message_text,
@@ -344,7 +383,8 @@ def verify_wallet_challenge(
         cursor.execute(
             """
             SELECT challenge_id, challenge_uuid, user_id, wallet_address, nonce,
-                   chain_id, contract_address, message_text, status, expires_at
+                   chain_id, contract_address, deployment_block_hash, runtime_bytecode_hash,
+                   message_text, status, expires_at
             FROM wallet_challenges
             WHERE challenge_uuid = %s
             FOR UPDATE
@@ -383,17 +423,28 @@ def verify_wallet_challenge(
             raise WalletGovernanceError("Only approved, active accounts can complete wallet verification.", 403)
 
         expected_wallet = validate_and_checksum_address(challenge["wallet_address"])
-        active_chain_id, active_contract_addr = _resolve_active_chain_context()
+        active_chain_id, active_contract_addr, active_dep_bhash, active_bytecode = _resolve_active_chain_context()
+        block_mismatch = (
+            bool(challenge.get("deployment_block_hash"))
+            and bool(active_dep_bhash)
+            and str(challenge["deployment_block_hash"]).lower() != str(active_dep_bhash).lower()
+        )
+        code_mismatch = (
+            bool(challenge.get("runtime_bytecode_hash"))
+            and str(challenge["runtime_bytecode_hash"]).lower() != str(active_bytecode).lower()
+        )
         if (
             int(challenge["chain_id"]) != int(active_chain_id)
             or str(challenge["contract_address"]).lower() != active_contract_addr.lower()
+            or block_mismatch
+            or code_mismatch
         ):
             cursor.execute(
                 "UPDATE wallet_challenges SET status = 'cancelled' WHERE challenge_id = %s",
                 (challenge["challenge_id"],),
             )
             raise WalletGovernanceError(
-                "Active blockchain deployment or chain ID changed since this challenge was issued. Request a new challenge.",
+                "Active blockchain deployment identity (chain ID, contract, block, or bytecode) changed since this challenge was issued. Request a new challenge.",
                 409,
             )
 

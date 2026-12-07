@@ -1,0 +1,16 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}Batch Integrity {{ report.batch_code }} — AURA TRACE{% endblock %}
+{% block admin_heading %}Batch Integrity {{ report.batch_code }}{% endblock %}
+{% block admin_subheading %}Complete chronological supply chain proof, supporting evidence, and inventory consistency.{% endblock %}
+
+{% block admin_main %}
+<div class="mb-3">
+  <a href="{{ url_for('admin.integrity_overview') }}" class="btn btn-aura-outline-dark btn-sm">
+    &larr; Back to Integrity Centre
+  </a>
+</div>
+
+{% set is_admin_view = true %}
+{% include "components/_integrity_batch_panel.html" %}
+{% endblock %}

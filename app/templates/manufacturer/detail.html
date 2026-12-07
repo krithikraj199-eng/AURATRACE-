@@ -1,5 +1,5 @@
 {% extends "manufacturer/layout.html" %}
-{% from "components/dashboard_macros.html" import batch_status_pill, tx_status_pill %}
+{% from "components/dashboard_macros.html" import batch_status_pill, integrity_status_pill, tx_status_pill %}
 
 {% block title %}{{ detail.product.product_code }} — AURA TRACE{% endblock %}
 {% block mfg_heading %}Product {{ detail.product.product_code }}{% endblock %}
@@ -12,9 +12,14 @@
   <a href="{{ url_for('manufacturer.products_list') }}" class="btn btn-aura-outline-dark btn-sm">
     &larr; Back to Manufactured Products
   </a>
-  {% if detail.is_admin_readonly %}
-    <span class="aura-status aura-status-info">Read-Only Administrator Oversight</span>
-  {% endif %}
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <a href="{{ url_for('integrity.verify_product_view', product_code=p.product_code) }}" class="btn btn-aura-primary btn-sm">
+      Verify Product Lineage
+    </a>
+    {% if detail.is_admin_readonly %}
+      <span class="aura-status aura-status-info">Read-Only Administrator Oversight</span>
+    {% endif %}
+  </div>
 </div>
 
 <!-- Product Profile -->
@@ -26,7 +31,7 @@
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
       {{ batch_status_pill(p.product_status) }}
-      {{ tx_status_pill(p.blockchain_status) }}
+      {{ integrity_status_pill(integrity_report.status, status_meta) if integrity_report else tx_status_pill(p.blockchain_status) }}
       <span class="aura-status aura-status-suspended">{{ p.qr_token if p.qr_token else 'QR Pending (Day 19)' }}</span>
     </div>
   </div>
@@ -145,13 +150,15 @@
   <div class="col-lg-7">
     <div class="aura-dash-panel h-100">
       <div class="aura-dash-panel-header">
-        <h2 class="h6 fw-bold mb-0">Canonical Product SHA-256 Fingerprint</h2>
-        {{ tx_status_pill(p.blockchain_status) }}
+        <h2 class="h6 fw-bold mb-0">Canonical Product SHA-256 &amp; On-Chain Verification</h2>
+        {{ integrity_status_pill(integrity_report.status, status_meta) if integrity_report else tx_status_pill(p.blockchain_status) }}
       </div>
       <div class="p-4 small">
-        <div class="alert alert-light border mb-3">
-          <strong>Status Distinction:</strong> Product record &amp; deductions are committed in MySQL 8.4. Blockchain event remains <code>pending</code> until manufacturer wallet submission in Days 15&ndash;16.
+        {% if integrity_report %}
+        <div class="alert alert-{{ integrity_report.status_meta.badge if integrity_report.status_meta.badge in ('success','danger','warning') else 'secondary' }} mb-3">
+          <strong>{{ integrity_report.status_meta.label }}:</strong> {{ integrity_report.explanation }}
         </div>
+        {% endif %}
         {% if p.record_hash %}
         <dl class="d-grid gap-2 mb-0">
           <div>
@@ -162,8 +169,14 @@
             <dt class="text-muted fw-normal">Canonical SHA-256 Digest</dt>
             <dd class="mb-0"><code class="text-break">{{ p.record_hash }}</code></dd>
           </div>
+          {% if integrity_report and integrity_report.product_event and integrity_report.product_event.tx_hash %}
           <div>
-            <dt class="text-muted fw-normal">Local Integrity Verification</dt>
+            <dt class="text-muted fw-normal">Confirmed On-Chain Anchor</dt>
+            <dd class="mb-0"><code class="text-break">{{ integrity_report.product_event.tx_hash }}</code> (Block #{{ integrity_report.product_event.block_number }})</dd>
+          </div>
+          {% endif %}
+          <div>
+            <dt class="text-muted fw-normal">Local &amp; Evidence Integrity</dt>
             <dd class="mb-0">
               {% if detail.hash_verified %}
                 <span class="aura-status aura-status-success">Verified Match (v{{ p.hash_schema_version }})</span>
@@ -215,13 +228,32 @@
   </div>
   <div class="p-4 d-grid gap-4">
     {% for ing in detail.ingredients %}
+    {% set ing_iv = (integrity_report.ingredients|selectattr('batch_code', 'equalto', ing.batch_code)|list|first) if integrity_report else none %}
     <div class="border rounded-4 p-3 bg-light bg-opacity-50">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
           <strong class="small">{{ ing.herb_name }} (<em>{{ ing.botanical_name }}</em>) &mdash; <code>{{ ing.batch_code }}</code></strong>
         </div>
-        <span class="aura-status aura-status-success">Allocated {{ ing.quantity_used }} {{ ing.unit }} ({{ ing.percentage_share }}%)</span>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          {% if ing_iv %}
+            {{ integrity_status_pill(ing_iv.status, status_meta) }}
+          {% endif %}
+          <span class="aura-status aura-status-success">Allocated {{ ing.quantity_used }} {{ ing.unit }} ({{ ing.percentage_share }}%)</span>
+        </div>
       </div>
+
+      {% if ing_iv and ing_iv.batch_verification %}
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        {% for st in ing_iv.batch_verification.stages %}
+          <span class="badge text-bg-{{ st.status_meta.badge if st.status_meta.badge in ('success','danger','warning') else 'secondary' }}">
+            {{ st.stage }}: {{ st.status_meta.label }}
+          </span>
+        {% endfor %}
+        <span class="badge text-bg-{{ 'success' if ing_iv.batch_verification.inventory_consistency.consistent else 'danger' }}">
+          Inventory: {{ 'Consistent' if ing_iv.batch_verification.inventory_consistency.consistent else 'Mismatch' }}
+        </span>
+      </div>
+      {% endif %}
 
       <div class="d-grid gap-2 small ps-2">
         <div class="border-start border-4 border-success ps-3 py-1">

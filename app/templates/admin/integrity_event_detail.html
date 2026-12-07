@@ -1,0 +1,18 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}Event Integrity {{ report.event_uuid[:8] }} — AURA TRACE{% endblock %}
+{% block admin_heading %}Event Verification Report{% endblock %}
+{% block admin_subheading %}{{ report.event_type }} &bull; {{ report.entity_code or report.entity_id }}{% endblock %}
+
+{% block admin_main %}
+<div class="mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <a href="{{ url_for('admin.integrity_events') }}" class="btn btn-aura-outline-dark btn-sm">
+    &larr; Back to Integrity Event Queue
+  </a>
+  <a href="{{ url_for('admin.blockchain_event_detail', event_uuid=report.event_uuid) }}" class="btn btn-aura-outline-dark btn-sm">
+    Open Event Diagnostics
+  </a>
+</div>
+
+{% include "components/_integrity_event_panel.html" %}
+{% endblock %}

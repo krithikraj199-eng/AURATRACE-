@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Integrity Verification Report — AURA TRACE{% endblock %}
+
+{% block content %}
+<section class="py-4">
+  <div class="container-xxl">
+    <div class="aura-dash-hero mb-4">
+      <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <span class="aura-eyebrow aura-eyebrow-hero mb-2">Read-Only Blockchain Integrity Proof</span>
+          <h1>
+            {% if mode == 'product' %}Product Lineage Integrity{% elif mode == 'batch' %}Herb Batch Lineage Integrity{% else %}Operational Event Integrity{% endif %}
+          </h1>
+          <p class="small aura-text-ivory-soft mb-0">
+            Independent three-way SHA-256 verification comparing persisted records, evidence bytes, and immutable smart-contract proofs.
+          </p>
+        </div>
+        <div>
+          <a href="{{ url_for(back_endpoint) }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+            &larr; Return to Workspace
+          </a>
+        </div>
+      </div>
+    </div>
+
+    {% set is_admin_view = (current_user.role == 'administrator') %}
+    {% if mode == 'event' %}
+      {% include "components/_integrity_event_panel.html" %}
+    {% elif mode == 'batch' %}
+      {% include "components/_integrity_batch_panel.html" %}
+    {% elif mode == 'product' %}
+      {% include "components/_integrity_product_panel.html" %}
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

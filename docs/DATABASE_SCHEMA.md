@@ -192,14 +192,17 @@ Append-only audit log for stakeholder actions and anonymous public QR scans (`ac
 - **Primary Key:** `audit_id`
 - **Foreign Key:** `actor_user_id -> users(user_id)`
 
-### 13. `wallet_challenges` (Migration `009`)
-Server-issued 10-minute one-time EIP-191 ownership challenges (`challenge_uuid`, `user_id`, `wallet_address`, `nonce`, `chain_id`, `contract_address`, `message_text`, `message_sha256`, `status`, `expires_at`, `verified_at`, `signature_sha256`). Zero private keys stored.
+### 13. `wallet_challenges` (Migration `009`, extended in `010`)
+Server-issued 10-minute one-time EIP-191 ownership challenges (`challenge_uuid`, `user_id`, `wallet_address`, `nonce`, `chain_id`, `contract_address`, `deployment_block_hash`, `runtime_bytecode_hash`, `message_text`, `message_sha256`, `status`, `expires_at`, `verified_at`, `signature_sha256`). Zero private keys stored.
 
 ### 14. `blockchain_deployments` (Migration `009`)
 Tracks active/historical `AuraTraceRegistry` deployments (`chain_id`, `contract_address`, `deployment_tx_hash`, `deployment_block_hash`, `runtime_bytecode_hash`, `abi_sha256`, `is_active`, `reset_detected`).
 
 ### 15. `wallet_governance_events` (Migration `009`)
 Tracks wallet links, EIP-191 ownership proofs, `registerAccount` / `revokeAccount` transactions, unlinks, and detected on-chain role mismatches.
+
+### 16. `integrity_verifications` (Migration `010`)
+Tracks bounded administrative integrity scan and verification run snapshots (`verification_uuid`, `scope_type`, `target_identifier`, `actor_user_id`, `chain_id`, `contract_address`, `deployment_block_hash`, `runtime_bytecode_hash`, `overall_status`, `scanned_count`, `verified_count`, `mismatch_count`, `evidence_issue_count`, `pending_count`, `unavailable_count`, `summary_json`, `verified_at`) separately from immutable operational tables and `blockchain_transactions`.
 
 ---
 

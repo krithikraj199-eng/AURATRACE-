@@ -1,0 +1,135 @@
+{% from "components/dashboard_macros.html" import integrity_status_pill, tx_status_pill %}
+
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">{{ report.event_type }} &mdash; <code>{{ report.entity_code or report.entity_id }}</code></h2>
+      <span class="small text-muted">
+        Event UUID: <code>{{ report.event_uuid }}</code>
+        {% if report.schema_version %} &bull; Canonical Schema: <code>v{{ report.schema_version }}</code>{% endif %}
+        &bull; Verified: {{ report.verified_at }}
+      </span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      {{ integrity_status_pill(report.status, status_meta) }}
+      {{ tx_status_pill(report.tx_status) }}
+    </div>
+  </div>
+
+  <div class="p-4">
+    <div class="alert alert-{{ report.status_meta.badge if report.status_meta.badge in ('success','danger','warning') else 'secondary' }} small mb-4">
+      <strong>{{ report.status_meta.label }}:</strong> {{ report.explanation }}
+    </div>
+
+    <div class="row g-4 small mb-4">
+      <div class="col-lg-6">
+        <h3 class="h6 fw-bold mb-2">Three-Way SHA-256 Fingerprint Comparison</h3>
+        {% set fp = report.fingerprints or {} %}
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">1. Recalculated Canonical SHA-256 (Live DB + File Bytes)</dt>
+            <dd class="mb-0"><code class="text-break">{{ fp.recomputed_hash or 'Unavailable' }}</code></dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">2a. Stored Operational Record Digest (<code>record_hash</code>)</dt>
+            <dd class="mb-0">
+              <code class="text-break">{{ fp.operational_record_hash or 'Missing' }}</code>
+              {% if fp.operational_matches_recomputed %}
+                <span class="badge text-bg-success ms-1">Match</span>
+              {% else %}
+                <span class="badge text-bg-danger ms-1">Mismatch</span>
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">2b. Stored Blockchain Queue Digest (<code>data_hash</code>)</dt>
+            <dd class="mb-0">
+              <code class="text-break">{{ fp.queue_data_hash or 'Missing' }}</code>
+              {% if fp.queue_matches_operational %}
+                <span class="badge text-bg-success ms-1">Match</span>
+              {% else %}
+                <span class="badge text-bg-danger ms-1">Mismatch</span>
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">3. Independent On-Chain Digest (<code>getSupplyEvent</code>)</dt>
+            <dd class="mb-0">
+              <code class="text-break">{{ fp.onchain_hash or 'Not anchored / Unavailable' }}</code>
+              {% if fp.onchain_matches_recomputed %}
+                <span class="badge text-bg-success ms-1">Match</span>
+              {% elif report.status in ('pending_anchor', 'blockchain_unavailable', 'reconciliation_required') %}
+                <span class="badge text-bg-secondary ms-1">{{ report.status_meta.label }}</span>
+              {% else %}
+                <span class="badge text-bg-danger ms-1">Mismatch</span>
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="col-lg-6">
+        <h3 class="h6 fw-bold mb-2">Supporting Evidence &amp; On-Chain Proof</h3>
+        <dl class="d-grid gap-2 mb-0">
+          <div>
+            <dt class="text-muted fw-normal">Evidence Verification</dt>
+            <dd class="mb-0">
+              <span class="fw-semibold">{{ report.evidence.status.replace('_', ' ')|title }}</span> &mdash; {{ report.evidence.detail }}
+              {% if report.evidence.disk_sha256 %}
+                <code class="d-block text-break mt-1">Disk SHA-256: {{ report.evidence.disk_sha256 }}</code>
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Public Transaction Hash</dt>
+            <dd class="mb-0">
+              {% if report.tx_hash %}
+                <code class="text-break">{{ report.tx_hash }}</code>
+              {% else %}
+                <span class="text-muted">Not submitted yet</span>
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Block Number &amp; Historical Signer</dt>
+            <dd class="mb-0">
+              {% if report.block_number is not none %}
+                Block <strong>#{{ report.block_number }}</strong> (tx index {{ report.transaction_index if report.transaction_index is not none else 0 }})
+              {% else %}
+                <span class="text-muted">Pending block confirmation</span>
+              {% endif %}
+              {% if report.signer_address %}
+                <span class="d-block text-muted">Signer: <code>{{ report.signer_address }}</code></span>
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-muted fw-normal">Active Deployment Context</dt>
+            <dd class="mb-0">
+              Chain ID: <code>{{ report.deployment.chain_id or 'N/A' }}</code> &bull;
+              Contract: <code class="text-break">{{ report.deployment.contract_address or 'N/A' }}</code>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+
+    {% if report.checks %}
+    <h3 class="h6 fw-bold mb-2">Individual Verification Checks</h3>
+    <div class="row g-2 small">
+      {% for check_key, check_val in report.checks.items() %}
+      <div class="col-md-4 col-sm-6">
+        <div class="border rounded-3 px-3 py-2 d-flex justify-content-between align-items-center bg-light bg-opacity-50">
+          <span>{{ check_key.replace('_', ' ')|title }}</span>
+          {% if check_val %}
+            <span class="badge text-bg-success">PASS</span>
+          {% else %}
+            <span class="badge text-bg-danger">FAIL</span>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>

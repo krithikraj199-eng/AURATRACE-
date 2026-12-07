@@ -102,6 +102,15 @@
                 Blockchain Events
               </span>
             </a>
+            <a
+              href="{{ url_for('admin.integrity_overview') }}"
+              class="aura-admin-nav-link {% if admin_section == 'integrity' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="shield-check" width="16" height="16" aria-hidden="true"></i>
+                Integrity Centre
+              </span>
+            </a>
             <a href="{{ url_for('main.system_status') }}" class="aura-admin-nav-link">
               <span class="d-inline-flex align-items-center gap-2">
                 <i data-lucide="activity" width="16" height="16" aria-hidden="true"></i>

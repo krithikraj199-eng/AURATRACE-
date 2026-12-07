@@ -1,0 +1,105 @@
+{% from "components/dashboard_macros.html" import batch_status_pill, integrity_status_pill %}
+
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">
+        {{ report.batch.herb_name }} (<em>{{ report.batch.botanical_name }}</em>) &mdash; <code>{{ report.batch_code }}</code>
+      </h2>
+      <span class="small text-muted">
+        Verified: {{ report.verified_at }} &bull;
+        Stages Verified: {{ report.verified_stage_count }} / {{ report.stage_count }}
+      </span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      {{ batch_status_pill(report.batch.batch_status) }}
+      {{ integrity_status_pill(report.status, status_meta) }}
+    </div>
+  </div>
+
+  <div class="p-4">
+    <div class="alert alert-{{ report.status_meta.badge if report.status_meta.badge in ('success','danger','warning') else 'secondary' }} small mb-4">
+      <strong>{{ report.status_meta.label }}:</strong> {{ report.explanation }}
+    </div>
+
+    <!-- Quality Verdict vs Blockchain Data Integrity Separation -->
+    <div class="row g-3 mb-4 small">
+      <div class="col-md-6">
+        <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong>Inventory Consistency (MySQL Ledger)</strong>
+            {% if report.inventory_consistency.consistent %}
+              <span class="badge text-bg-success">Consistent</span>
+            {% else %}
+              <span class="badge text-bg-danger">Mismatch</span>
+            {% endif %}
+          </div>
+          <p class="mb-1">{{ report.inventory_consistency.detail }}</p>
+          <span class="text-muted">{{ report.inventory_consistency.authoritative_ledger }}</span>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <strong>Laboratory Quality Verdict vs Data Integrity</strong>
+            {{ batch_status_pill(report.quality_verdict) }}
+          </div>
+          <p class="mb-0 text-muted">{{ report.quality_vs_integrity_note }}</p>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="h6 fw-bold mb-3">Chronological Supply Chain Stage Proofs</h3>
+    <div class="table-responsive">
+      <table class="table aura-table align-middle mb-0 small">
+        <thead>
+          <tr>
+            <th scope="col">Stage</th>
+            <th scope="col">Integrity Status</th>
+            <th scope="col">Evidence</th>
+            <th scope="col">Transaction Hash / Block</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for st in report.stages %}
+          <tr>
+            <td>
+              <strong>{{ st.stage }}</strong>
+              {% if st.event_uuid %}
+                <code class="d-block text-muted">{{ st.event_uuid }}</code>
+              {% endif %}
+            </td>
+            <td>{{ integrity_status_pill(st.status, status_meta) }}</td>
+            <td>
+              {% if st.evidence %}
+                {{ st.evidence.status.replace('_', ' ')|title }}
+              {% else %}
+                &mdash;
+              {% endif %}
+            </td>
+            <td>
+              {% if st.tx_hash %}
+                <code>{{ st.tx_hash[:14] }}...</code>
+                <span class="d-block text-muted">Block #{{ st.block_number }}</span>
+              {% else %}
+                <span class="text-muted">Not anchored</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if st.event_uuid %}
+                <a
+                  href="{{ url_for('admin.integrity_event_detail' if is_admin_view else 'integrity.verify_event_view', event_uuid=st.event_uuid) }}"
+                  class="btn btn-aura-outline-dark btn-sm"
+                >
+                  Inspect Proof
+                </a>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,80 @@
+{% from "components/dashboard_macros.html" import batch_status_pill, integrity_status_pill %}
+
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">{{ report.product.product_name }} &mdash; <code>{{ report.product_code }}</code></h2>
+      <span class="small text-muted">
+        {{ report.product.formulation_type }} &bull;
+        Ingredients Verified: {{ report.ingredient_count }} &bull;
+        Verified: {{ report.verified_at }}
+      </span>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      {{ batch_status_pill(report.product.product_status) }}
+      {{ integrity_status_pill(report.status, status_meta) }}
+    </div>
+  </div>
+
+  <div class="p-4">
+    <div class="alert alert-{{ report.status_meta.badge if report.status_meta.badge in ('success','danger','warning') else 'secondary' }} small mb-4">
+      <strong>{{ report.status_meta.label }}:</strong> {{ report.explanation }}
+    </div>
+
+    {% if report.lineage_issues %}
+    <div class="alert alert-danger small mb-4">
+      <strong>Detected Lineage Issues:</strong>
+      <ul class="mb-0 mt-1">
+        {% for issue in report.lineage_issues %}
+          <li>{{ issue }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <h3 class="h6 fw-bold mb-2">Source Herb Ingredient Lineages ({{ report.ingredient_count }})</h3>
+    <div class="d-grid gap-3">
+      {% for iv in report.ingredients %}
+      {% set bv = iv.batch_verification %}
+      <div class="border rounded-4 p-3 bg-light bg-opacity-50 small">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <strong>{{ iv.herb_name }} (<em>{{ iv.botanical_name }}</em>)</strong> &mdash; <code>{{ iv.batch_code }}</code>
+            <span class="ms-2 text-muted">Allocated: {{ iv.quantity_used }} {{ iv.unit }}{% if iv.percentage_share %} ({{ iv.percentage_share }}%){% endif %}</span>
+          </div>
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            {{ integrity_status_pill(iv.status, status_meta) }}
+            <a
+              href="{{ url_for('admin.integrity_batch_detail' if is_admin_view else 'integrity.verify_batch_view', batch_code=iv.batch_code) }}"
+              class="btn btn-aura-outline-dark btn-sm"
+            >
+              Inspect Batch
+            </a>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-3 text-muted mb-2">
+          <span>Stages Verified: <strong>{{ bv.verified_stage_count }} / {{ bv.stage_count }}</strong></span>
+          <span>Inventory: <strong>{{ 'Consistent' if bv.inventory_consistency.consistent else 'Mismatch' }}</strong> ({{ bv.inventory_consistency.detail }})</span>
+          {% if iv.reverse_lineage_onchain is not none %}
+            <span>Contract <code>getBatchProductIds</code> Link: <strong>{{ 'Verified' if iv.reverse_lineage_onchain else 'Missing' }}</strong></span>
+          {% endif %}
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          {% for st in bv.stages %}
+            <span class="badge text-bg-{{ st.status_meta.badge if st.status_meta.badge in ('success','danger','warning') else 'secondary' }}">
+              {{ st.stage }}: {{ st.status_meta.label }}
+            </span>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% if report.product_event and report.product_event.fingerprints %}
+  {% set orig_report = report %}
+  {% set report = orig_report.product_event %}
+  {% include "components/_integrity_event_panel.html" %}
+  {% set report = orig_report %}
+{% endif %}

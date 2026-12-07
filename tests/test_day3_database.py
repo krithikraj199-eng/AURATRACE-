@@ -61,6 +61,7 @@ EXPECTED_TABLES = {
     "wallet_challenges",
     "blockchain_deployments",
     "wallet_governance_events",
+    "integrity_verifications",
 }
 
 

@@ -72,3 +72,4 @@ Applied idempotently via `flask --app run.py init-db` (`app/db.py`, synced to `d
   - `POST /admin/blockchain/wallets/<id>/authorize`, `/revoke`, `/sync`, and `POST /admin/blockchain/governance/<gov_uuid>/confirm`.
   - `GET /admin/blockchain/events` & `GET /admin/blockchain/events/<event_uuid>` — Inspect integrity/dependency blockers, simulate, prepare, confirm, or reconcile (extended in Day 16 with `Scan Chain Receipts` and unified search/status chips).
   - See [BLOCKCHAIN_RECORDING.md](BLOCKCHAIN_RECORDING.md) for the Day 16 14-point receipt verification, client error handling, reconciliation, and end-to-end live transaction evidence.
+  - See [INTEGRITY_VERIFICATION.md](INTEGRITY_VERIFICATION.md) for Day 17 three-way SHA-256 verification, full deployment-bound EIP-191 challenges (`deployment_block_hash`, `runtime_bytecode_hash`), and product lineage verification.
