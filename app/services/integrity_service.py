@@ -716,7 +716,11 @@ def _verify_onchain_event_independent(
         and deploy_ctx.get("deployment_block_hash")
         and str(btx["deployment_block_hash"]).lower() != str(deploy_ctx["deployment_block_hash"]).lower()
     ):
-        result["status"] = "reconciliation_required" if tx_status == "confirmed" else "deployment_mismatch"
+        result["status"] = (
+            "reconciliation_required"
+            if tx_status in ("confirmed", "reconciliation_required")
+            else "deployment_mismatch"
+        )
         result["detail"] = "Deployment block hash changed (Hardhat node restarted or redeployed)."
         return result
 

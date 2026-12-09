@@ -6,7 +6,7 @@
   "deployerAddress": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
   "deploymentTxHash": "0x2e1cb354552521a37d4dbb26d73e98e0c885e830729da8ec7af686c7b7a4015c",
   "blockNumber": 1,
-  "deploymentBlockHash": "0x65b761e8d7f504714850337a057b4cccd4a56bbfd4ddc7823c3b7a5f90e4d17c",
+  "deploymentBlockHash": "0xb5cde795aefa1ccecb8ef667af60f8f8f64dae6ec914bd8b769a93ba4e354ea6",
   "receiptStatus": 1,
   "bytecodeBytes": 11394,
   "runtimeBytecodeHash": "fe3f287dc6c3c8206f753dc8f352311da1ffd56c3fa52756979ace0bdd7e7d8b",
