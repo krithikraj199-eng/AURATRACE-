@@ -32,7 +32,11 @@
     <div class="d-flex flex-wrap gap-2 align-items-center">
       {{ batch_status_pill(p.product_status) }}
       {{ integrity_status_pill(integrity_report.status, status_meta) if integrity_report else tx_status_pill(p.blockchain_status) }}
-      <span class="aura-status aura-status-suspended">{{ p.qr_token if p.qr_token else 'QR Pending (Day 19)' }}</span>
+      {% if qr_data and qr_data.active_qr %}
+        <span class="aura-status aura-status-success">Active QR: <code>{{ qr_data.active_qr.qr_token }}</code></span>
+      {% else %}
+        <span class="aura-status aura-status-suspended">QR Not Generated</span>
+      {% endif %}
     </div>
   </div>
 
@@ -96,6 +100,149 @@
         </dl>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- Consumer QR Packaging Label Governance Panel -->
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">Consumer Verification QR &amp; Packaging Label</h2>
+      <span class="small text-muted">Unique cryptographic URL-safe token validated directly against PNG pixels and vector SVG</span>
+    </div>
+    {% if qr_data and qr_data.active_qr %}
+      <span class="aura-status aura-status-success">Active Token ({{ qr_data.active_qr.scan_count }} scan(s))</span>
+    {% else %}
+      <span class="aura-status aura-status-suspended">Awaiting Generation</span>
+    {% endif %}
+  </div>
+
+  <div class="p-4 small">
+    {% if qr_data and qr_data.active_qr %}
+      {% set aq = qr_data.active_qr %}
+      <div class="row g-4 align-items-center">
+        <div class="col-md-4 text-center">
+          <div class="p-3 border rounded-4 bg-white d-inline-block">
+            <img
+              src="{{ url_for('manufacturer.qr_preview', product_code=p.product_code, fmt='png') }}"
+              alt="Verification QR code for {{ p.product_code }}"
+              width="190"
+              height="190"
+              class="img-fluid"
+            >
+          </div>
+          <div class="mt-2"><code>{{ aq.qr_token }}</code></div>
+        </div>
+
+        <div class="col-md-8">
+          <dl class="d-grid gap-2 mb-3">
+            <div>
+              <dt class="text-muted fw-normal">Trusted Public Verification URL</dt>
+              <dd class="mb-0"><code class="text-break">{{ aq.verification_url }}</code></dd>
+            </div>
+            <div>
+              <dt class="text-muted fw-normal">Artifact SHA-256 Digests</dt>
+              <dd class="mb-0">
+                <div>PNG: <code class="text-break">{{ aq.image_sha256 }}</code></div>
+                <div>SVG: <code class="text-break">{{ aq.svg_sha256 }}</code></div>
+              </dd>
+            </div>
+            <div>
+              <dt class="text-muted fw-normal">Consumer Scans</dt>
+              <dd class="mb-0"><strong>{{ aq.scan_count }}</strong>{% if aq.last_scanned_at %} &bull; Last scanned: {{ aq.last_scanned_at }}{% endif %}</dd>
+            </div>
+          </dl>
+
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <a href="{{ url_for('manufacturer.printable_qr_label', product_code=p.product_code) }}" class="btn btn-aura-primary btn-sm">
+              Open Printable Label
+            </a>
+            <a href="{{ url_for('manufacturer.qr_download', product_code=p.product_code, fmt='png') }}" class="btn btn-aura-outline-dark btn-sm">
+              Download PNG
+            </a>
+            <a href="{{ url_for('manufacturer.qr_download', product_code=p.product_code, fmt='svg') }}" class="btn btn-aura-outline-dark btn-sm">
+              Download SVG
+            </a>
+            <a href="{{ url_for('main.verify_qr_token', qr_token=aq.qr_token) }}" target="_blank" rel="noopener" class="btn btn-aura-outline-dark btn-sm">
+              Preview Public Page
+            </a>
+          </div>
+
+          {% if not detail.is_admin_readonly %}
+          <div class="border rounded-3 p-3 bg-light bg-opacity-50">
+            <div class="fw-bold mb-2">Revoke or Rotate Active QR Code</div>
+            <form method="post" action="{{ url_for('manufacturer.revoke_qr', product_code=p.product_code) }}" class="row g-2 align-items-end">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="col-md-6">
+                <label for="revocationReason" class="form-label small mb-1">Reason for Revocation (5&ndash;255 chars)</label>
+                <input
+                  type="text"
+                  id="revocationReason"
+                  name="revocation_reason"
+                  class="form-control form-control-sm"
+                  placeholder="e.g. Packaging reprint or label correction"
+                  minlength="5"
+                  maxlength="255"
+                  required
+                >
+              </div>
+              <div class="col-md-6 d-flex flex-wrap gap-2">
+                <button type="submit" name="action_mode" value="replace" class="btn btn-warning btn-sm">
+                  Revoke &amp; Issue Replacement
+                </button>
+                <button type="submit" name="action_mode" value="revoke_only" class="btn btn-outline-danger btn-sm">
+                  Revoke Only
+                </button>
+              </div>
+            </form>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    {% else %}
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <p class="mb-1 fw-semibold">No active QR code has been issued for <code>{{ p.product_code }}</code>.</p>
+          <p class="text-muted mb-0">Generate a unique, server-validated PNG + SVG consumer QR code bound to <code>PUBLIC_BASE_URL</code>.</p>
+        </div>
+        {% if not detail.is_admin_readonly %}
+        <form method="post" action="{{ url_for('manufacturer.generate_qr', product_code=p.product_code) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-aura-primary btn-sm">
+            Generate QR Code (PNG &amp; SVG)
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if qr_data and qr_data.revoked_history %}
+    <div class="mt-4 pt-3 border-top">
+      <div class="fw-bold mb-2">Revoked Historical QR Labels ({{ qr_data.revoked_history|length }})</div>
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Token</th>
+              <th>Revoked At (UTC)</th>
+              <th>Reason</th>
+              <th>Prior Scans</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for rq in qr_data.revoked_history %}
+            <tr>
+              <td><code>{{ rq.qr_token }}</code></td>
+              <td>{{ rq.revoked_at }}</td>
+              <td>{{ rq.revocation_reason }}</td>
+              <td>{{ rq.scan_count }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
   </div>
 </div>
 

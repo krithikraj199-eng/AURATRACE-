@@ -31,6 +31,14 @@ from app.services.manufacturing_service import (
     list_products_for_viewer,
     record_manufactured_product,
 )
+from app.services.qr_service import (
+    QrServiceError,
+    generate_product_qr,
+    get_product_qr_management_data,
+    get_qr_file_for_viewer,
+    list_qrs_for_manufacturer,
+    revoke_product_qr,
+)
 from app.services.upload_security import resolve_safe_photo_path
 
 manufacturer_bp = Blueprint("manufacturer", __name__, url_prefix="/manufacturer")
@@ -242,15 +250,180 @@ def product_detail(product_code: str):
         abort(status_code)
 
     integrity_report = verify_product_integrity(product_code)
+    qr_data = get_product_qr_management_data(product_code)
     return render_template(
         "manufacturer/detail.html",
         detail=detail,
         integrity_report=integrity_report,
+        qr_data=qr_data,
         status_meta=INTEGRITY_STATUS_META,
         stage_labels=STAGE_LABELS,
         mfg_section="products",
         dashboard_home_url=_dashboard_home_url(),
     )
+
+
+@manufacturer_bp.route("/qr", methods=["GET"])
+@role_required("manufacturer", "administrator")
+def qr_directory():
+    """Directory of finished products and their active/revoked QR codes."""
+    status_filter = (request.args.get("status") or "all").strip().lower()
+    if status_filter not in ("all", "active", "revoked", "missing"):
+        status_filter = "all"
+    search = (request.args.get("search") or "").strip()
+    page = _safe_int(request.args.get("page"), 1)
+    if g.current_user["role"] == "administrator":
+        return redirect(url_for("admin.admin_qr_codes", status=status_filter, search=search, page=page))
+
+    listing = list_qrs_for_manufacturer(
+        g.current_user["user_id"],
+        status_filter=status_filter,
+        search=search,
+        page=page,
+        per_page=12,
+    )
+    return render_template(
+        "manufacturer/qr_directory.html",
+        listing=listing,
+        status_filter=status_filter,
+        search=search,
+        mfg_section="qr",
+        dashboard_home_url=_dashboard_home_url(),
+    )
+
+
+@manufacturer_bp.route("/products/<product_code>/qr/generate", methods=["POST"])
+@role_required("manufacturer")
+def generate_qr(product_code: str):
+    """Generate active scannable PNG and SVG verification QR code for owned product."""
+    try:
+        res = generate_product_qr(
+            product_code=product_code,
+            manufacturer_user_id=int(g.current_user["user_id"]),
+            ip_address=request.remote_addr,
+        )
+        flash(
+            f"Generated QR code {res['qr_token']} (PNG & SVG verified) for {res['product_code']}.",
+            "success",
+        )
+    except QrServiceError as err:
+        flash(err.message, "warning" if err.status_code == 409 else "error")
+        if err.status_code in (403, 404):
+            abort(err.status_code)
+    return redirect(url_for("manufacturer.product_detail", product_code=product_code))
+
+
+@manufacturer_bp.route("/products/<product_code>/qr/revoke", methods=["POST"])
+@role_required("manufacturer")
+def revoke_qr(product_code: str):
+    """Revoke active product QR code atomically, optionally generating an immediate replacement."""
+    reason = (request.form.get("revocation_reason") or "").strip()
+    replace = (request.form.get("action_mode") or "").strip().lower() == "replace"
+    try:
+        res = revoke_product_qr(
+            product_code=product_code,
+            manufacturer_user_id=int(g.current_user["user_id"]),
+            reason=reason,
+            replace=replace,
+            ip_address=request.remote_addr,
+        )
+        if res["replaced"]:
+            flash(
+                f"Revoked {res['revoked_token']} and issued replacement QR {res['new_token']}.",
+                "success",
+            )
+        else:
+            flash(f"Revoked QR token {res['revoked_token']}. Public scans will now reject this label.", "warning")
+    except QrServiceError as err:
+        flash(err.message, "warning" if err.status_code == 409 else "error")
+        if err.status_code in (403, 404):
+            abort(err.status_code)
+    return redirect(url_for("manufacturer.product_detail", product_code=product_code))
+
+
+@manufacturer_bp.route("/products/<product_code>/qr/label", methods=["GET"])
+@role_required("manufacturer", "administrator")
+def printable_qr_label(product_code: str):
+    """Render clean printable packaging label sheet with active QR and honest chain status."""
+    detail, status_code = get_product_detail_for_viewer(
+        product_code,
+        g.current_user["user_id"],
+        g.current_user["role"],
+    )
+    if status_code in (403, 404) or detail is None:
+        abort(status_code)
+
+    qr_data = get_product_qr_management_data(product_code)
+    active_qr = qr_data.get("active_qr")
+    if not active_qr:
+        flash("Generate an active QR code before opening the printable packaging label.", "warning")
+        return redirect(url_for("manufacturer.product_detail", product_code=product_code))
+
+    integrity_report = verify_product_integrity(product_code)
+    return render_template(
+        "manufacturer/qr_label.html",
+        detail=detail,
+        active_qr=active_qr,
+        integrity_report=integrity_report,
+        status_meta=INTEGRITY_STATUS_META,
+        dashboard_home_url=_dashboard_home_url(),
+    )
+
+
+@manufacturer_bp.route("/products/<product_code>/qr/preview/<fmt>", methods=["GET"])
+@role_required("manufacturer", "administrator")
+def qr_preview(product_code: str, fmt: str):
+    """Serve private inline PNG/SVG preview strictly to product owner or administrator."""
+    qr_id_raw = (request.args.get("qr_id") or "").strip()
+    qr_id = int(qr_id_raw) if qr_id_raw.isdigit() else None
+    try:
+        path_obj, _qr_row, mimetype = get_qr_file_for_viewer(
+            product_code=product_code,
+            viewer_user_id=int(g.current_user["user_id"]),
+            viewer_role=g.current_user["role"],
+            fmt=fmt,
+            qr_id=qr_id,
+        )
+    except QrServiceError as err:
+        abort(err.status_code)
+
+    resp = make_response(send_file(path_obj, mimetype=mimetype, max_age=0))
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
+
+
+@manufacturer_bp.route("/products/<product_code>/qr/download/<fmt>", methods=["GET"])
+@role_required("manufacturer", "administrator")
+def qr_download(product_code: str, fmt: str):
+    """Download validated QR PNG or SVG as an explicit attachment."""
+    qr_id_raw = (request.args.get("qr_id") or "").strip()
+    qr_id = int(qr_id_raw) if qr_id_raw.isdigit() else None
+    try:
+        path_obj, qr_row, mimetype = get_qr_file_for_viewer(
+            product_code=product_code,
+            viewer_user_id=int(g.current_user["user_id"]),
+            viewer_role=g.current_user["role"],
+            fmt=fmt,
+            qr_id=qr_id,
+        )
+    except QrServiceError as err:
+        abort(err.status_code)
+
+    clean_fmt = fmt.strip().lower()
+    filename = f"{product_code}-{qr_row['qr_token']}.{clean_fmt}"
+    resp = make_response(
+        send_file(
+            path_obj,
+            mimetype=mimetype,
+            as_attachment=True,
+            download_name=filename,
+            max_age=0,
+        )
+    )
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
 
 
 @manufacturer_bp.route("/products/<product_code>/photo", methods=["GET"])

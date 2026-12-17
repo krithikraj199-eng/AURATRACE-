@@ -55,6 +55,7 @@ D:\PROJECTS\AURA TRACE
 │   ├── PROCESSING.md
 │   ├── PROGRESS.md
 │   ├── PROJECT_PLAN_25_DAYS.md
+│   ├── QR_SYSTEM.md
 │   ├── QUALITY_INSPECTION.md
 │   └── TAMPER_DETECTION.md
 ├── tests/

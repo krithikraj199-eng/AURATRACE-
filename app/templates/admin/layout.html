@@ -111,6 +111,15 @@
                 Integrity Centre
               </span>
             </a>
+            <a
+              href="{{ url_for('admin.admin_qr_codes') }}"
+              class="aura-admin-nav-link {% if admin_section == 'qr_codes' %}active{% endif %}"
+            >
+              <span class="d-inline-flex align-items-center gap-2">
+                <i data-lucide="qr-code" width="16" height="16" aria-hidden="true"></i>
+                QR Monitoring
+              </span>
+            </a>
             <a href="{{ url_for('main.system_status') }}" class="aura-admin-nav-link">
               <span class="d-inline-flex align-items-center gap-2">
                 <i data-lucide="activity" width="16" height="16" aria-hidden="true"></i>

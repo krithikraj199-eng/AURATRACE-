@@ -16,23 +16,23 @@
       <div class="col-lg-6">
         <div class="aura-card p-4 p-sm-5 h-100">
           <div class="d-flex justify-content-between align-items-center mb-3">
-            <h2 class="h4 fw-bold mb-0">Product Lookup</h2>
-            {{ status_badge('Integration Pending', 'warning') }}
+            <h2 class="h4 fw-bold mb-0">Product QR Token Lookup</h2>
+            {{ status_badge('Day 19 Live QR Resolution', 'success') }}
           </div>
 
           <p class="small text-muted mb-4">
-            Scanning an AURA TRACE QR code opens this portal with the product's unique token so you can review its farm-to-formulation record without creating an account.
+            Scanning an AURA TRACE QR code opens this portal with the product's unique <code>ATQR-...</code> token so you can review its product summary, source herbs, and actual blockchain status without creating an account.
           </p>
 
-          <form data-preview-form data-preview-notice="verifyPreviewNotice" novalidate>
-            <label for="verifyToken" class="form-label aura-form-label">Product Batch ID or QR Verification Token</label>
+          <form method="get" action="{{ url_for('main.verify_product') }}">
+            <label for="verifyToken" class="form-label aura-form-label">QR Verification Token</label>
             <div class="input-group mb-3">
               <input
                 type="text"
                 class="form-control aura-input"
                 id="verifyToken"
                 name="token"
-                placeholder="e.g. AURA-PROD-2026-001"
+                placeholder="e.g. ATQR-A1B2C3D4E5F6..."
                 required
               >
               <button class="btn btn-aura-gold d-inline-flex align-items-center gap-2" type="submit">
@@ -42,12 +42,8 @@
             </div>
           </form>
 
-          <div id="verifyPreviewNotice" class="aura-notice small d-none mb-3" tabindex="-1" role="status">
-            <strong>Live Verification Pending:</strong> Database lookup and real-time Solidity SHA-256 comparison will be connected in the upcoming backend/QR integration phase. No live verification was executed.
-          </div>
-
           <div class="aura-notice small mt-3">
-            <strong>Transparency Note:</strong> Day 5 delivers the consumer verification interface. Live product data and on-chain hash checks are not active yet and no fabricated verification results are shown.
+            <strong>Transparency Note:</strong> Live QR token verification is active (Day 19). Full interactive farm-to-shelf timeline and district-level Leaflet map arrive in <strong>Day 20</strong>. Verification strictly reports live MySQL &amp; smart-contract evidence without fabricating confirmation status.
           </div>
         </div>
       </div>

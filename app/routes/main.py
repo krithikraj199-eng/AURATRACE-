@@ -1,8 +1,9 @@
 """Public website and health-check routes for AURA TRACE."""
 
-from flask import Blueprint, abort, current_app, jsonify, render_template, request
+from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, url_for
 from app.blockchain import check_blockchain_health
 from app.db import check_db_health
+from app.services.qr_service import resolve_public_qr_token
 
 main_bp = Blueprint("main", __name__)
 
@@ -27,8 +28,23 @@ def how_it_works():
 
 @main_bp.route("/verify")
 def verify_product():
-    """Render the public consumer QR/batch verification interface (no login required)."""
+    """Render the public consumer QR/batch lookup landing page (full Day 20 portal next)."""
+    submitted = (request.args.get("token") or "").strip()
+    if submitted:
+        return redirect(url_for("main.verify_qr_token", qr_token=submitted))
     return render_template("verify.html")
+
+
+@main_bp.route("/verify/qr/<qr_token>", methods=["GET"])
+def verify_qr_token(qr_token: str):
+    """Basic Day 19 public verification landing page resolving scanned QR tokens."""
+    outcome = resolve_public_qr_token(qr_token, increment_scan=True)
+    status_code = 200
+    if outcome["state"] == "revoked":
+        status_code = 410
+    elif outcome["state"] in ("not_found", "invalid"):
+        status_code = 404
+    return render_template("verify_qr_landing.html", outcome=outcome), status_code
 
 
 @main_bp.route("/help")

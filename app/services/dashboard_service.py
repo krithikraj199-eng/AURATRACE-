@@ -639,7 +639,7 @@ def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
     qr_stats = fetch_one(
         """
         SELECT
-            COUNT(*) AS total_qrs,
+            COUNT(CASE WHEN qr.is_active = 1 THEN 1 END) AS total_qrs,
             COALESCE(SUM(qr.scan_count), 0) AS total_scans
         FROM qr_codes qr
         JOIN products p ON p.product_id = qr.product_id
@@ -787,7 +787,7 @@ def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
             p.expiry_date,
             p.product_status,
             (SELECT COUNT(*) FROM product_ingredients pi WHERE pi.product_id = p.product_id) AS ingredient_count,
-            (SELECT qr.qr_token FROM qr_codes qr WHERE qr.product_id = p.product_id ORDER BY qr.qr_id DESC LIMIT 1) AS qr_token,
+            (SELECT qr.qr_token FROM qr_codes qr WHERE qr.product_id = p.product_id AND qr.is_active = 1 ORDER BY qr.qr_id DESC LIMIT 1) AS qr_token,
             bt.tx_status AS blockchain_status,
             bt.tx_hash,
             bt.block_number

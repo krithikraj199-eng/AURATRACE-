@@ -560,24 +560,41 @@ CREATE TABLE IF NOT EXISTS `wallet_governance_events` (
     ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 11. qr_codes: Consumer-facing verification QR tokens & image paths
+-- 11. qr_codes: Consumer-facing verification QR tokens, PNG/SVG integrity digests & active lifecycle
 CREATE TABLE IF NOT EXISTS `qr_codes` (
   `qr_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `product_id` BIGINT UNSIGNED NOT NULL,
   `qr_token` VARCHAR(64) NOT NULL,
   `verification_url` VARCHAR(255) NOT NULL,
   `qr_image_path` VARCHAR(255) NOT NULL,
+  `qr_svg_path` VARCHAR(255) NULL,
+  `image_sha256` CHAR(64) NULL,
+  `svg_sha256` CHAR(64) NULL,
+  `created_by_user_id` BIGINT UNSIGNED NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `revoked_by_user_id` BIGINT UNSIGNED NULL,
+  `revoked_at` DATETIME NULL,
+  `revocation_reason` VARCHAR(255) NULL,
+  `replaced_by_qr_id` BIGINT UNSIGNED NULL,
+  `active_product_guard` BIGINT UNSIGNED GENERATED ALWAYS AS (CASE WHEN `is_active` = 1 THEN `product_id` ELSE NULL END) VIRTUAL,
   `scan_count` INT UNSIGNED NOT NULL DEFAULT 0,
   `last_scanned_at` DATETIME NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`qr_id`),
   UNIQUE KEY `uq_qr_token` (`qr_token`),
+  UNIQUE KEY `uq_qr_active_product` (`active_product_guard`),
   KEY `idx_qr_product` (`product_id`),
+  KEY `idx_qr_created_by` (`created_by_user_id`),
   CONSTRAINT `fk_qr_product`
     FOREIGN KEY (`product_id`) REFERENCES `products` (`product_id`)
-    ON DELETE RESTRICT ON UPDATE CASCADE
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_qr_created_by`
+    FOREIGN KEY (`created_by_user_id`) REFERENCES `users` (`user_id`)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_qr_revoked_by`
+    FOREIGN KEY (`revoked_by_user_id`) REFERENCES `users` (`user_id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 12. audit_logs: Immutable system & verification activity log

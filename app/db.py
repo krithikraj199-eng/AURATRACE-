@@ -21,6 +21,7 @@ MIGRATION_007_PATH = BASE_DIR / "database" / "migrations" / "007_quality_inspect
 MIGRATION_008_PATH = BASE_DIR / "database" / "migrations" / "008_manufacturing_governance.sql"
 MIGRATION_009_PATH = BASE_DIR / "database" / "migrations" / "009_blockchain_integration.sql"
 MIGRATION_010_PATH = BASE_DIR / "database" / "migrations" / "010_integrity_verification.sql"
+MIGRATION_011_PATH = BASE_DIR / "database" / "migrations" / "011_qr_codes_governance.sql"
 
 
 class DatabaseError(Exception):
@@ -341,6 +342,27 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                         continue
                     if stmt_up.startswith("CREATE TABLE") and has_iv_table:
                         continue
+                    cursor.execute(mig_stmt)
+
+        # Apply versioned Migration 011 safely if `active_product_guard` is not yet present on qr_codes
+        if sql_file_path is None and MIGRATION_011_PATH.exists():
+            cursor.execute(
+                """
+                SELECT COUNT(*)
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = 'auratrace'
+                  AND TABLE_NAME = 'qr_codes'
+                  AND COLUMN_NAME = 'active_product_guard'
+                """
+            )
+            has_qr_gov = cursor.fetchone()[0] > 0
+            if not has_qr_gov:
+                for mig_stmt in _split_sql_statements(
+                    MIGRATION_011_PATH.read_text(encoding="utf-8")
+                ):
+                    upper_mig = mig_stmt.upper()
+                    if "DROP DATABASE" in upper_mig or "DROP TABLE" in upper_mig or "TRUNCATE " in upper_mig:
+                        raise DatabaseError("Refusing destructive SQL statement in migration 011.")
                     cursor.execute(mig_stmt)
 
         cursor.execute("SHOW TABLES")

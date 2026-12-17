@@ -1001,7 +1001,7 @@ def list_products_for_viewer(
             (SELECT COUNT(*) FROM product_ingredients pi WHERE pi.product_id = p.product_id) AS ingredient_count,
             bt.tx_status AS blockchain_status,
             bt.tx_hash AS tx_hash,
-            (SELECT qr.qr_token FROM qr_codes qr WHERE qr.product_id = p.product_id ORDER BY qr.qr_id DESC LIMIT 1) AS qr_token
+            (SELECT qr.qr_token FROM qr_codes qr WHERE qr.product_id = p.product_id AND qr.is_active = 1 ORDER BY qr.qr_id DESC LIMIT 1) AS qr_token
         FROM products p
         JOIN users u_m ON u_m.user_id = p.manufacturer_id
         LEFT JOIN blockchain_transactions bt
@@ -1130,7 +1130,7 @@ def get_product_detail_for_viewer(
             bt.tx_hash AS tx_hash,
             bt.block_number AS block_number,
             bt.confirmed_at AS confirmed_at,
-            (SELECT qr.qr_token FROM qr_codes qr WHERE qr.product_id = p.product_id ORDER BY qr.qr_id DESC LIMIT 1) AS qr_token
+            (SELECT qr.qr_token FROM qr_codes qr WHERE qr.product_id = p.product_id AND qr.is_active = 1 ORDER BY qr.qr_id DESC LIMIT 1) AS qr_token
         FROM products p
         JOIN users u_m ON u_m.user_id = p.manufacturer_id
         LEFT JOIN blockchain_transactions bt

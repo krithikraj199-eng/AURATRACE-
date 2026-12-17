@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "components/dashboard_macros.html" import integrity_status_pill %}
+
+{% block title %}Packaging Label {{ detail.product.product_code }} — AURA TRACE{% endblock %}
+
+{% block head_extra %}
+<style>
+  @media print {
+    header, footer, nav, .navbar, .aura-print-hide {
+      display: none !important;
+    }
+    body {
+      background: #ffffff !important;
+    }
+    .aura-label-sheet {
+      border: 2px solid #0B2D1C !important;
+      box-shadow: none !important;
+      max-width: 100% !important;
+      margin: 0 !important;
+      break-inside: avoid;
+    }
+  }
+  .aura-label-sheet {
+    max-width: 720px;
+    border: 2px solid #0B2D1C;
+    border-radius: 16px;
+    background: #FFFFFF;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set p = detail.product %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 aura-print-hide">
+      <a href="{{ url_for('manufacturer.product_detail', product_code=p.product_code) }}" class="btn btn-aura-outline-dark btn-sm">
+        &larr; Back to Product Profile
+      </a>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{{ url_for('manufacturer.qr_download', product_code=p.product_code, fmt='png') }}" class="btn btn-aura-outline-dark btn-sm">
+          Download PNG
+        </a>
+        <a href="{{ url_for('manufacturer.qr_download', product_code=p.product_code, fmt='svg') }}" class="btn btn-aura-outline-dark btn-sm">
+          Download SVG
+        </a>
+        <button type="button" onclick="window.print()" class="btn btn-aura-primary btn-sm">
+          Print Packaging Label
+        </button>
+      </div>
+    </div>
+
+    <article class="aura-label-sheet mx-auto p-4 p-md-5 shadow-sm" aria-label="Printable Ayurvedic Product Label">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-3 mb-4 border-bottom">
+        <div>
+          <span class="text-uppercase fw-bold small" style="color: #0B2D1C; letter-spacing: 0.08em;">
+            AURA TRACE &bull; Botanical Traceability Label
+          </span>
+          <h1 class="h3 fw-bold mt-1 mb-1">{{ p.product_name }}</h1>
+          <div class="small text-muted">
+            Formulation: <strong>{{ p.formulation_type }}</strong> &bull;
+            Product Code: <code>{{ p.product_code }}</code>
+          </div>
+        </div>
+        <div class="text-md-end">
+          {{ integrity_status_pill(integrity_report.status, status_meta) }}
+          <div class="small text-muted mt-1">
+            {{ detail.ingredients|length }} Verified Herb Batch(es)
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4 align-items-center">
+        <div class="col-md-5 text-center">
+          <div class="p-3 border rounded-4 bg-white d-inline-block">
+            <img
+              src="{{ url_for('manufacturer.qr_preview', product_code=p.product_code, fmt='png') }}"
+              alt="Scannable verification QR code for {{ p.product_code }}"
+              width="220"
+              height="220"
+              class="img-fluid"
+            >
+          </div>
+          <div class="mt-2 small fw-semibold" style="color: #0B2D1C;">Scan to Verify Batch Provenance</div>
+          <code class="d-block small text-break mt-1">{{ active_qr.qr_token }}</code>
+        </div>
+
+        <div class="col-md-7">
+          <dl class="row g-2 small mb-0">
+            <dt class="col-5 text-muted fw-normal">Manufactured By</dt>
+            <dd class="col-7 fw-semibold mb-1">{{ p.manufacturer_org or p.manufacturer_name }}</dd>
+
+            <dt class="col-5 text-muted fw-normal">Facility Ref</dt>
+            <dd class="col-7 mb-1">{{ p.facility_reference or 'Recorded Facility' }}</dd>
+
+            <dt class="col-5 text-muted fw-normal">Batch Output</dt>
+            <dd class="col-7 fw-semibold mb-1">
+              {{ p.output_quantity if p.output_quantity is not none else p.batch_size }} {{ p.output_unit or p.batch_unit }}
+            </dd>
+
+            {% if p.package_count %}
+            <dt class="col-5 text-muted fw-normal">Packaging</dt>
+            <dd class="col-7 mb-1">{{ p.package_count }} packs &times; {{ p.net_quantity_per_package }} {{ p.net_package_unit }}</dd>
+            {% endif %}
+
+            <dt class="col-5 text-muted fw-normal">Manufactured (UTC)</dt>
+            <dd class="col-7 mb-1">{{ p.manufactured_at or p.manufacture_date }}</dd>
+
+            <dt class="col-5 text-muted fw-normal">Expiry Date</dt>
+            <dd class="col-7 fw-semibold mb-1">{{ p.expiry_date }}</dd>
+
+            <dt class="col-5 text-muted fw-normal">Verify URL</dt>
+            <dd class="col-7 mb-0"><code class="text-break">{{ active_qr.verification_url }}</code></dd>
+          </dl>
+        </div>
+      </div>
+
+      <div class="mt-4 pt-3 border-top small">
+        <div class="fw-semibold mb-1">Botanical Ingredients Included:</div>
+        <div class="text-muted">
+          {% for ing in detail.ingredients %}
+            {{ ing.herb_name }} (<em>{{ ing.botanical_name }}</em>){% if not loop.last %}, {% endif %}
+          {% endfor %}
+        </div>
+        <p class="text-muted mt-2 mb-0" style="font-size: 0.78rem;">
+          Traceability status reflects documented database records &amp; blockchain anchoring only and does not constitute therapeutic or clinical claims.
+        </p>
+      </div>
+    </article>
+  </div>
+</section>
+{% endblock %}

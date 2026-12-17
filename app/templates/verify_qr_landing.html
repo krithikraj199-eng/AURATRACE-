@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% from "components/macros.html" import page_header %}
+
+{% block title %}QR Verification — AURA TRACE{% endblock %}
+
+{% block content %}
+{{ page_header(
+  'Consumer Verification',
+  'Ayurvedic Product Verification',
+  'Read-only provenance summary resolved from the submitted physical packaging QR token.'
+) }}
+
+<section class="aura-section">
+  <div class="container">
+    {% if outcome.state == 'active' %}
+      {% set p = outcome.product %}
+      {% set bc = outcome.blockchain %}
+      {% set qr = outcome.qr %}
+
+      <div class="row g-4">
+        <div class="col-lg-8">
+          <div class="aura-card p-4 p-md-5 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 pb-3 mb-4 border-bottom">
+              <div>
+                <span class="badge text-bg-success mb-2">Active Verification Token</span>
+                <h2 class="h3 fw-bold mb-1">{{ p.product_name }}</h2>
+                <div class="small text-muted">
+                  Code: <code>{{ p.product_code }}</code> &bull; Category: <strong>{{ p.formulation_type }}</strong> &bull;
+                  Token: <code>{{ outcome.token }}</code>
+                </div>
+              </div>
+              <div class="text-md-end small">
+                <div class="fw-semibold">Verified Consumer Scans</div>
+                <span class="fs-5 fw-bold text-success">{{ qr.scan_count }}</span>
+              </div>
+            </div>
+
+            <!-- Honest Blockchain Anchor Status Banner -->
+            <div class="alert alert-{{ bc.badge if bc.badge in ('success','danger','warning') else 'secondary' }} small mb-4">
+              <strong class="d-block mb-1">Blockchain Verification Status: {{ bc.headline }}</strong>
+              <div>{{ bc.explanation }}</div>
+              {% if bc.tx_hash %}
+                <div class="mt-2 pt-2 border-top border-dark border-opacity-10">
+                  Recorded Transaction Hash: <code class="text-break">{{ bc.tx_hash }}</code>
+                  {% if bc.block_number is not none %} (Block #{{ bc.block_number }}){% endif %}
+                </div>
+              {% endif %}
+            </div>
+
+            <div class="row g-3 small mb-4">
+              <div class="col-md-6">
+                <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50">
+                  <h3 class="h6 fw-bold mb-2">Product Specifications</h3>
+                  <dl class="d-grid gap-1 mb-0">
+                    <div><dt class="text-muted fw-normal d-inline">Manufacturer:</dt> <dd class="d-inline fw-semibold">{{ p.manufacturer_org }}</dd></div>
+                    <div><dt class="text-muted fw-normal d-inline">Facility Ref:</dt> <dd class="d-inline">{{ p.facility_reference or 'Recorded Facility' }}</dd></div>
+                    <div><dt class="text-muted fw-normal d-inline">Batch Output:</dt> <dd class="d-inline">{{ p.output_quantity }} {{ p.output_unit }}</dd></div>
+                    {% if p.package_count %}
+                    <div><dt class="text-muted fw-normal d-inline">Packaging:</dt> <dd class="d-inline">{{ p.package_count }} packs &times; {{ p.net_quantity_per_package }} {{ p.net_package_unit }}</dd></div>
+                    {% endif %}
+                    <div><dt class="text-muted fw-normal d-inline">Manufactured:</dt> <dd class="d-inline">{{ p.manufactured_at_utc }}</dd></div>
+                    <div><dt class="text-muted fw-normal d-inline">Expiry Date:</dt> <dd class="d-inline fw-semibold">{{ p.expiry_date }}</dd></div>
+                  </dl>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="border rounded-3 p-3 h-100 bg-light bg-opacity-50">
+                  <h3 class="h6 fw-bold mb-2">Factual Product Description</h3>
+                  <p class="mb-2">{{ p.product_description or 'Botanical product tracked via verified batch custody and quality records.' }}</p>
+                  <p class="text-muted mb-0" style="font-size: 0.78rem;">
+                    Wild-harvest GPS latitude/longitude coordinates and private laboratory documents are withheld for stakeholder and ecological privacy.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <h3 class="h6 fw-bold mb-3">Source Botanical Ingredients &amp; Districts ({{ outcome.ingredients|length }})</h3>
+            <div class="table-responsive">
+              <table class="table table-sm align-middle small mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th scope="col">Herb Species</th>
+                    <th scope="col">Batch Code</th>
+                    <th scope="col">Harvest District / Region</th>
+                    <th scope="col">Allocated</th>
+                    <th scope="col">Lineage Check</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for ing in outcome.ingredients %}
+                  <tr>
+                    <td>
+                      <strong>{{ ing.herb_name }}</strong>
+                      <span class="d-block fst-italic text-muted">{{ ing.botanical_name }}</span>
+                    </td>
+                    <td><code>{{ ing.batch_code }}</code></td>
+                    <td>{{ ing.collection_region or 'Recorded District' }}</td>
+                    <td class="text-nowrap">{{ ing.quantity_used }} {{ ing.unit }}</td>
+                    <td>
+                      <span class="badge text-bg-{{ 'success' if ing.integrity_status == 'verified_match' else 'warning' }}">
+                        {{ ing.integrity_label }}
+                      </span>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="aura-card p-4">
+            <h3 class="h6 fw-bold mb-3">Label Metadata &amp; Day 20 Roadmap</h3>
+            <dl class="d-grid gap-2 small mb-3">
+              <div>
+                <dt class="text-muted fw-normal">Token Issued (UTC)</dt>
+                <dd class="mb-0">{{ qr.created_at_utc }}</dd>
+              </div>
+              {% if qr.last_scanned_at_utc %}
+              <div>
+                <dt class="text-muted fw-normal">Last Scanned (UTC)</dt>
+                <dd class="mb-0">{{ qr.last_scanned_at_utc }}</dd>
+              </div>
+              {% endif %}
+              <div>
+                <dt class="text-muted fw-normal">PNG SHA-256 Digest</dt>
+                <dd class="mb-0"><code class="text-break">{{ qr.image_sha256 }}</code></dd>
+              </div>
+            </dl>
+            <div class="aura-notice small mb-3">
+              <strong>Interactive Provenance Map (Day 20):</strong> Full interactive farm-to-shelf timeline and district-level map will expand this landing view in the next milestone.
+            </div>
+            <a href="{{ url_for('main.verify_product') }}" class="btn btn-aura-outline-dark btn-sm w-100">
+              Look Up Another Token
+            </a>
+          </div>
+        </div>
+      </div>
+
+    {% elif outcome.state == 'revoked' %}
+      <div class="aura-card p-4 p-md-5 mx-auto" style="max-width: 720px;">
+        <div class="alert alert-danger mb-4">
+          <h2 class="h4 fw-bold mb-1">Revoked QR Verification Label</h2>
+          <p class="mb-0">{{ outcome.message }}</p>
+        </div>
+        <dl class="row g-2 small mb-4">
+          <dt class="col-sm-4 text-muted fw-normal">Submitted Token</dt>
+          <dd class="col-sm-8"><code>{{ outcome.token }}</code></dd>
+
+          <dt class="col-sm-4 text-muted fw-normal">Associated Product</dt>
+          <dd class="col-sm-8">{{ outcome.product_name }} (<code>{{ outcome.product_code }}</code>)</dd>
+
+          <dt class="col-sm-4 text-muted fw-normal">Revoked At (UTC)</dt>
+          <dd class="col-sm-8">{{ outcome.revoked_at or 'Recorded' }}</dd>
+
+          <dt class="col-sm-4 text-muted fw-normal">Recorded Reason</dt>
+          <dd class="col-sm-8 fw-semibold">{{ outcome.revocation_reason }}</dd>
+
+          <dt class="col-sm-4 text-muted fw-normal">Replacement Status</dt>
+          <dd class="col-sm-8">
+            {% if outcome.replaced %}
+              Superseded by a newer authorized label issued by the manufacturer.
+            {% else %}
+              Deactivated without replacement. Do not rely on this label for authenticity.
+            {% endif %}
+          </dd>
+        </dl>
+        <a href="{{ url_for('main.verify_product') }}" class="btn btn-aura-outline-dark btn-sm">Return to Lookup</a>
+      </div>
+
+    {% else %}
+      <div class="aura-card p-4 p-md-5 mx-auto" style="max-width: 680px;">
+        <div class="alert alert-warning mb-4">
+          <h2 class="h4 fw-bold mb-1">QR Verification Token Not Found</h2>
+          <p class="mb-0">{{ outcome.message }}</p>
+        </div>
+        <p class="small text-muted mb-4">
+          Submitted Token: <code>{{ outcome.token or 'None' }}</code>. Check that the full URL or token (`ATQR-...`) printed on the package matches exactly.
+        </p>
+        <a href="{{ url_for('main.verify_product') }}" class="btn btn-aura-primary btn-sm">Try Another Lookup</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

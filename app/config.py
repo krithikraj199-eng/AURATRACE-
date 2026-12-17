@@ -39,3 +39,6 @@ class Config:
     # Local Blockchain Configuration
     ETH_RPC_URL = os.getenv("ETH_RPC_URL", "http://127.0.0.1:8545")
     CONTRACT_ADDRESS = os.getenv("CONTRACT_ADDRESS", "")
+
+    # Trusted Public Verification URL (never derived from untrusted Host headers)
+    PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:5000").strip().rstrip("/")

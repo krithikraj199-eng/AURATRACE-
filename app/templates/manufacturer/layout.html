@@ -53,6 +53,10 @@
               <i data-lucide="package-check" width="17" height="17" aria-hidden="true"></i>
               <span>Manufactured Products</span>
             </a>
+            <a class="aura-admin-nav-link {{ 'active' if mfg_section == 'qr' else '' }}" href="{{ url_for('manufacturer.qr_directory') }}">
+              <i data-lucide="qr-code" width="17" height="17" aria-hidden="true"></i>
+              <span>QR Labels &amp; Tokens</span>
+            </a>
             <a class="aura-admin-nav-link" href="{{ url_for('custody.transfers_list') }}">
               <i data-lucide="truck" width="17" height="17" aria-hidden="true"></i>
               <span>Custody History</span>
@@ -65,7 +69,7 @@
               Formulations may consume only batches with accepted <code>qa_passed</code> manufacturer custody and complete laboratory COA evidence.
             </p>
             <p class="mb-0">
-              QR generation arrives on <strong>Day 19</strong> after blockchain wallet integration (Days 15&ndash;18).
+              Scannable PNG/SVG packaging QR labels use trusted server URLs and atomic revocation controls.
             </p>
           </div>
         </div>

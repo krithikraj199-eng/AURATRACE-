@@ -88,10 +88,7 @@ Inside `app/services/manufacturing_service.py`:
 - **Automated Tests:** `tests.test_day14_manufacturing` (`6/6` test methods covering all 54+ Day 14 scenarios), full regression `tests.test_day3_database`–`tests.test_day14_manufacturing` (`91/91` passing), `npx hardhat test` (`25` passing).
 - **Live Playwright Browser E2E:** Verified complete end-to-end chain (3 batches registered, 2 QA-passed + 1 failed Neem blocked, Processor-to-Manufacturer transfers, multi-herb Ashwa+Tulsi product `AT-PD-...`, second extract product from remaining stock, excessive allocation rejected, unrelated manufacturer `403`, Admin monitor, `0` horizontal overflow across `1440x900`, `1024x768`, `768x1024`, `390x844`, `360x800`; 12 screenshots in `docs/screenshots/day14/`).
 - **Roadmap Remaining:**
-  - **Day 15:** Flask-to-blockchain integration & stakeholder wallet mapping.
-  - **Day 16:** Authorized blockchain event recording (`AuraTraceRegistry.sol`).
-  - **Day 17:** Data integrity verification.
-  - **Day 18:** Tampering detection demonstration.
-  - **Day 19:** QR code generation.
-  - **Day 20:** Consumer verification portal.
+  - **Day 15–18:** Completed (`BLOCKCHAIN_INTEGRATION.md`, `BLOCKCHAIN_RECORDING.md`, `INTEGRITY_VERIFICATION.md`, `TAMPER_DETECTION.md`).
+  - **Day 19:** Completed — Product QR code generation (`PNG` + `SVG`), revocation/replacement, printable labels, and public token resolution (`QR_SYSTEM.md`).
+  - **Day 20:** Consumer verification portal (interactive farm-to-shelf timeline & district-level map).
   - **Days 21–22:** End-to-end, physical smartphone GPS (pending HTTPS field test) & security testing.

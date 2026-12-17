@@ -44,6 +44,7 @@ from app.services.tamper_demo_service import (
     TamperDemoGuardError,
     run_synthetic_tamper_showcase,
 )
+from app.services.qr_service import list_qrs_for_admin
 from app.db import db_transaction
 from app.services.wallet_service import (
     WALLET_STATE_LABELS,
@@ -808,4 +809,29 @@ def integrity_demonstration_run():
         showcase=showcase,
         pending_count=_pending_badge_count(),
         admin_section="integrity",
+    )
+
+
+@admin_bp.route("/qr-codes", methods=["GET"])
+@admin_required
+def admin_qr_codes():
+    """Read-only Administrator monitoring of issued and revoked consumer QR codes."""
+    status_filter = (request.args.get("status") or "all").strip().lower()
+    if status_filter not in ("all", "active", "revoked"):
+        status_filter = "all"
+    search = (request.args.get("search") or "").strip()
+    page = _safe_int(request.args.get("page"), 1)
+    listing = list_qrs_for_admin(
+        status_filter=status_filter,
+        search=search,
+        page=page,
+        per_page=15,
+    )
+    return render_template(
+        "admin/qr_codes.html",
+        listing=listing,
+        status_filter=status_filter,
+        search=search,
+        pending_count=_pending_badge_count(),
+        admin_section="qr_codes",
     )

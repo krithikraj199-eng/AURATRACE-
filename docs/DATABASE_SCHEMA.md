@@ -181,11 +181,11 @@ On-chain anchor tracking extended in Migration `009_blockchain_integration.sql` 
 - **Primary Key:** `tx_record_id`
 - **Unique Keys:** `uq_btx_event_uuid` (`event_uuid`), `uq_btx_tx_hash` (`tx_hash`)
 
-### 11. `qr_codes`
-Generated consumer verification QR tokens, verification URLs, PNG paths, and scan counters.
+### 11. `qr_codes` (Extended in Migration `011_qr_codes_governance.sql`)
+Generated consumer verification QR tokens (`ATQR-...`), trusted verification URLs, private `uploads/qrcodes/` PNG/SVG paths & SHA-256 digests (`qr_image_path`, `qr_svg_path`, `image_sha256`, `svg_sha256`), revocation metadata (`revoked_by_user_id`, `revoked_at`, `revocation_reason`, `replaced_by_qr_id`), `scan_count`, and engine-enforced single-active-QR uniqueness (`active_product_guard` `VIRTUAL` generated column).
 - **Primary Key:** `qr_id`
-- **Unique Key:** `uq_qr_token` (`qr_token`)
-- **Foreign Key:** `product_id -> products(product_id)`
+- **Unique Keys:** `uq_qr_token` (`qr_token`), `uq_qr_active_product` (`active_product_guard`)
+- **Foreign Keys:** `product_id -> products(product_id)`, `created_by_user_id -> users(user_id)`, `revoked_by_user_id -> users(user_id)`
 
 ### 12. `audit_logs`
 Append-only audit log for stakeholder actions and anonymous public QR scans (`actor_user_id` nullable with `ON DELETE SET NULL`).

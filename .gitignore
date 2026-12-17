@@ -39,6 +39,7 @@ blockchain/typechain-types/
 
 # Generated QR codes & user uploads
 app/static/qrcodes/*.png
+app/static/qrcodes/*.svg
 app/static/uploads/
 uploads/
 

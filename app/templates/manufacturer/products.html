@@ -77,7 +77,7 @@
             <td class="small">{{ p.ingredient_count }} herb batch(es)</td>
             <td class="small">
               {{ tx_status_pill(p.blockchain_status) }}
-              <span class="d-block text-muted mt-1">{{ p.qr_token if p.qr_token else 'QR Pending (Day 19)' }}</span>
+              <span class="d-block text-muted mt-1">{{ p.qr_token if p.qr_token else 'QR Not Generated' }}</span>
             </td>
             <td>
               <a href="{{ url_for('manufacturer.product_detail', product_code=p.product_code) }}" class="btn btn-aura-outline-dark btn-sm">
