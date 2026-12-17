@@ -55,7 +55,8 @@ D:\PROJECTS\AURA TRACE
 │   ├── PROCESSING.md
 │   ├── PROGRESS.md
 │   ├── PROJECT_PLAN_25_DAYS.md
-│   └── QUALITY_INSPECTION.md
+│   ├── QUALITY_INSPECTION.md
+│   └── TAMPER_DETECTION.md
 ├── tests/
 ├── .env.example
 ├── .gitignore
@@ -94,4 +95,8 @@ D:\PROJECTS\AURA TRACE
 5. Run the Flask server:
    ```powershell
    .\venv\Scripts\python.exe run.py
+   ```
+6. Run full Python regression and isolated tamper-detection tests (requires running MySQL 8.4 on `3307` and local Hardhat RPC on `8545`):
+   ```powershell
+   .\venv\Scripts\python.exe -m unittest discover -s tests -p "test_day*.py" -v
    ```

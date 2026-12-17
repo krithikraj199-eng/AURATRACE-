@@ -105,7 +105,7 @@ def _sign_unsigned_tx(acct, unsigned_tx: dict) -> str:
     return raw if raw.startswith("0x") else "0x" + raw
 
 
-def _cleanup_test_day15_data() -> None:
+def _cleanup_test_day15_data(isolated_contract_addr: str | None = None) -> None:
     """Remove clearly marked test_day15_ DB records and temporary test uploads."""
     # Collect uploaded paths before deleting rows
     for sql in (
@@ -193,7 +193,9 @@ def _cleanup_test_day15_data() -> None:
             (f"{TEST_PREFIX}%",),
         )
         cur.execute("DELETE FROM users WHERE email LIKE %s", (f"{TEST_PREFIX}%",))
-        cur.execute("DELETE FROM blockchain_deployments WHERE notes LIKE %s OR contract_address != %s", ("%test%", ""))
+        cur.execute("DELETE FROM blockchain_deployments WHERE notes LIKE %s", ("%test%",))
+        if isolated_contract_addr:
+            cur.execute("DELETE FROM blockchain_deployments WHERE contract_address = %s", (isolated_contract_addr,))
 
 
 class Day15BlockchainIntegrationTests(unittest.TestCase):
@@ -277,9 +279,10 @@ class Day15BlockchainIntegrationTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
+        iso_addr = getattr(cls, "isolated_contract_addr", None)
         cls.app.config["CONTRACT_ADDRESS"] = cls.orig_contract_addr
-        _cleanup_test_day15_data()
-        # Restore active deployment snapshot back to primary .env contract
+        _cleanup_test_day15_data(isolated_contract_addr=iso_addr)
+        # Preserve existing active deployment snapshot on primary .env contract
         verify_and_record_deployment(record_snapshot=True)
         cls.ctx.pop()
 

@@ -68,9 +68,14 @@ class BlockchainError(Exception):
 
 
 def get_web3_client() -> Web3:
-    """Return a Web3 HTTPProvider client bound to ETH_RPC_URL."""
+    """Return a Web3 HTTPProvider client bound to ETH_RPC_URL without stale keep-alive sockets."""
     rpc_url = current_app.config["ETH_RPC_URL"]
-    return Web3(Web3.HTTPProvider(rpc_url, request_kwargs={"timeout": 5}))
+    return Web3(
+        Web3.HTTPProvider(
+            rpc_url,
+            request_kwargs={"timeout": 5, "headers": {"Connection": "close"}},
+        )
+    )
 
 
 def load_registry_abi() -> list[dict]:

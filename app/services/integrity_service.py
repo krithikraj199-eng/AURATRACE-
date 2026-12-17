@@ -896,6 +896,90 @@ def _verify_onchain_event_independent(
     return result
 
 
+def build_integrity_guidance(report: dict[str, Any]) -> dict[str, Any]:
+    """Build accessible plain-English + technical guidance answering the 5 audit questions."""
+    status = report.get("status") or "verification_error"
+    checks = report.get("checks") or {}
+    fp = report.get("fingerprints") or {}
+    failed_checks = [k.replace("_", " ").title() for k, v in checks.items() if not v]
+
+    checked_parts = [
+        "Canonical SHA-256 recalculation from persisted MySQL columns",
+        "Stored operational record_hash vs blockchain_transactions.data_hash",
+    ]
+    if (report.get("evidence") or {}).get("status") not in ("not_applicable", "optional_absent", None):
+        checked_parts.append("Supporting file disk bytes SHA-256 verification")
+    if report.get("tx_hash") or status in ("verified_match", "integrity_mismatch", "reconciliation_required"):
+        checked_parts.append("Independent Hardhat receipt, block hash, signer, calldata, logs, and getSupplyEvent()")
+
+    anchor_map = {
+        "verified_match": "Original on-chain anchor confirmed on active registry deployment.",
+        "integrity_mismatch": (
+            "Original on-chain anchor preserved on contract and still reflects pre-tamper fingerprint."
+            if fp.get("onchain_hash")
+            else "Blockchain proof check failed or missing."
+        ),
+        "evidence_mismatch": "Original operational digest & evidence SHA-256 preserved; disk file diverges.",
+        "evidence_missing": "Supporting file missing or unreadable on disk; integrity proof incomplete.",
+        "pending_anchor": "Not anchored yet — awaiting stakeholder wallet signature and mining.",
+        "blockchain_unavailable": "Cannot inspect on-chain anchor while Ethereum RPC node is offline.",
+        "deployment_mismatch": "Transaction belongs to a different chain ID, contract address, or bytecode.",
+        "reconciliation_required": (
+            "Original historical tx_hash & block metadata preserved in MySQL; prior local Hardhat chain state "
+            "is absent after node restart (replacement node running)."
+        ),
+        "incomplete_lineage": "One or more required supply-chain stages or ingredient anchors are incomplete.",
+        "verification_error": "Operational record or supported schema could not be evaluated.",
+    }
+
+    investigation_map = {
+        "verified_match": (False, "No Investigation Required", "shield-check", "success"),
+        "integrity_mismatch": (True, "Immediate Integrity Investigation Required", "shield-alert", "danger"),
+        "evidence_mismatch": (True, "Immediate Evidence Tamper Investigation Required", "file-warning", "danger"),
+        "evidence_missing": (True, "Evidence Recovery / Audit Required", "file-x", "danger"),
+        "deployment_mismatch": (True, "Contract / Deployment Audit Required", "alert-octagon", "danger"),
+        "reconciliation_required": (True, "Chain Reconciliation Needed (Post-Restart)", "refresh-cw", "warning"),
+        "incomplete_lineage": (True, "Incomplete Supply-Chain Lineage Review", "git-branch", "warning"),
+        "pending_anchor": (False, "Awaiting Stakeholder On-Chain Confirmation", "clock", "warning"),
+        "blockchain_unavailable": (True, "Restore Ethereum RPC Node & Re-Verify", "wifi-off", "secondary"),
+        "verification_error": (True, "Operational Data Lookup Error", "alert-triangle", "danger"),
+    }
+    inv_req, inv_label, icon_name, tone = investigation_map.get(
+        status,
+        (True, "Manual Review Required", "alert-triangle", "secondary"),
+    )
+
+    source_label = (
+        "Earlier Persisted Audit Snapshot"
+        if report.get("is_snapshot")
+        else "Live Read-Only Verification"
+    )
+
+    if status == "verified_match":
+        what_failed = "None — all executed local, evidence, and on-chain checks passed."
+    elif status in ("blockchain_unavailable", "pending_anchor", "reconciliation_required"):
+        what_failed = report.get("explanation") or anchor_map.get(status, "")
+    elif failed_checks:
+        what_failed = f"{report.get('explanation', '')} (Failed checks: {', '.join(failed_checks)})"
+    else:
+        what_failed = report.get("explanation") or "Verification check did not pass."
+
+    return {
+        "what_checked": "; ".join(checked_parts),
+        "what_failed": what_failed,
+        "anchor_availability": anchor_map.get(status, "Unknown anchor availability."),
+        "investigation_required": inv_req,
+        "investigation_label": inv_label,
+        "icon_name": icon_name,
+        "tone": tone,
+        "verification_source": source_label,
+        "audit_boundary_note": (
+            "Cryptographic verification detects what changed after anchoring, not which account altered MySQL directly. "
+            "Audit-log immutability outside Flask relies on MySQL privilege separation."
+        ),
+    }
+
+
 def verify_operational_event_integrity(
     event_uuid: str,
     *,
@@ -1002,7 +1086,7 @@ def verify_operational_event_integrity(
             "supporting evidence, and independent on-chain proof match identically."
         )
 
-    return {
+    payload_out = {
         "event_uuid": clean_uuid,
         "tx_record_id": int(btx["tx_record_id"]),
         "entity_type": btx["entity_type"],
@@ -1033,6 +1117,8 @@ def verify_operational_event_integrity(
         "verified_at": verified_at,
         "canonical_preview_redacted": local_res.get("canonical_preview_redacted"),
     }
+    payload_out["guidance"] = build_integrity_guidance(payload_out)
+    return payload_out
 
 
 def _inventory_consistency_for_batch(batch: dict[str, Any]) -> dict[str, Any]:
@@ -1057,14 +1143,22 @@ def _inventory_consistency_for_batch(batch: dict[str, Any]) -> dict[str, Any]:
         "SELECT processing_id, output_quantity FROM processing_records WHERE batch_id = %s ORDER BY processing_id ASC LIMIT 1",
         (batch_id,),
     )
+    col_qty_row = fetch_one(
+        "SELECT collection_quantity FROM collection_records WHERE batch_id = %s ORDER BY collection_id ASC LIMIT 1",
+        (batch_id,),
+    )
+    origin_matches_collection = True
+    if col_qty_row and col_qty_row.get("collection_quantity") is not None:
+        origin_matches_collection = Decimal(str(col_qty_row["collection_quantity"])) == orig_qty
+
     if has_processing:
         proc_out = Decimal(str(has_processing["output_quantity"]))
         expected_remaining = proc_out - total_allocated
-        consistent = (proc_qty == proc_out) and (expected_remaining == rem_qty) and (rem_qty >= Decimal("0"))
+        consistent = origin_matches_collection and (proc_qty == proc_out) and (expected_remaining == rem_qty) and (rem_qty >= Decimal("0"))
     else:
         proc_out = proc_qty
         expected_remaining = orig_qty - total_allocated
-        consistent = (expected_remaining == rem_qty) and (total_allocated == Decimal("0"))
+        consistent = origin_matches_collection and (expected_remaining == rem_qty) and (total_allocated == Decimal("0"))
 
     return {
         "consistent": bool(consistent),
@@ -1333,7 +1427,7 @@ def verify_herb_batch_integrity(
             "(batch remains blocked from manufacturing)."
         )
 
-    return {
+    batch_out = {
         "batch_code": clean_code,
         "batch": batch,
         "found": True,
@@ -1353,6 +1447,8 @@ def verify_herb_batch_integrity(
         "quality_vs_integrity_note": quality_vs_integrity_note,
         "verified_at": verified_at,
     }
+    batch_out["guidance"] = build_integrity_guidance(batch_out)
+    return batch_out
 
 
 def verify_product_integrity(
@@ -1545,7 +1641,7 @@ def verify_product_integrity(
         ],
     }
 
-    return {
+    prod_out = {
         "product_code": clean_code,
         "product": product,
         "found": True,
@@ -1561,6 +1657,8 @@ def verify_product_integrity(
         "sanitized_consumer_summary": sanitized_consumer_summary,
         "verified_at": verified_at,
     }
+    prod_out["guidance"] = build_integrity_guidance(prod_out)
+    return prod_out
 
 
 def _deduplicated_batch_statistics(product_codes: list[str], deploy_ctx: dict[str, Any]) -> dict[str, Any]:

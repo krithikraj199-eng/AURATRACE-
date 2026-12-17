@@ -1,0 +1,134 @@
+{% extends "admin/layout.html" %}
+
+{% block title %}Isolated Tamper Detection Showcase — AURA TRACE{% endblock %}
+{% block admin_heading %}Isolated Tamper Detection &amp; Security Showcase{% endblock %}
+{% block admin_subheading %}Synthetic, self-cleaning cryptographic demonstrations verifying three-way tamper detection without altering retained demonstration data.{% endblock %}
+
+{% block admin_main %}
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0 d-inline-flex align-items-center gap-2">
+        <i data-lucide="shield-alert" width="18" height="18" class="text-warning" aria-hidden="true"></i>
+        Synthetic Isolation &amp; Safety Guarantees
+      </h2>
+      <span class="small text-muted d-block">
+        Strictly scoped to ephemeral test contracts &amp; prefixed synthetic fixtures (<code>iso_day18_*</code>).
+      </span>
+    </div>
+    <a href="{{ url_for('admin.integrity_overview') }}" class="btn btn-aura-outline-dark btn-sm">
+      Back to Integrity Centre
+    </a>
+  </div>
+
+  <div class="p-4 small">
+    <div class="alert alert-warning d-flex align-items-start gap-2 mb-3">
+      <i data-lucide="lock" width="18" height="18" class="flex-shrink-0 mt-1" aria-hidden="true"></i>
+      <div>
+        <strong>Production &amp; Retained Record Protection Active:</strong>
+        Retained batches (<code>AT-HB-20261207-*</code>), products (<code>AT-PD-20261207-*</code>), and the active application contract
+        cannot be edited through this page. Running the showcase deploys a fresh disposable smart contract, executes controlled tamper &amp;
+        outage checks in isolation, restores &amp; removes temporary fixtures automatically, and leaves active contract counts untouched.
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div class="text-muted">
+        Covers: <strong>Baseline Match</strong>, <strong>Direct SQL Quantity Tamper</strong>, <strong>Double Local Hash Rewrite vs On-Chain Proof</strong>,
+        <strong>Altered PDF Evidence</strong>, <strong>Missing COA Impact on Lineage</strong>, <strong>Node Offline Distinction</strong>, and <strong>Clean Restoration</strong>.
+      </div>
+      <form method="post" action="{{ url_for('admin.integrity_demonstration_run') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-aura-primary btn-sm d-inline-flex align-items-center gap-2">
+          <i data-lucide="play-circle" width="16" height="16" aria-hidden="true"></i>
+          Run Isolated Tamper Demonstration
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if showcase %}
+<div class="aura-dash-panel mb-4">
+  <div class="aura-dash-panel-header">
+    <div>
+      <h2 class="h6 fw-bold mb-0">{{ showcase.label }}</h2>
+      <span class="small text-muted">
+        Run ID: <code>{{ showcase.run_tag }}</code> &bull;
+        Executed: {{ showcase.executed_at }} &bull;
+        Isolated Contract: <code class="text-break">{{ showcase.isolated_contract_address }}</code>
+      </span>
+    </div>
+    <span class="badge text-bg-{% if showcase.primary_registry_counts_unchanged %}success{% else %}danger{% endif %}">
+      Primary Registry Counts Unchanged: {{ showcase.primary_registry_counts }}
+    </span>
+  </div>
+
+  <div class="p-4 d-grid gap-3">
+    {% for sc in showcase.scenarios %}
+    <div class="border rounded-3 p-3 bg-white">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+        <div>
+          <h3 class="h6 fw-bold mb-1 d-inline-flex align-items-center gap-2">
+            <i data-lucide="{{ sc.guidance.icon_name }}" width="16" height="16" aria-hidden="true"></i>
+            {{ sc.title }}
+          </h3>
+          <p class="small text-muted mb-0">{{ sc.action }}</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span class="badge text-bg-{{ sc.badge if sc.badge in ('success','danger','warning') else 'secondary' }}">
+            {{ sc.status_label }} ({{ sc.status }})
+          </span>
+          <span class="badge text-bg-light border text-dark">
+            {{ sc.guidance.investigation_label }}
+          </span>
+        </div>
+      </div>
+
+      <div class="row g-2 small mt-2 pt-2 border-top">
+        <div class="col-md-6">
+          <div class="text-muted">What Was Checked &amp; Findings</div>
+          <div>{{ sc.guidance.what_failed }}</div>
+        </div>
+        <div class="col-md-6">
+          <div class="text-muted">Original On-Chain Anchor Availability</div>
+          <div>{{ sc.guidance.anchor_availability }}</div>
+        </div>
+        {% if sc.recomputed_hash or sc.operational_hash or sc.onchain_hash %}
+        <div class="col-12 mt-2">
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered mb-0" style="font-size: 0.78rem;">
+              <thead class="table-light">
+                <tr>
+                  <th>1. Recalculated SHA-256</th>
+                  <th>2a. Stored Record Hash</th>
+                  <th>2b. Blockchain Queue Hash</th>
+                  <th>3. On-Chain Contract Digest</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code class="text-break">{{ sc.recomputed_hash or 'N/A' }}</code></td>
+                  <td><code class="text-break">{{ sc.operational_hash or 'N/A' }}</code></td>
+                  <td><code class="text-break">{{ sc.queue_hash or 'N/A' }}</code></td>
+                  <td><code class="text-break">{{ sc.onchain_hash or 'Unavailable / N/A' }}</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {% endif %}
+        <div class="col-12 small text-muted mt-1">
+          <strong>Outcome Note ({{ sc.guidance.verification_source }}):</strong> {{ sc.snapshot_note }}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+<div class="aura-dash-panel p-4 text-center small text-muted">
+  Click <strong>Run Isolated Tamper Demonstration</strong> above to generate a live cryptographic proof walkthrough on a disposable isolated contract.
+</div>
+{% endif %}
+{% endblock %}

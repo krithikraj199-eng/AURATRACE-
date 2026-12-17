@@ -17,9 +17,48 @@
   </div>
 
   <div class="p-4">
-    <div class="alert alert-{{ report.status_meta.badge if report.status_meta.badge in ('success','danger','warning') else 'secondary' }} small mb-4">
-      <strong>{{ report.status_meta.label }}:</strong> {{ report.explanation }}
+    <div class="alert alert-{{ report.status_meta.badge if report.status_meta.badge in ('success','danger','warning') else 'secondary' }} small mb-3 d-flex align-items-start gap-2">
+      <i data-lucide="{{ report.guidance.icon_name if report.guidance else 'shield' }}" width="18" height="18" class="flex-shrink-0 mt-1" aria-hidden="true"></i>
+      <div>
+        <strong>{{ report.status_meta.label }}:</strong> {{ report.explanation }}
+      </div>
     </div>
+
+    {% if report.guidance %}
+    <div class="border rounded-3 p-3 mb-4 bg-light bg-opacity-50 small">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-2 border-bottom">
+        <span class="fw-bold d-inline-flex align-items-center gap-2">
+          <i data-lucide="{{ report.guidance.icon_name }}" width="16" height="16" aria-hidden="true"></i>
+          Integrity Audit Breakdown
+        </span>
+        <div class="d-flex flex-wrap gap-2">
+          <span class="badge text-bg-{{ report.guidance.tone if report.guidance.tone in ('success','danger','warning') else 'secondary' }}">
+            {{ report.guidance.investigation_label }}
+          </span>
+          <span class="badge text-bg-light border text-dark">
+            Source: {{ report.guidance.verification_source }}
+          </span>
+        </div>
+      </div>
+      <div class="row g-2">
+        <div class="col-md-6">
+          <div class="text-muted">What Was Checked</div>
+          <div class="fw-medium">{{ report.guidance.what_checked }}</div>
+        </div>
+        <div class="col-md-6">
+          <div class="text-muted">What Failed / Findings</div>
+          <div class="fw-medium">{{ report.guidance.what_failed }}</div>
+        </div>
+        <div class="col-md-12">
+          <div class="text-muted">Original On-Chain Anchor Availability</div>
+          <div class="fw-medium">{{ report.guidance.anchor_availability }}</div>
+        </div>
+      </div>
+      <div class="text-muted mt-2 pt-2 border-top" style="font-size: 0.78rem;">
+        <strong>Scope Note:</strong> {{ report.guidance.audit_boundary_note }}
+      </div>
+    </div>
+    {% endif %}
 
     <div class="row g-4 small mb-4">
       <div class="col-lg-6">

@@ -40,6 +40,11 @@ from app.services.integrity_service import (
     verify_operational_event_integrity,
     verify_product_integrity,
 )
+from app.services.tamper_demo_service import (
+    TamperDemoGuardError,
+    run_synthetic_tamper_showcase,
+)
+from app.db import db_transaction
 from app.services.wallet_service import (
     WALLET_STATE_LABELS,
     WalletGovernanceError,
@@ -746,3 +751,61 @@ def admin_integrity_scan():
         "success" if scan["overall_status"] == "verified_match" else "warning",
     )
     return redirect(url_for("admin.integrity_overview", search=search, event_type=event_type, tx_status=tx_status))
+
+
+@admin_bp.route("/integrity/demonstration", methods=["GET"])
+@admin_required
+def integrity_demonstration():
+    """Display the strictly isolated synthetic tamper-detection demonstration console."""
+    return render_template(
+        "admin/integrity_demonstration.html",
+        showcase=None,
+        pending_count=_pending_badge_count(),
+        admin_section="integrity",
+    )
+
+
+@admin_bp.route("/integrity/demonstration/run", methods=["POST"])
+@admin_required
+def integrity_demonstration_run():
+    """Execute self-cleaning isolated synthetic tamper verification showcase (zero retained data impact)."""
+    actor_id = int(g.current_user["user_id"])
+    try:
+        showcase = run_synthetic_tamper_showcase()
+    except TamperDemoGuardError as err:
+        flash(str(err), "error")
+        return redirect(url_for("admin.integrity_demonstration"))
+    except Exception as exc:
+        flash(f"Isolated demonstration could not complete: {exc}", "error")
+        return redirect(url_for("admin.integrity_demonstration"))
+
+    import json as _json
+    with db_transaction(dictionary=True) as (_c, cursor):
+        cursor.execute(
+            """
+            INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, details_json, ip_address)
+            VALUES (%s, 'INTEGRITY_SYNTHETIC_DEMO_EXECUTED', 'integrity_demonstration', NULL, %s, %s)
+            """,
+            (
+                actor_id,
+                _json.dumps({
+                    "run_tag": showcase["run_tag"],
+                    "isolated_contract_address": showcase["isolated_contract_address"],
+                    "primary_registry_counts_unchanged": showcase["primary_registry_counts_unchanged"],
+                    "scenario_count": len(showcase["scenarios"]),
+                }, sort_keys=True),
+                _client_ip(),
+            ),
+        )
+
+    flash(
+        f"Isolated tamper showcase ({showcase['run_tag']}) verified {len(showcase['scenarios'])} scenarios "
+        "with zero retained-data or active-registry changes.",
+        "success",
+    )
+    return render_template(
+        "admin/integrity_demonstration.html",
+        showcase=showcase,
+        pending_count=_pending_badge_count(),
+        admin_section="integrity",
+    )

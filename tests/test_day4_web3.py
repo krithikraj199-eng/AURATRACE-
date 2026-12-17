@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import unittest
 
 from app import create_app
 from app.blockchain import (
+    FALLBACK_ARTIFACT_PATH,
     BlockchainError,
     check_blockchain_health,
     get_registry_contract,
@@ -56,40 +58,57 @@ class Day4Web3Tests(unittest.TestCase):
         self.assertFalse(deployed)
         self.assertEqual(code_len, 0)
 
-    def test_03_read_only_call_and_controlled_demo_transaction(self) -> None:
+    def test_03_read_only_call_and_isolated_smoke_transaction(self) -> None:
         w3 = get_web3_client()
-        contract = get_registry_contract(w3)
+        primary_contract = get_registry_contract(w3)
+        counts_before = list(primary_contract.functions.getTotalCounts().call())
 
-        admin_addr = contract.functions.admin().call()
+        admin_addr = primary_contract.functions.admin().call()
         self.assertEqual(admin_addr, w3.eth.accounts[0])
 
-        role, is_auth = contract.functions.getAccountRole(admin_addr).call()
+        role, is_auth = primary_contract.functions.getAccountRole(admin_addr).call()
         self.assertEqual(role, 1)  # Role.Administrator
         self.assertTrue(is_auth)
 
-        # Controlled demonstration transaction using unlocked local Hardhat accounts
+        # Deploy an isolated disposable contract instance so smoke transactions
+        # never pollute the active application registry's counters or events.
+        artifact = json.loads(FALLBACK_ARTIFACT_PATH.read_text(encoding="utf-8"))
+        factory = w3.eth.contract(abi=artifact["abi"], bytecode=artifact["bytecode"])
+        tx_deploy = factory.constructor().transact({"from": admin_addr})
+        receipt_deploy = w3.eth.wait_for_transaction_receipt(tx_deploy)
+        self.assertEqual(receipt_deploy.status, 1)
+        isolated = w3.eth.contract(
+            address=receipt_deploy.contractAddress,
+            abi=artifact["abi"],
+        )
+
+        # Controlled smoke transaction on the isolated deployment
         farmer_addr = w3.eth.accounts[1]
-        tx_reg = contract.functions.registerAccount(farmer_addr, 2).transact(
+        tx_reg = isolated.functions.registerAccount(farmer_addr, 2).transact(
             {"from": admin_addr}
         )
         receipt_reg = w3.eth.wait_for_transaction_receipt(tx_reg)
         self.assertEqual(receipt_reg.status, 1)
 
-        batch_id = f"WEB3-DEMO-{receipt_reg.blockNumber}"
+        batch_id = f"WEB3-ISO-{receipt_reg.blockNumber}"
         event_id = f"WEB3-EV-{receipt_reg.blockNumber}"
         digest = hashlib.sha256(f"{batch_id}|Withania somnifera".encode("utf-8")).digest()
 
-        tx_batch = contract.functions.registerHerbBatch(
+        tx_batch = isolated.functions.registerHerbBatch(
             batch_id, event_id, "ASHWAGANDHA", digest
         ).transact({"from": farmer_addr})
         receipt_batch = w3.eth.wait_for_transaction_receipt(tx_batch)
         self.assertEqual(receipt_batch.status, 1)
 
-        matches, committed = contract.functions.verifyBatchLatestHash(
+        matches, committed = isolated.functions.verifyBatchLatestHash(
             batch_id, digest
         ).call()
         self.assertTrue(matches)
         self.assertEqual(committed, digest)
+
+        # Primary application registry counters must remain unchanged
+        counts_after = list(primary_contract.functions.getTotalCounts().call())
+        self.assertEqual(counts_before, counts_after)
 
 
 if __name__ == "__main__":
