@@ -20,6 +20,8 @@ fix_mysql.py
 # Logs & local database dumps / backups (keep database/schema.sql & migrations tracked)
 *.log
 logs/
+backups/
+blockchain/anvil_state/
 *.dump
 *.sql.gz
 *_dump.sql

@@ -10,6 +10,7 @@ from typing import Any
 from eth_account import Account
 from eth_account.messages import encode_defunct
 from flask import current_app
+import requests
 from web3 import Web3
 from web3.logs import DISCARD
 
@@ -68,12 +69,15 @@ class BlockchainError(Exception):
 
 
 def get_web3_client() -> Web3:
-    """Return a Web3 HTTPProvider client bound to ETH_RPC_URL without stale keep-alive sockets."""
+    """Return a Web3 HTTPProvider client bound to ETH_RPC_URL preserving JSON headers without keep-alive leaks."""
     rpc_url = current_app.config["ETH_RPC_URL"]
+    session = requests.Session()
+    session.headers.update({"Connection": "close"})
     return Web3(
         Web3.HTTPProvider(
             rpc_url,
-            request_kwargs={"timeout": 5, "headers": {"Connection": "close"}},
+            session=session,
+            request_kwargs={"timeout": 5},
         )
     )
 

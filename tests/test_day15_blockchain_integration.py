@@ -210,14 +210,22 @@ class Day15BlockchainIntegrationTests(unittest.TestCase):
         init_database_schema()
         seed_botanical_catalog()
         cls.orig_contract_addr = cls.app.config["CONTRACT_ADDRESS"]
+        cls.orig_rpc_url = cls.app.config["ETH_RPC_URL"]
+        prev_active = fetch_one("SELECT deployment_id FROM blockchain_deployments WHERE is_active = 1 ORDER BY deployment_id DESC LIMIT 1")
+        cls.orig_active_deployment_id = int(prev_active["deployment_id"]) if prev_active else None
+        max_dep = fetch_one("SELECT COALESCE(MAX(deployment_id), 0) AS mx FROM blockchain_deployments")
+        cls.orig_max_deployment_id = int(max_dep["mx"]) if max_dep else 0
 
         _cleanup_test_day15_data()
         login_rate_limiter._attempts.clear()
 
-        # Deploy an isolated AuraTraceRegistry instance for Day 15 test transactions
-        cls.w3 = get_web3_client()
-        if not cls.w3.is_connected():
-            raise RuntimeError("Hardhat local RPC must be running on ETH_RPC_URL for Day 15 tests.")
+        # Boot a dedicated ephemeral test Anvil node on a free loopback port so
+        # Day 15 tests never write transactions or mutate state on primary 8545.
+        from tests.blockchain_test_utils import EphemeralAnvilNode
+        cls.ephemeral_rpc = EphemeralAnvilNode().start()
+        cls.app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
+        cls.w3 = cls.ephemeral_rpc.w3
+        assert cls.w3 is not None and cls.w3.is_connected()
 
         artifact = json.loads(FALLBACK_ARTIFACT_PATH.read_text(encoding="utf-8"))
         # Hardhat default deployer #0 funds ephemeral test wallets created strictly in test memory
@@ -281,9 +289,19 @@ class Day15BlockchainIntegrationTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         iso_addr = getattr(cls, "isolated_contract_addr", None)
         cls.app.config["CONTRACT_ADDRESS"] = cls.orig_contract_addr
+        cls.app.config["ETH_RPC_URL"] = cls.orig_rpc_url
         _cleanup_test_day15_data(isolated_contract_addr=iso_addr)
-        # Preserve existing active deployment snapshot on primary .env contract
-        verify_and_record_deployment(record_snapshot=True)
+        # Restore exact prior active deployment_id cleanly instead of inserting new primary snapshot rows
+        with db_transaction(dictionary=False) as (_, cur):
+            if getattr(cls, "orig_max_deployment_id", None) is not None:
+                cur.execute("DELETE FROM blockchain_deployments WHERE deployment_id > %s", (cls.orig_max_deployment_id,))
+            if getattr(cls, "orig_active_deployment_id", None) is not None:
+                cur.execute(
+                    "UPDATE blockchain_deployments SET is_active = CASE WHEN deployment_id = %s THEN 1 ELSE 0 END",
+                    (cls.orig_active_deployment_id,),
+                )
+        if hasattr(cls, "ephemeral_rpc"):
+            cls.ephemeral_rpc.stop()
         cls.ctx.pop()
 
     def _login_as(self, app_obj, email: str):
@@ -737,6 +755,7 @@ class Day15BlockchainIntegrationTests(unittest.TestCase):
         http_app = create_app()
         http_app.config["TESTING"] = True
         http_app.config["CONTRACT_ADDRESS"] = self.isolated_contract_addr
+        http_app.config["ETH_RPC_URL"] = self.ephemeral_rpc.rpc_url
 
         # Anonymous users redirected from /wallet and /admin/blockchain
         anon = http_app.test_client()

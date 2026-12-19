@@ -1044,3 +1044,152 @@ code {
     height: 290px;
   }
 }
+
+/* ==========================================================================
+   Day 20 Consumer Verification Portal, Timeline & Regional Origin Map
+   ========================================================================== */
+
+.aura-consumer-hero {
+  background: linear-gradient(135deg, rgba(11, 45, 28, 0.04) 0%, rgba(193, 215, 183, 0.22) 100%);
+  border: 1px solid var(--aura-border);
+  border-radius: var(--aura-radius-md);
+}
+
+.aura-editorial-thumb {
+  width: 92px;
+  height: 92px;
+  object-fit: cover;
+  border-radius: var(--aura-radius-sm);
+  border: 1px solid var(--aura-border);
+}
+
+.aura-ingredient-tab {
+  border: 1px solid var(--aura-border);
+  background-color: var(--aura-white);
+  color: var(--aura-charcoal);
+  border-radius: var(--aura-radius-sm);
+  padding: 0.7rem 1rem;
+  text-align: left;
+  transition: border-color 180ms var(--aura-ease), background-color 180ms var(--aura-ease), transform 180ms var(--aura-ease);
+}
+
+.aura-ingredient-tab:hover,
+.aura-ingredient-tab:focus-visible {
+  border-color: var(--aura-herbal);
+  background-color: rgba(193, 215, 183, 0.22);
+}
+
+.aura-ingredient-tab.is-active {
+  background: var(--aura-forest);
+  color: var(--aura-ivory);
+  border-color: var(--aura-forest);
+  box-shadow: var(--aura-shadow-soft);
+}
+
+.aura-ingredient-tab.is-active .text-muted {
+  color: rgba(247, 247, 233, 0.78) !important;
+}
+
+.aura-stage-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.aura-stage-chip {
+  font-size: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--aura-border);
+  background: var(--aura-ivory);
+  color: var(--aura-forest);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.aura-stage-chip:hover,
+.aura-stage-chip:focus-visible {
+  background: var(--aura-sage);
+  color: var(--aura-forest);
+}
+
+.aura-timeline-v2 {
+  position: relative;
+  padding-left: 2.15rem;
+}
+
+.aura-timeline-v2::before {
+  content: "";
+  position: absolute;
+  left: 0.82rem;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  width: 2px;
+  background: rgba(36, 92, 53, 0.22);
+}
+
+.aura-timeline-step {
+  position: relative;
+  margin-bottom: 0.85rem;
+  border: 1px solid var(--aura-border);
+  border-radius: var(--aura-radius-sm);
+  background: var(--aura-white);
+  transition: box-shadow 180ms var(--aura-ease);
+}
+
+.aura-timeline-step.is-absent {
+  background: #FAFAF5;
+  border-style: dashed;
+}
+
+.aura-timeline-dot {
+  position: absolute;
+  left: -1.88rem;
+  top: 0.95rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--aura-herbal);
+  color: var(--aura-white);
+  border: 2px solid var(--aura-ivory);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+}
+
+.aura-timeline-step.is-pending .aura-timeline-dot {
+  background: #B47812;
+}
+
+.aura-timeline-step.is-issue .aura-timeline-dot {
+  background: #9B2C2C;
+}
+
+.aura-timeline-step.is-absent .aura-timeline-dot {
+  background: #6C757D;
+}
+
+.aura-timeline-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  color: inherit;
+}
+
+.aura-timeline-details {
+  border-top: 1px solid rgba(11, 45, 28, 0.08);
+  padding: 0.75rem 1rem;
+  background: rgba(247, 247, 233, 0.45);
+  font-size: 0.84rem;
+}
+
+.aura-qa-stat-box {
+  background: var(--aura-ivory);
+  border: 1px solid var(--aura-border);
+  border-radius: var(--aura-radius-sm);
+  padding: 0.65rem 0.85rem;
+}

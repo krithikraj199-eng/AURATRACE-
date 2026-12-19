@@ -2,7 +2,7 @@
 
 ## 1. Overview & Design Philosophy
 
-`AuraTraceRegistry.sol` is the tamper-evident Solidity smart contract deployed on the local Hardhat Ethereum network (`chainId = 31337`, `http://127.0.0.1:8545`).
+`AuraTraceRegistry.sol` is the tamper-evident Solidity smart contract deployed on the persistent local Foundry Anvil `v1.11.0` Ethereum node (`chainId = 31337`, `http://127.0.0.1:8545`, state persisted privately via `--state` / `--preserve-historical-states`) with Hardhat 3 used for compilation, deployment scripts, and automated contract tests.
 *(Idhu AURA TRACE-oda tamper-proof ledger: supply-chain event proof & SHA-256 hashes mattum blockchain-la store pannuvom; periya data ellam MySQL-la irukkum.)*
 
 - **On-chain (Blockchain):** Unique batch/event/product identifiers, actor wallet addresses & roles, state transitions, quality approval status, timestamps, and `bytes32` SHA-256 record fingerprints.

@@ -93,9 +93,17 @@ class Day19QrTests(unittest.TestCase):
         cls.created_product_ids: list[int] = []
         cls.created_files: list[Path] = []
 
-        cls.w3 = get_web3_client()
-        cls.primary_contract = get_registry_contract(cls.w3)
+        cls.orig_rpc_url = cls.app.config["ETH_RPC_URL"]
+        cls.primary_w3 = get_web3_client()
+        cls.primary_contract = get_registry_contract(cls.primary_w3)
         cls.primary_counts_before = list(cls.primary_contract.functions.getTotalCounts().call())
+        cls.primary_block_before = int(cls.primary_w3.eth.block_number)
+
+        from tests.blockchain_test_utils import EphemeralAnvilNode
+        cls.ephemeral_rpc = EphemeralAnvilNode().start()
+        cls.app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
+        cls.http_app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
+        cls.w3 = cls.ephemeral_rpc.w3
 
         cls.contract, cls.iso_deploy = deploy_isolated_demo_contract(cls.w3, cls.w3.eth.accounts[0])
         cls.admin_addr = cls.w3.eth.accounts[0]
@@ -399,6 +407,9 @@ class Day19QrTests(unittest.TestCase):
                 except OSError:
                     pass
         finally:
+            cls.app.config["ETH_RPC_URL"] = cls.orig_rpc_url
+            if hasattr(cls, "ephemeral_rpc"):
+                cls.ephemeral_rpc.stop()
             cls.ctx.pop()
 
     def _login(self, email: str):
@@ -565,7 +576,8 @@ class Day19QrTests(unittest.TestCase):
         self.assertEqual(r_ok.status_code, 200)
         ok_html = r_ok.get_data(as_text=True)
         self.assertIn(pcode, ok_html)
-        self.assertIn("Nilgiri Secret District D19", ok_html)
+        self.assertIn("Nilgiris District, Tamil Nadu (Protected Wild-Harvest Zone)", ok_html)
+        self.assertNotIn("Secret District D19", ok_html)
         self.assertNotIn("11.0168123", ok_html)
         self.assertNotIn("76.9558456", ok_html)
         self.assertNotIn(self.actors["farmer_collector"]["email"], ok_html)
@@ -645,8 +657,9 @@ class Day19QrTests(unittest.TestCase):
             403,
         )
 
-        # Primary active contract counts untouched
+        # Primary active contract counts AND block height untouched
         self.assertEqual(list(self.primary_contract.functions.getTotalCounts().call()), self.primary_counts_before)
+        self.assertEqual(int(self.primary_w3.eth.block_number), self.primary_block_before)
 
 
 if __name__ == "__main__":

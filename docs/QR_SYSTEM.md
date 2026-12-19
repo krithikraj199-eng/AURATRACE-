@@ -1,6 +1,6 @@
 # AURA TRACE — Day 19: Product QR Code Generation & Printable Packaging Labels
 
-**Scope:** Product-specific cryptographic QR code generation (`PNG` + `SVG`), pure-Python pixel-level QR decoding validation, trusted `PUBLIC_BASE_URL` enforcement, database concurrency guard (`uq_qr_active_product`), atomic revocation & replacement, print-ready packaging labels, basic public verification landing (`/verify/qr/<qr_token>`), and read-only Administrator QR monitoring. *(Full interactive consumer timeline and district Leaflet map remain scoped to **Day 20**.)*
+**Scope:** Product-specific cryptographic QR code generation (`PNG` + `SVG`), pure-Python pixel-level QR decoding validation, trusted `PUBLIC_BASE_URL` enforcement, database concurrency guard (`uq_qr_active_product`), atomic revocation & replacement, print-ready packaging labels, public consumer traceability landing (`/verify/qr/<qr_token>`, expanded in [CONSUMER_PORTAL.md](CONSUMER_PORTAL.md)), and read-only Administrator QR monitoring.
 
 *(Simple English with Tanglish explanation: Oru finished product-ku oru active QR token (`ATQR-...`) mattum dhaan generate aagum, adhu PNG & SVG render panni decode verify panni safe `uploads/qrcodes/` folder-la store aagum. Manufacturer revoke pannina udane old QR public scan-la HTTP 410 Revoked nu kaatidum, real GPS/private certificates public-ku kaatadhu.)*
 

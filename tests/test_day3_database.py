@@ -337,23 +337,18 @@ class Day3DatabaseTests(unittest.TestCase):
         self.assertIsNone(row)
 
     def test_06_flask_homepage_and_health_http_200(self) -> None:
+        from tests.blockchain_test_utils import EphemeralAnvilNode
+
         client = self.app.test_client()
         root_resp = client.get("/")
         self.assertEqual(root_resp.status_code, 200)
 
-        hardhat_proc = None
+        ephemeral_node = None
+        orig_rpc = self.app.config.get("ETH_RPC_URL")
         try:
             if not _port_open("127.0.0.1", 8545):
-                hardhat_proc = subprocess.Popen(
-                    ["cmd.exe", "/c", "npx hardhat node --port 8545"],
-                    cwd=str(BASE_DIR / "blockchain"),
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-                for _ in range(30):
-                    if _port_open("127.0.0.1", 8545):
-                        break
-                    time.sleep(0.5)
+                ephemeral_node = EphemeralAnvilNode().start()
+                self.app.config["ETH_RPC_URL"] = ephemeral_node.rpc_url
 
             health_resp = client.get("/health")
             self.assertEqual(health_resp.status_code, 200)
@@ -362,14 +357,10 @@ class Day3DatabaseTests(unittest.TestCase):
             self.assertTrue(payload["mysql"]["connected"])
             self.assertTrue(payload["blockchain"]["connected"])
         finally:
-            if hardhat_proc is not None and hardhat_proc.poll() is None:
-                subprocess.run(
-                    ["taskkill", "/PID", str(hardhat_proc.pid), "/T", "/F"],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    check=False,
-                )
-                hardhat_proc.wait(timeout=5)
+            if orig_rpc is not None:
+                self.app.config["ETH_RPC_URL"] = orig_rpc
+            if ephemeral_node is not None:
+                ephemeral_node.stop()
 
 
 if __name__ == "__main__":

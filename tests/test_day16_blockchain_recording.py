@@ -139,11 +139,14 @@ class Day16BlockchainRecordingTests(unittest.TestCase):
         init_database_schema()
         seed_botanical_catalog()
         cls.orig_contract_addr = cls.app.config["CONTRACT_ADDRESS"]
+        cls.orig_rpc_url = cls.app.config["ETH_RPC_URL"]
         _cleanup_test_day16()
 
-        cls.w3 = get_web3_client()
-        if not cls.w3.is_connected():
-            raise RuntimeError("Hardhat RPC 127.0.0.1:8545 must be running.")
+        from tests.blockchain_test_utils import EphemeralAnvilNode
+        cls.ephemeral_rpc = EphemeralAnvilNode().start()
+        cls.app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
+        cls.w3 = cls.ephemeral_rpc.w3
+        assert cls.w3 is not None and cls.w3.is_connected()
 
         cls.artifact = json.loads(FALLBACK_ARTIFACT_PATH.read_text(encoding="utf-8"))
         cls.admin_acct = Account.create()
@@ -231,7 +234,10 @@ class Day16BlockchainRecordingTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.app.config["CONTRACT_ADDRESS"] = cls.orig_contract_addr
+        cls.app.config["ETH_RPC_URL"] = cls.orig_rpc_url
         _cleanup_test_day16()
+        if hasattr(cls, "ephemeral_rpc"):
+            cls.ephemeral_rpc.stop()
         cls.ctx.pop()
 
     def _anchor(self, ev_uuid: str, actor_id: int, acct) -> dict:

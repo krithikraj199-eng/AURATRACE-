@@ -144,11 +144,14 @@ class Day17IntegrityTests(unittest.TestCase):
         init_database_schema()
         seed_botanical_catalog()
         cls.orig_contract_addr = cls.app.config["CONTRACT_ADDRESS"]
+        cls.orig_rpc_url = cls.app.config["ETH_RPC_URL"]
         _cleanup_test_day17()
 
-        cls.w3 = get_web3_client()
-        if not cls.w3.is_connected():
-            raise RuntimeError("Local Hardhat node must run on 127.0.0.1:8545 for Day 17 tests.")
+        from tests.blockchain_test_utils import EphemeralAnvilNode
+        cls.ephemeral_rpc = EphemeralAnvilNode().start()
+        cls.app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
+        cls.w3 = cls.ephemeral_rpc.w3
+        assert cls.w3 is not None and cls.w3.is_connected()
 
         cls.artifact = json.loads(FALLBACK_ARTIFACT_PATH.read_text(encoding="utf-8"))
         cls.admin_acct = Account.create()
@@ -274,7 +277,10 @@ class Day17IntegrityTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.app.config["CONTRACT_ADDRESS"] = cls.orig_contract_addr
+        cls.app.config["ETH_RPC_URL"] = cls.orig_rpc_url
         _cleanup_test_day17()
+        if hasattr(cls, "ephemeral_rpc"):
+            cls.ephemeral_rpc.stop()
         cls.ctx.pop()
 
     def setUp(self) -> None:
@@ -791,6 +797,7 @@ class Day17IntegrityTests(unittest.TestCase):
         http_app = create_app()
         http_app.config["TESTING"] = True
         http_app.config["CONTRACT_ADDRESS"] = self.iso_contract_addr
+        http_app.config["ETH_RPC_URL"] = self.ephemeral_rpc.rpc_url
 
         def _login(key: str):
             cli = http_app.test_client()
@@ -839,8 +846,9 @@ class Day17IntegrityTests(unittest.TestCase):
         revoked_r = client_farmer.get(f"/integrity/batches/{b['batch_code']}", follow_redirects=False)
         self.assertEqual(revoked_r.status_code, 302)
 
-        # #48 CRITICAL: Switch back to primary contract and verify ALL 19 retained demonstration records remain intact!
+        # #48 CRITICAL: Switch back to primary contract & RPC and verify ALL 19 retained demonstration records remain intact!
         self.app.config["CONTRACT_ADDRESS"] = self.orig_contract_addr
+        self.app.config["ETH_RPC_URL"] = self.orig_rpc_url
         demo_batch_a = verify_herb_batch_integrity("AT-HB-20261207-761E48", require_manufacturer_custody=True)
         demo_batch_b = verify_herb_batch_integrity("AT-HB-20261207-F5DBAE", require_manufacturer_custody=True)
         demo_batch_c = verify_herb_batch_integrity("AT-HB-20261207-3F21E6", require_manufacturer_custody=False)

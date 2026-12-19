@@ -45,6 +45,7 @@ D:\PROJECTS\AURA TRACE
 │   ├── BLOCKCHAIN_ARCHITECTURE.md
 │   ├── BLOCKCHAIN_INTEGRATION.md
 │   ├── BLOCKCHAIN_RECORDING.md
+│   ├── CONSUMER_PORTAL.md
 │   ├── CUSTODY_TRANSFER.md
 │   ├── DASHBOARDS.md
 │   ├── DATABASE_SCHEMA.md
@@ -87,17 +88,18 @@ D:\PROJECTS\AURA TRACE
    npx hardhat compile
    npx hardhat test
    ```
-4. Start the local Hardhat Ethereum node and deploy `AuraTraceRegistry`:
+4. Start the persistent local Foundry Anvil RPC node (`127.0.0.1:8545`) and deploy `AuraTraceRegistry` via Hardhat (pass `-Bootstrap` ONLY on initial setup):
    ```powershell
-   npx hardhat node --port 8545
+   powershell -ExecutionPolicy Bypass -File "blockchain\scripts\start_anvil_primary.ps1" -Bootstrap
+   cd blockchain
    npx hardhat run scripts/deploy.ts --network localhost
    ```
-   Update `CONTRACT_ADDRESS` in `.env` with the deployed address if the local node is restarted.
+   After initial bootstrap, start and stop cleanly with `start_anvil_primary.ps1`, `stop_anvil_primary.ps1`, and `backup_anvil_state.ps1` without losing deployed contracts or on-chain events. Update `CONTRACT_ADDRESS` in `.env` only when deploying a replacement contract.
 5. Run the Flask server:
    ```powershell
    .\venv\Scripts\python.exe run.py
    ```
-6. Run full Python regression and isolated tamper-detection tests (requires running MySQL 8.4 on `3307` and local Hardhat RPC on `8545`):
+6. Run full Python regression and isolated consumer portal / tamper-detection tests (requires running MySQL 8.4 on `3307`; blockchain tests use self-cleaning ephemeral Anvil nodes alongside read-only checks on `8545`):
    ```powershell
    .\venv\Scripts\python.exe -m unittest discover -s tests -p "test_day*.py" -v
    ```

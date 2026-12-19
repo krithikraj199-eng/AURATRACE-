@@ -16,19 +16,22 @@ from app.blockchain import (
     load_registry_abi,
     verify_contract_bytecode,
 )
+from tests.blockchain_test_utils import EphemeralAnvilNode
 
 
 class Day4Web3Tests(unittest.TestCase):
-    """Verify deployed AuraTraceRegistry contract via Web3.py on Hardhat localhost:8545."""
+    """Verify deployed AuraTraceRegistry contract via Web3.py cleanly without mutating primary 8545."""
 
     @classmethod
     def setUpClass(cls) -> None:
         cls.app = create_app()
         cls.ctx = cls.app.app_context()
         cls.ctx.push()
+        cls.ephemeral_rpc = EphemeralAnvilNode().start()
 
     @classmethod
     def tearDownClass(cls) -> None:
+        cls.ephemeral_rpc.stop()
         cls.ctx.pop()
 
     def test_01_rpc_chain_id_abi_and_bytecode(self) -> None:
@@ -62,6 +65,7 @@ class Day4Web3Tests(unittest.TestCase):
         w3 = get_web3_client()
         primary_contract = get_registry_contract(w3)
         counts_before = list(primary_contract.functions.getTotalCounts().call())
+        block_before = int(w3.eth.block_number)
 
         admin_addr = primary_contract.functions.admin().call()
         self.assertEqual(admin_addr, w3.eth.accounts[0])
@@ -70,24 +74,26 @@ class Day4Web3Tests(unittest.TestCase):
         self.assertEqual(role, 1)  # Role.Administrator
         self.assertTrue(is_auth)
 
-        # Deploy an isolated disposable contract instance so smoke transactions
-        # never pollute the active application registry's counters or events.
+        # Deploy on an isolated ephemeral RPC node so smoke transactions NEVER
+        # mutate the persisted primary blockchain state, block height, or counters.
+        iso_w3 = self.ephemeral_rpc.w3
+        iso_admin = iso_w3.eth.accounts[0]
         artifact = json.loads(FALLBACK_ARTIFACT_PATH.read_text(encoding="utf-8"))
-        factory = w3.eth.contract(abi=artifact["abi"], bytecode=artifact["bytecode"])
-        tx_deploy = factory.constructor().transact({"from": admin_addr})
-        receipt_deploy = w3.eth.wait_for_transaction_receipt(tx_deploy)
+        factory = iso_w3.eth.contract(abi=artifact["abi"], bytecode=artifact["bytecode"])
+        tx_deploy = factory.constructor().transact({"from": iso_admin})
+        receipt_deploy = iso_w3.eth.wait_for_transaction_receipt(tx_deploy)
         self.assertEqual(receipt_deploy.status, 1)
-        isolated = w3.eth.contract(
+        isolated = iso_w3.eth.contract(
             address=receipt_deploy.contractAddress,
             abi=artifact["abi"],
         )
 
-        # Controlled smoke transaction on the isolated deployment
-        farmer_addr = w3.eth.accounts[1]
+        # Controlled smoke transaction on the isolated ephemeral deployment
+        farmer_addr = iso_w3.eth.accounts[1]
         tx_reg = isolated.functions.registerAccount(farmer_addr, 2).transact(
-            {"from": admin_addr}
+            {"from": iso_admin}
         )
-        receipt_reg = w3.eth.wait_for_transaction_receipt(tx_reg)
+        receipt_reg = iso_w3.eth.wait_for_transaction_receipt(tx_reg)
         self.assertEqual(receipt_reg.status, 1)
 
         batch_id = f"WEB3-ISO-{receipt_reg.blockNumber}"
@@ -97,7 +103,7 @@ class Day4Web3Tests(unittest.TestCase):
         tx_batch = isolated.functions.registerHerbBatch(
             batch_id, event_id, "ASHWAGANDHA", digest
         ).transact({"from": farmer_addr})
-        receipt_batch = w3.eth.wait_for_transaction_receipt(tx_batch)
+        receipt_batch = iso_w3.eth.wait_for_transaction_receipt(tx_batch)
         self.assertEqual(receipt_batch.status, 1)
 
         matches, committed = isolated.functions.verifyBatchLatestHash(
@@ -106,9 +112,10 @@ class Day4Web3Tests(unittest.TestCase):
         self.assertTrue(matches)
         self.assertEqual(committed, digest)
 
-        # Primary application registry counters must remain unchanged
+        # Primary application registry counters AND block height must remain unchanged
         counts_after = list(primary_contract.functions.getTotalCounts().call())
         self.assertEqual(counts_before, counts_after)
+        self.assertEqual(int(w3.eth.block_number), block_before)
 
 
 if __name__ == "__main__":

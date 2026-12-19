@@ -3,6 +3,10 @@
 from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, url_for
 from app.blockchain import check_blockchain_health
 from app.db import check_db_health
+from app.services.consumer_portal_service import (
+    build_public_consumer_portal_payload,
+    public_verify_rate_limiter,
+)
 from app.services.qr_service import resolve_public_qr_token
 
 main_bp = Blueprint("main", __name__)
@@ -26,9 +30,17 @@ def how_it_works():
     return render_template("how_it_works.html")
 
 
+def _enforce_public_verify_limit() -> None:
+    max_attempts = int(current_app.config.get("PUBLIC_VERIFY_MAX_ATTEMPTS", 120))
+    ip_key = (request.remote_addr or "unknown").strip()
+    if not public_verify_rate_limiter.is_allowed(ip_key, max_attempts=max_attempts, window_seconds=60):
+        abort(429)
+
+
 @main_bp.route("/verify")
 def verify_product():
-    """Render the public consumer QR/batch lookup landing page (full Day 20 portal next)."""
+    """Render the public consumer QR lookup page or redirect clean submitted tokens."""
+    _enforce_public_verify_limit()
     submitted = (request.args.get("token") or "").strip()
     if submitted:
         return redirect(url_for("main.verify_qr_token", qr_token=submitted))
@@ -37,8 +49,12 @@ def verify_product():
 
 @main_bp.route("/verify/qr/<qr_token>", methods=["GET"])
 def verify_qr_token(qr_token: str):
-    """Basic Day 19 public verification landing page resolving scanned QR tokens."""
+    """Day 20 public consumer traceability portal resolved from packaging QR tokens."""
+    _enforce_public_verify_limit()
     outcome = resolve_public_qr_token(qr_token, increment_scan=True)
+    if outcome.get("state") == "active":
+        outcome = build_public_consumer_portal_payload(outcome)
+
     status_code = 200
     if outcome["state"] == "revoked":
         status_code = 410

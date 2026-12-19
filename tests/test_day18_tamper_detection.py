@@ -97,9 +97,17 @@ class Day18TamperDetectionTests(unittest.TestCase):
         cls.created_product_ids: list[int] = []
         cls.created_files: list[Path] = []
 
-        cls.w3 = get_web3_client()
-        cls.primary_contract = get_registry_contract(cls.w3)
+        cls.orig_rpc_url = cls.app.config["ETH_RPC_URL"]
+        cls.primary_w3 = get_web3_client()
+        cls.primary_contract = get_registry_contract(cls.primary_w3)
         cls.primary_counts_before = list(cls.primary_contract.functions.getTotalCounts().call())
+        cls.primary_block_before = int(cls.primary_w3.eth.block_number)
+
+        from tests.blockchain_test_utils import EphemeralAnvilNode
+        cls.ephemeral_rpc = EphemeralAnvilNode().start()
+        cls.app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
+        cls.http_app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
+        cls.w3 = cls.ephemeral_rpc.w3
 
         # Capture retained baseline checksums before running tests
         cls.retained_batches_before = fetch_all(
@@ -502,6 +510,9 @@ class Day18TamperDetectionTests(unittest.TestCase):
                 except Exception:
                     pass
         finally:
+            cls.app.config["ETH_RPC_URL"] = cls.orig_rpc_url
+            if hasattr(cls, "ephemeral_rpc"):
+                cls.ephemeral_rpc.stop()
             cls.ctx.pop()
 
     # ------------------------------------------------------------------
@@ -952,8 +963,9 @@ class Day18TamperDetectionTests(unittest.TestCase):
         self.assertIn("Synthetic Isolated Demonstration Fixture", html_run)
         self.assertIn("Primary Registry Counts Unchanged", html_run)
 
-        # Primary active contract counts AND retained DB rows unchanged!
+        # Primary active contract counts, block height, AND retained DB rows unchanged!
         self.assertEqual(list(self.primary_contract.functions.getTotalCounts().call()), self.primary_counts_before)
+        self.assertEqual(int(self.primary_w3.eth.block_number), self.primary_block_before)
         retained_batches_after = fetch_all(
             "SELECT batch_id, batch_code, remaining_quantity, batch_status FROM herb_batches "
             "WHERE batch_code IN ('AT-HB-20261207-761E48','AT-HB-20261207-F5DBAE','AT-HB-20261207-3F21E6') ORDER BY batch_id"

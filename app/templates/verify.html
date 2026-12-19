@@ -17,11 +17,11 @@
         <div class="aura-card p-4 p-sm-5 h-100">
           <div class="d-flex justify-content-between align-items-center mb-3">
             <h2 class="h4 fw-bold mb-0">Product QR Token Lookup</h2>
-            {{ status_badge('Day 19 Live QR Resolution', 'success') }}
+            {{ status_badge('Day 20 Consumer Portal Live', 'success') }}
           </div>
 
           <p class="small text-muted mb-4">
-            Scanning an AURA TRACE QR code opens this portal with the product's unique <code>ATQR-...</code> token so you can review its product summary, source herbs, and actual blockchain status without creating an account.
+            Scanning an AURA TRACE QR code opens the interactive consumer portal with the product's unique <code>ATQR-...</code> token so you can inspect its multi-herb lineage timeline, regional origin map, laboratory summary, and live blockchain integrity status without registering.
           </p>
 
           <form method="get" action="{{ url_for('main.verify_product') }}">
@@ -43,7 +43,7 @@
           </form>
 
           <div class="aura-notice small mt-3">
-            <strong>Transparency Note:</strong> Live QR token verification is active (Day 19). Full interactive farm-to-shelf timeline and district-level Leaflet map arrive in <strong>Day 20</strong>. Verification strictly reports live MySQL &amp; smart-contract evidence without fabricating confirmation status.
+            <strong>Transparency Note:</strong> Interactive QR verification, ingredient timelines, and district-level regional maps are live (Day 20). Verification strictly reports live MySQL &amp; smart-contract evidence without fabricating confirmation status or exposing exact harvest coordinates.
           </div>
         </div>
       </div>

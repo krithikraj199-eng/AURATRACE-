@@ -6,16 +6,16 @@
 - **Python runtime:** Always use Python 3.11 (`py -3.11` / `.\venv\Scripts\python.exe`). Do not use Python 3.14 or global `pip`.
 - **Database:** MySQL 8.4 LTS (`MySQL84` service) on `127.0.0.1:3307`, database `auratrace`.
   - **CRITICAL:** Do NOT modify, uninstall, or stop the existing `MySQL80` service on port `3306`.
-- **Blockchain:** Local Hardhat 3 workspace in `blockchain/` using Node.js `v24.13.0` and Solidity.
+- **Blockchain:** Persistent local Foundry Anvil `v1.11.0` (`127.0.0.1:8545`, `chainId 31337`, state stored privately in `blockchain/anvil_state/primary_state.json` via `--state`, `--state-interval 5`, `--preserve-historical-states`) + Hardhat 3 workspace in `blockchain/` (Node.js `v24.13.0`) for Solidity compilation, deployment scripts (`scripts/deploy.ts`), and automated contract testing.
 
 ## Fixed Technology Stack
 
-- **Allowed:** Python 3.11, Flask, Jinja2, Bootstrap, HTML5, CSS3, JavaScript, Leaflet.js, OpenStreetMap, MySQL 8.4, Solidity, Hardhat, Web3.py, Python `qrcode`, Git/GitHub.
+- **Allowed:** Python 3.11, Flask, Jinja2, Bootstrap, HTML5, CSS3, JavaScript, Leaflet.js, OpenStreetMap, MySQL 8.4, Solidity, Hardhat, Foundry Anvil, Web3.py, Python `qrcode`, Git/GitHub.
 - **Disallowed:** React, MongoDB, Docker, paid external APIs, or unapproved frameworks.
 
 ## Security Rules
 
-- Never commit or push `.env`, `.env.*` (except `.env.example`), real database passwords, Flask secret keys, GitHub tokens, Ethereum private keys, `venv/`, `.venv/`, `node_modules/`, `__pycache__/`, `*.pyc`, logs, sensitive DB dumps, user uploads, or `fix_mysql.py`.
+- Never commit or push `.env`, `.env.*` (except `.env.example`), real database passwords, Flask secret keys, GitHub tokens, Ethereum private keys, mnemonics, `blockchain/anvil_state/`, `backups/`, `venv/`, `.venv/`, `node_modules/`, `__pycache__/`, `*.pyc`, logs, sensitive DB dumps, user uploads, or `fix_mysql.py`.
 - Always load secrets via `os.getenv` / `python-dotenv` in `app/config.py`.
 - Keep `.env.example` synchronized with placeholder values only.
 - Never request or expose authentication tokens or passwords in chat.
