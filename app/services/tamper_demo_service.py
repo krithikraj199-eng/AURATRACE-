@@ -44,11 +44,18 @@ from app.services.integrity_service import (
 from app.services.manufacturing_service import record_manufactured_product
 from app.services.processing_service import record_botanical_processing
 from app.services.quality_service import record_quality_inspection
-from app.services.upload_security import UPLOADS_ROOT
+from app.services.upload_security import get_uploads_root
 
-PROTECTED_BATCH_PREFIXES: tuple[str, ...] = ("AT-HB-20261207-",)
-PROTECTED_PRODUCT_PREFIXES: tuple[str, ...] = ("AT-PD-20261207-",)
-PROTECTED_EMAIL_PREFIXES: tuple[str, ...] = ("demo_",)
+PROTECTED_BATCH_PREFIXES: tuple[str, ...] = (
+    "AT-HB-20261207-",
+    "AT-HB-20261220-4587F0",
+    "AT-HB-20261220-B1E9FA",
+)
+PROTECTED_PRODUCT_PREFIXES: tuple[str, ...] = (
+    "AT-PD-20261207-",
+    "AT-PD-20261220-3C2BC3",
+)
+PROTECTED_EMAIL_PREFIXES: tuple[str, ...] = ("demo_", "day21_")
 DISPOSABLE_PREFIXES: tuple[str, ...] = ("iso_day18_", "test_day18_")
 
 
@@ -316,7 +323,7 @@ def run_synthetic_tamper_showcase() -> dict[str, Any]:
         batch_code = col_res["batch_code"]
         batch_ids.append(batch_id)
         if col_res.get("photo_path"):
-            created_files.append(UPLOADS_ROOT / col_res["photo_path"])
+            created_files.append(get_uploads_root() / col_res["photo_path"])
 
         _anchor_isolated_event(
             contract=contract,
@@ -407,7 +414,7 @@ def run_synthetic_tamper_showcase() -> dict[str, Any]:
         )
         assert proc_res and not errs, f"proc failed: {errs}"
         if proc_res.get("photo_path"):
-            created_files.append(UPLOADS_ROOT / proc_res["photo_path"])
+            created_files.append(get_uploads_root() / proc_res["photo_path"])
         _anchor_isolated_event(
             contract=contract,
             w3=w3,
@@ -445,13 +452,13 @@ def run_synthetic_tamper_showcase() -> dict[str, Any]:
         qr_row = fetch_one("SELECT certificate_path FROM quality_reports WHERE batch_id = %s ORDER BY report_id DESC LIMIT 1", (batch_id,))
         coa_rel = qr_row["certificate_path"] if qr_row else None
         if coa_rel:
-            created_files.append(UPLOADS_ROOT / coa_rel)
+            created_files.append(get_uploads_root() / coa_rel)
         cr_row = fetch_one("SELECT photo_path FROM collection_records WHERE batch_id = %s ORDER BY collection_id ASC LIMIT 1", (batch_id,))
         if cr_row and cr_row.get("photo_path"):
-            created_files.append(UPLOADS_ROOT / cr_row["photo_path"])
+            created_files.append(get_uploads_root() / cr_row["photo_path"])
         pr_row = fetch_one("SELECT photo_path FROM processing_records WHERE batch_id = %s ORDER BY processing_id ASC LIMIT 1", (batch_id,))
         if pr_row and pr_row.get("photo_path"):
-            created_files.append(UPLOADS_ROOT / pr_row["photo_path"])
+            created_files.append(get_uploads_root() / pr_row["photo_path"])
         _anchor_isolated_event(
             contract=contract,
             w3=w3,
@@ -516,7 +523,7 @@ def run_synthetic_tamper_showcase() -> dict[str, Any]:
         product_ids.append(product_id)
         prod_row = fetch_one("SELECT photo_path FROM products WHERE product_id = %s", (product_id,))
         if prod_row and prod_row.get("photo_path"):
-            created_files.append(UPLOADS_ROOT / prod_row["photo_path"])
+            created_files.append(get_uploads_root() / prod_row["photo_path"])
 
         _anchor_isolated_event(
             contract=contract,
@@ -592,7 +599,7 @@ def run_synthetic_tamper_showcase() -> dict[str, Any]:
 
         # Step D: Lab COA disk byte tampering
         assert coa_rel
-        coa_path = UPLOADS_ROOT / coa_rel
+        coa_path = get_uploads_root() / coa_rel
         orig_coa_bytes = coa_path.read_bytes()
         coa_path.write_bytes(orig_coa_bytes + b"% ALTERED-COA\n")
         coa_tamper = verify_operational_event_integrity(qa_res["event_uuid"], deploy_ctx=iso_deploy)

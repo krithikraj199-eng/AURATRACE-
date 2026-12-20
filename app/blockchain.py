@@ -9,7 +9,7 @@ from typing import Any
 
 from eth_account import Account
 from eth_account.messages import encode_defunct
-from flask import current_app
+from flask import current_app, has_app_context
 import requests
 from web3 import Web3
 from web3.logs import DISCARD
@@ -99,12 +99,20 @@ def compute_abi_sha256() -> str:
     return hashlib.sha256(canonical).hexdigest()
 
 
+def get_deployment_meta_path() -> Path:
+    """Return active deployment manifest path, honoring isolated test overrides when configured."""
+    if has_app_context() and current_app.config.get("DEPLOYMENT_META_PATH"):
+        return Path(current_app.config["DEPLOYMENT_META_PATH"])
+    return DEPLOYMENT_META_PATH
+
+
 def load_deployment_metadata() -> dict[str, Any] | None:
     """Read exported non-secret contract deployment metadata if present."""
-    if not DEPLOYMENT_META_PATH.exists():
+    meta_path = get_deployment_meta_path()
+    if not meta_path.exists():
         return None
     try:
-        return json.loads(DEPLOYMENT_META_PATH.read_text(encoding="utf-8"))
+        return json.loads(meta_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
 

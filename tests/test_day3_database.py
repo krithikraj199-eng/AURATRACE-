@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
-from app import create_app
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.db import (
     DatabaseError,
     check_db_health,
@@ -76,7 +76,7 @@ class Day3DatabaseTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
+        cls.app = create_isolated_test_app()
         cls.ctx = cls.app.app_context()
         cls.ctx.push()
         cls.run_tag = uuid.uuid4().hex[:8].upper()
@@ -86,6 +86,7 @@ class Day3DatabaseTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._cleanup_test_records()
         cls.ctx.pop()
+        cleanup_isolated_test_app(cls.app)
 
     @classmethod
     def _cleanup_test_records(cls) -> None:
@@ -137,7 +138,7 @@ class Day3DatabaseTests(unittest.TestCase):
     def test_01_database_connection_and_all_tables_present(self) -> None:
         health = check_db_health()
         self.assertTrue(health["connected"])
-        self.assertEqual(health["database"], "auratrace")
+        self.assertEqual(health["database"], "auratrace_test")
         self.assertEqual(health["port"], 3307)
         self.assertTrue(str(health["version"]).startswith("8.4"))
 
@@ -317,7 +318,7 @@ class Day3DatabaseTests(unittest.TestCase):
         log_audit_event(action=f"{TEST_PREFIX}PRODUCT_CREATED", entity_type="product", entity_id=product_id)
 
         # Repeatable schema initialization must NOT destroy existing rows
-        tables = init_database_schema()
+        tables = init_database_schema(allow_test_db=True)
         self.assertEqual(set(tables), EXPECTED_TABLES)
         still_there = get_product_with_ingredients(product_id)
         self.assertIsNotNone(still_there)
@@ -346,9 +347,8 @@ class Day3DatabaseTests(unittest.TestCase):
         ephemeral_node = None
         orig_rpc = self.app.config.get("ETH_RPC_URL")
         try:
-            if not _port_open("127.0.0.1", 8545):
-                ephemeral_node = EphemeralAnvilNode().start()
-                self.app.config["ETH_RPC_URL"] = ephemeral_node.rpc_url
+            ephemeral_node = EphemeralAnvilNode().start()
+            self.app.config["ETH_RPC_URL"] = ephemeral_node.rpc_url
 
             health_resp = client.get("/health")
             self.assertEqual(health_resp.status_code, 200)

@@ -16,7 +16,7 @@ from PIL import Image
 from werkzeug.datastructures import FileStorage
 from web3 import Web3
 
-from app import create_app
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.auth.rate_limit import login_rate_limiter
 from app.blockchain import (
     FALLBACK_ARTIFACT_PATH,
@@ -44,7 +44,7 @@ from app.services.custody_service import accept_custody_transfer, initiate_custo
 from app.services.manufacturing_service import record_manufactured_product
 from app.services.processing_service import record_botanical_processing
 from app.services.quality_service import record_quality_inspection
-from app.services.upload_security import UPLOADS_ROOT, resolve_safe_photo_path
+from app.services.upload_security import get_uploads_root, resolve_safe_photo_path
 from app.services.wallet_service import (
     WalletGovernanceError,
     create_wallet_challenge,
@@ -203,11 +203,10 @@ class Day15BlockchainIntegrationTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
+        cls.app = create_isolated_test_app()
         cls.ctx = cls.app.app_context()
         cls.ctx.push()
-        init_database_schema()
+        init_database_schema(allow_test_db=True)
         seed_botanical_catalog()
         cls.orig_contract_addr = cls.app.config["CONTRACT_ADDRESS"]
         cls.orig_rpc_url = cls.app.config["ETH_RPC_URL"]
@@ -303,6 +302,7 @@ class Day15BlockchainIntegrationTests(unittest.TestCase):
         if hasattr(cls, "ephemeral_rpc"):
             cls.ephemeral_rpc.stop()
         cls.ctx.pop()
+        cleanup_isolated_test_app(cls.app)
 
     def _login_as(self, app_obj, email: str):
         login_rate_limiter.clear_all()
@@ -752,10 +752,12 @@ class Day15BlockchainIntegrationTests(unittest.TestCase):
         self.assertEqual(btx_after["tx_status"], "failed")
 
     def test_06_admin_rbac_csrf_and_stakeholder_wallet_http_routes(self) -> None:
-        http_app = create_app()
-        http_app.config["TESTING"] = True
-        http_app.config["CONTRACT_ADDRESS"] = self.isolated_contract_addr
-        http_app.config["ETH_RPC_URL"] = self.ephemeral_rpc.rpc_url
+        http_app = create_isolated_test_app(
+            rpc_url=self.ephemeral_rpc.rpc_url,
+            contract_address=self.isolated_contract_addr,
+            uploads_root=self.app.config["UPLOADS_ROOT"],
+            deployment_meta_path=self.app.config["DEPLOYMENT_META_PATH"],
+        )
 
         # Anonymous users redirected from /wallet and /admin/blockchain
         anon = http_app.test_client()

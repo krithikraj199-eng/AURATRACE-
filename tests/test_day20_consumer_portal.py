@@ -15,8 +15,8 @@ from eth_account import Account
 from PIL import Image
 from werkzeug.datastructures import FileStorage
 
-from app import create_app
-from app.blockchain import ROLE_ENUM_MAP, get_registry_contract, get_web3_client, sha256_hex_to_bytes32
+from app.blockchain import ROLE_ENUM_MAP, load_registry_abi, sha256_hex_to_bytes32
+from app.config import Config
 from app.db import db_transaction, fetch_all, fetch_one
 from app.models.users import create_user
 from app.services.collection_service import register_herb_collection
@@ -27,8 +27,9 @@ from app.services.processing_service import record_botanical_processing
 from app.services.quality_service import record_quality_inspection
 from app.services.qr_service import generate_product_qr, resolve_safe_qr_path, revoke_product_qr
 from app.services.tamper_demo_service import _anchor_isolated_event, deploy_isolated_demo_contract
-from app.services.upload_security import UPLOADS_ROOT, resolve_safe_photo_path
-from tests.blockchain_test_utils import EphemeralAnvilNode
+from app.services.upload_security import get_uploads_root, resolve_safe_photo_path
+from tests.blockchain_test_utils import EphemeralAnvilNode, make_w3_for_rpc
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 
 
 def _jpeg_upload(name: str, color: tuple[int, int, int]) -> FileStorage:
@@ -58,17 +59,21 @@ class Day20ConsumerPortalTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
+        cls.ephemeral_rpc = EphemeralAnvilNode().start()
+        cls.app = create_isolated_test_app(rpc_url=cls.ephemeral_rpc.rpc_url)
         cls.ctx = cls.app.app_context()
         cls.ctx.push()
 
         cls.orig_rpc_url = cls.app.config["ETH_RPC_URL"]
         cls.orig_contract_addr = cls.app.config["CONTRACT_ADDRESS"]
-        cls.primary_w3 = get_web3_client()
-        cls.primary_contract = get_registry_contract(cls.primary_w3)
-        cls.primary_counts_before = list(cls.primary_contract.functions.getTotalCounts().call())
-        cls.primary_block_before = int(cls.primary_w3.eth.block_number)
+        cls.primary_w3 = make_w3_for_rpc(Config.ETH_RPC_URL)
+        cls.primary_contract = (
+            cls.primary_w3.eth.contract(address=Config.CONTRACT_ADDRESS, abi=load_registry_abi())
+            if cls.primary_w3.is_connected() and Config.CONTRACT_ADDRESS
+            else None
+        )
+        cls.primary_counts_before = list(cls.primary_contract.functions.getTotalCounts().call()) if cls.primary_contract else None
+        cls.primary_block_before = int(cls.primary_w3.eth.block_number) if cls.primary_contract else None
         cls.max_dep_before = int((fetch_one("SELECT COALESCE(MAX(deployment_id),0) mx FROM blockchain_deployments") or {})["mx"])
 
         cls.retained_batches_before = fetch_all(
@@ -81,10 +86,8 @@ class Day20ConsumerPortalTests(unittest.TestCase):
         )
 
         # Isolated ephemeral RPC node so zero transactions hit primary 8545 state
-        cls.ephemeral_rpc = EphemeralAnvilNode().start()
         cls.w3 = cls.ephemeral_rpc.w3
         assert cls.w3 is not None
-        cls.app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
 
         cls.run_tag = uuid.uuid4().hex[:8].upper()
         cls.prefix = f"test_day20_{cls.run_tag.lower()}"
@@ -242,7 +245,7 @@ class Day20ConsumerPortalTests(unittest.TestCase):
         inc_bid = int(col_inc["batch_id"])
         cls.created_batch_ids.append(inc_bid)
         if col_inc.get("photo_path"):
-            cls.created_files.append(UPLOADS_ROOT / col_inc["photo_path"])
+            cls.created_files.append(get_uploads_root() / col_inc["photo_path"])
         _anchor_isolated_event(
             contract=cls.contract, w3=cls.w3, deploy_ctx=cls.iso_deploy, event_uuid=col_inc["event_uuid"],
             fn_name="registerHerbBatch",
@@ -304,7 +307,7 @@ class Day20ConsumerPortalTests(unittest.TestCase):
         bcode = col["batch_code"]
         cls.created_batch_ids.append(bid)
         if col.get("photo_path"):
-            cls.created_files.append(UPLOADS_ROOT / col["photo_path"])
+            cls.created_files.append(get_uploads_root() / col["photo_path"])
 
         _anchor_isolated_event(
             contract=cls.contract, w3=cls.w3, deploy_ctx=cls.iso_deploy, event_uuid=col["event_uuid"],
@@ -359,7 +362,7 @@ class Day20ConsumerPortalTests(unittest.TestCase):
         assert proc and not ep, ep
         pr_row = fetch_one("SELECT photo_path FROM processing_records WHERE batch_id = %s", (bid,))
         if pr_row and pr_row.get("photo_path"):
-            cls.created_files.append(UPLOADS_ROOT / pr_row["photo_path"])
+            cls.created_files.append(get_uploads_root() / pr_row["photo_path"])
         _anchor_isolated_event(
             contract=cls.contract, w3=cls.w3, deploy_ctx=cls.iso_deploy, event_uuid=proc["event_uuid"],
             fn_name="recordProcessing",
@@ -392,7 +395,7 @@ class Day20ConsumerPortalTests(unittest.TestCase):
         assert qa and not eq, eq
         qr_row = fetch_one("SELECT report_id, certificate_path FROM quality_reports WHERE batch_id = %s", (bid,))
         if qr_row and qr_row.get("certificate_path"):
-            cls.created_files.append(UPLOADS_ROOT / qr_row["certificate_path"])
+            cls.created_files.append(get_uploads_root() / qr_row["certificate_path"])
         _anchor_isolated_event(
             contract=cls.contract, w3=cls.w3, deploy_ctx=cls.iso_deploy, event_uuid=qa["event_uuid"],
             fn_name="recordQualityInspection",
@@ -421,7 +424,7 @@ class Day20ConsumerPortalTests(unittest.TestCase):
         cls.created_product_ids.append(pid)
         prow = fetch_one("SELECT photo_path FROM products WHERE product_id = %s", (pid,))
         if prow and prow.get("photo_path"):
-            cls.created_files.append(UPLOADS_ROOT / prow["photo_path"])
+            cls.created_files.append(get_uploads_root() / prow["photo_path"])
         _anchor_isolated_event(
             contract=cls.contract, w3=cls.w3, deploy_ctx=cls.iso_deploy, event_uuid=p["event_uuid"],
             fn_name="registerProduct",
@@ -473,6 +476,7 @@ class Day20ConsumerPortalTests(unittest.TestCase):
             cls.app.config["CONTRACT_ADDRESS"] = cls.orig_contract_addr
             cls.ephemeral_rpc.stop()
             cls.ctx.pop()
+            cleanup_isolated_test_app(cls.app)
 
     def setUp(self) -> None:
         public_verify_rate_limiter.clear_all()
@@ -714,8 +718,9 @@ class Day20ConsumerPortalTests(unittest.TestCase):
             fetch_all("SELECT tx_record_id, tx_status, data_hash FROM blockchain_transactions WHERE batch_code LIKE 'AT-HB-20261207-%' OR batch_code LIKE 'AT-PD-20261207-%' ORDER BY tx_record_id"),
             self.retained_btx_before,
         )
-        self.assertEqual(list(self.primary_contract.functions.getTotalCounts().call()), self.primary_counts_before)
-        self.assertEqual(int(self.primary_w3.eth.block_number), self.primary_block_before)
+        if self.primary_contract is not None:
+            self.assertEqual(list(self.primary_contract.functions.getTotalCounts().call()), self.primary_counts_before)
+            self.assertEqual(int(self.primary_w3.eth.block_number), self.primary_block_before)
         self.assertEqual(
             int((fetch_one("SELECT COALESCE(MAX(deployment_id),0) mx FROM blockchain_deployments") or {})["mx"]),
             self.max_dep_before,

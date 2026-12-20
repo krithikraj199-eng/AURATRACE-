@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import mysql.connector
-from flask import current_app
+from flask import current_app, has_app_context
 from mysql.connector import Error
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -118,8 +118,8 @@ def _split_sql_statements(sql_text: str) -> list[str]:
     return [stmt.strip() for stmt in raw_sql.split(";") if stmt.strip()]
 
 
-def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
-    """Safely apply idempotent schema DDL only to `auratrace` on MySQL 8.4 port 3307."""
+def init_database_schema(sql_file_path: Path | None = None, *, allow_test_db: bool = False) -> list[str]:
+    """Safely apply idempotent schema DDL to `auratrace` (or `auratrace_test` when test-authorized) on MySQL 8.4:3307."""
     target_path = sql_file_path or DEFAULT_MIGRATION_PATH
     if not target_path.exists():
         raise DatabaseError(f"Migration SQL file not found: {target_path}")
@@ -133,7 +133,9 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
     with db_transaction(dictionary=False) as (_, cursor):
         cursor.execute("SELECT DATABASE(), VERSION(), @@port")
         db_name, version, port = cursor.fetchone()
-        if db_name != "auratrace" or int(port) != 3307 or not str(version).startswith("8.4"):
+        testing_flag = allow_test_db or (has_app_context() and bool(current_app.config.get("TESTING")))
+        allowed_dbs = ("auratrace", "auratrace_test") if testing_flag else ("auratrace",)
+        if db_name not in allowed_dbs or int(port) != 3307 or not str(version).startswith("8.4"):
             raise DatabaseError(
                 f"Target verification failed: db={db_name}, version={version}, port={port}"
             )
@@ -147,7 +149,7 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                 """
                 SELECT COUNT(*)
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = 'auratrace'
+                WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'users'
                   AND COLUMN_NAME = 'approval_status'
                 """
@@ -168,7 +170,7 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                 """
                 SELECT COUNT(*)
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = 'auratrace'
+                WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'users'
                   AND COLUMN_NAME = 'session_version'
                 """
@@ -189,7 +191,7 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                 """
                 SELECT COUNT(*)
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = 'auratrace'
+                WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'collection_records'
                   AND COLUMN_NAME = 'location_captured_at'
                 """
@@ -210,7 +212,7 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                 """
                 SELECT COUNT(*)
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = 'auratrace'
+                WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'custody_transfers'
                   AND COLUMN_NAME = 'event_uuid'
                 """
@@ -231,7 +233,7 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                 """
                 SELECT COUNT(*)
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = 'auratrace'
+                WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'processing_records'
                   AND COLUMN_NAME = 'event_uuid'
                 """
@@ -252,7 +254,7 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                 """
                 SELECT COUNT(*)
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = 'auratrace'
+                WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'quality_reports'
                   AND COLUMN_NAME = 'event_uuid'
                 """
@@ -273,7 +275,7 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                 """
                 SELECT COUNT(*)
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = 'auratrace'
+                WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'products'
                   AND COLUMN_NAME = 'event_uuid'
                 """
@@ -294,7 +296,7 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                 """
                 SELECT COUNT(*)
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = 'auratrace'
+                WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'users'
                   AND COLUMN_NAME = 'wallet_governance_state'
                 """
@@ -315,7 +317,7 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                 """
                 SELECT COUNT(*)
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = 'auratrace'
+                WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'wallet_challenges'
                   AND COLUMN_NAME = 'deployment_block_hash'
                 """
@@ -325,7 +327,7 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                 """
                 SELECT COUNT(*)
                 FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA = 'auratrace'
+                WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'integrity_verifications'
                 """
             )
@@ -350,7 +352,7 @@ def init_database_schema(sql_file_path: Path | None = None) -> list[str]:
                 """
                 SELECT COUNT(*)
                 FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = 'auratrace'
+                WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'qr_codes'
                   AND COLUMN_NAME = 'active_product_guard'
                 """

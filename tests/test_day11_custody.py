@@ -9,7 +9,7 @@ import re
 import unittest
 from unittest.mock import patch
 
-from app import create_app
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.auth.rate_limit import login_rate_limiter
 from app.db import execute_statement, fetch_all, fetch_one
 from app.models import (
@@ -90,10 +90,13 @@ class Day11CustodyTransferTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
+        cls.app = create_isolated_test_app()
         with cls.app.app_context():
             seed_botanical_catalog()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cleanup_isolated_test_app(cls.app)
 
     def _db_one(self, query: str, params=()):
         with self.app.app_context():

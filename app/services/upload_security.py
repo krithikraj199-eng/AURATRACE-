@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import uuid
 
+from flask import current_app, has_app_context
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -18,6 +19,13 @@ PROCESSING_DIR = UPLOADS_ROOT / "processing"
 CERTIFICATES_DIR = UPLOADS_ROOT / "certificates"
 PRODUCTS_DIR = UPLOADS_ROOT / "products"
 ALLOWED_UPLOAD_SUBDIRS = ("collections", "processing", "certificates", "products")
+
+
+def get_uploads_root() -> Path:
+    """Return private uploads root, honoring isolated per-app test upload directories."""
+    if has_app_context() and current_app.config.get("UPLOADS_ROOT"):
+        return Path(current_app.config["UPLOADS_ROOT"]).resolve()
+    return UPLOADS_ROOT.resolve()
 
 MAX_PHOTO_BYTES = 5 * 1024 * 1024  # 5 MiB
 MAX_IMAGE_WIDTH = 6000
@@ -161,16 +169,17 @@ def sanitize_and_prepare_photo(
 
 
 def resolve_safe_photo_path(relative_path: str | None) -> Path | None:
-    """Resolve a stored relative upload path inside `uploads/{collections,processing}/`, blocking traversal."""
+    """Resolve a stored relative upload path inside `uploads/{collections,processing,...}/`, blocking traversal."""
     if not relative_path or not SAFE_PHOTO_REF_RE.match(relative_path):
         return None
     bucket = relative_path.split("/", 1)[0]
     if bucket not in ALLOWED_UPLOAD_SUBDIRS:
         return None
-    UPLOADS_ROOT.mkdir(parents=True, exist_ok=True)
-    bucket_root = (UPLOADS_ROOT / bucket)
+    uploads_root = get_uploads_root()
+    uploads_root.mkdir(parents=True, exist_ok=True)
+    bucket_root = uploads_root / bucket
     bucket_root.mkdir(parents=True, exist_ok=True)
-    candidate = (UPLOADS_ROOT / relative_path).resolve()
+    candidate = (uploads_root / relative_path).resolve()
     resolved_bucket_root = bucket_root.resolve()
     if not candidate.is_relative_to(resolved_bucket_root):
         return None

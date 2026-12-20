@@ -16,7 +16,7 @@ from PIL import Image
 from web3 import Web3
 from werkzeug.datastructures import FileStorage
 
-from app import create_app
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.auth.rate_limit import login_rate_limiter
 from app.blockchain import FALLBACK_ARTIFACT_PATH, get_web3_client, sha256_hex_to_bytes32
 from app.db import db_transaction, execute_statement, fetch_all, fetch_one, init_database_schema
@@ -40,7 +40,7 @@ from app.services.integrity_service import (
 from app.services.manufacturing_service import record_manufactured_product
 from app.services.processing_service import record_botanical_processing
 from app.services.quality_service import record_quality_inspection
-from app.services.upload_security import UPLOADS_ROOT, resolve_safe_photo_path
+from app.services.upload_security import get_uploads_root, resolve_safe_photo_path
 from app.services.wallet_service import (
     WalletGovernanceError,
     create_wallet_challenge,
@@ -137,11 +137,10 @@ class Day17IntegrityTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
+        cls.app = create_isolated_test_app()
         cls.ctx = cls.app.app_context()
         cls.ctx.push()
-        init_database_schema()
+        init_database_schema(allow_test_db=True)
         seed_botanical_catalog()
         cls.orig_contract_addr = cls.app.config["CONTRACT_ADDRESS"]
         cls.orig_rpc_url = cls.app.config["ETH_RPC_URL"]
@@ -282,6 +281,7 @@ class Day17IntegrityTests(unittest.TestCase):
         if hasattr(cls, "ephemeral_rpc"):
             cls.ephemeral_rpc.stop()
         cls.ctx.pop()
+        cleanup_isolated_test_app(cls.app)
 
     def setUp(self) -> None:
         self.app.config["CONTRACT_ADDRESS"] = self.iso_contract_addr
@@ -647,9 +647,9 @@ class Day17IntegrityTests(unittest.TestCase):
         proc_row = fetch_one("SELECT photo_path, photo_sha256 FROM processing_records WHERE processing_id = %s", (b["proc_id"],))
         qa_row = fetch_one("SELECT certificate_path, certificate_sha256 FROM quality_reports WHERE report_id = %s", (b["qa_id"],))
 
-        proc_file = UPLOADS_ROOT / proc_row["photo_path"]
+        proc_file = get_uploads_root() / proc_row["photo_path"]
         orig_proc_bytes = proc_file.read_bytes()
-        qa_file = UPLOADS_ROOT / qa_row["certificate_path"]
+        qa_file = get_uploads_root() / qa_row["certificate_path"]
         orig_qa_bytes = qa_file.read_bytes()
 
         # #18 Changed photograph detection
@@ -794,10 +794,30 @@ class Day17IntegrityTests(unittest.TestCase):
     # Scenarios 39–45, 48
     def test_06_admin_scan_rbac_csrf_session_ver_and_demo_preservation(self) -> None:
         b = self._build_full_batch(herb_name="Amla", qty="14.000", proc_out="11.000", qa_pass=True, with_photos=False, to_mfg=True)
-        http_app = create_app()
-        http_app.config["TESTING"] = True
-        http_app.config["CONTRACT_ADDRESS"] = self.iso_contract_addr
-        http_app.config["ETH_RPC_URL"] = self.ephemeral_rpc.rpc_url
+        m_t = datetime.utcnow().replace(microsecond=0) + timedelta(seconds=10)
+        p_other, ep_o, cp_o = record_manufactured_product(
+            self.uids["manufacturer"],
+            {
+                "product_name": "Day17 RBAC Guard Product",
+                "formulation_type": "Powder",
+                "product_description": "Isolated RBAC verification product.",
+                "facility_reference": "D17 Mfg Line 3",
+                "manufactured_at": m_t.strftime("%Y-%m-%dT%H:%M:%S"),
+                "expiry_date": (date.today() + timedelta(days=365)).strftime("%Y-%m-%d"),
+                "output_quantity": "4.800",
+                "output_unit": "kg",
+                "manufacturing_loss": "0.200",
+                "mfg_confirmed": "1",
+            },
+            [{"batch_id": b["batch_id"], "quantity": "5.000", "unit": "kg"}],
+        )
+        self.assertEqual(cp_o, 201, msg=str(ep_o))
+        http_app = create_isolated_test_app(
+            rpc_url=self.ephemeral_rpc.rpc_url,
+            contract_address=self.iso_contract_addr,
+            uploads_root=self.app.config["UPLOADS_ROOT"],
+            deployment_meta_path=self.app.config["DEPLOYMENT_META_PATH"],
+        )
 
         def _login(key: str):
             cli = http_app.test_client()
@@ -817,7 +837,7 @@ class Day17IntegrityTests(unittest.TestCase):
         self.assertEqual(client_outsider.get(f"/integrity/batches/{b['batch_code']}").status_code, 403)
         self.assertEqual(client_outsider.get(f"/integrity/events/{b['qa_uuid']}").status_code, 403)
         self.assertEqual(client_farmer.get(f"/integrity/batches/{b['batch_code']}").status_code, 200)
-        self.assertEqual(client_farmer.get("/integrity/products/AT-PD-20261207-B134E3").status_code, 403)
+        self.assertEqual(client_farmer.get(f"/integrity/products/{p_other['product_code']}").status_code, 403)
 
         # #44 CSRF enforcement on /admin/integrity/scan
         self.assertEqual(client_admin.post("/admin/integrity/scan", data={"limit": "10"}).status_code, 400)
@@ -846,46 +866,15 @@ class Day17IntegrityTests(unittest.TestCase):
         revoked_r = client_farmer.get(f"/integrity/batches/{b['batch_code']}", follow_redirects=False)
         self.assertEqual(revoked_r.status_code, 302)
 
-        # #48 CRITICAL: Switch back to primary contract & RPC and verify ALL 19 retained demonstration records remain intact!
-        self.app.config["CONTRACT_ADDRESS"] = self.orig_contract_addr
-        self.app.config["ETH_RPC_URL"] = self.orig_rpc_url
-        demo_batch_a = verify_herb_batch_integrity("AT-HB-20261207-761E48", require_manufacturer_custody=True)
-        demo_batch_b = verify_herb_batch_integrity("AT-HB-20261207-F5DBAE", require_manufacturer_custody=True)
-        demo_batch_c = verify_herb_batch_integrity("AT-HB-20261207-3F21E6", require_manufacturer_custody=False)
-        demo_prod_1 = verify_product_integrity("AT-PD-20261207-B134E3")
-        demo_prod_2 = verify_product_integrity("AT-PD-20261207-5F1DDA")
-
-        # Verify all local canonical digests, supporting evidence, inventory, and QA verdicts are preserved cleanly
-        for rep in (demo_batch_a, demo_batch_b, demo_batch_c):
-            for st in rep["stages"]:
-                self.assertTrue(st["evidence"]["ok"], msg=f"Evidence failed for {rep['batch_code']} {st['stage']}")
-                self.assertTrue(st["fingerprints"]["operational_matches_recomputed"])
-                self.assertTrue(st["fingerprints"]["queue_matches_operational"])
-
-        self.assertEqual(demo_batch_c["quality_verdict"], "failed")
-        self.assertEqual(demo_batch_a["inventory_consistency"]["actual_remaining_quantity"], "15.000")
-        self.assertEqual(demo_batch_b["inventory_consistency"]["actual_remaining_quantity"], "15.000")
-        self.assertTrue(demo_batch_a["inventory_consistency"]["consistent"])
-        self.assertTrue(demo_batch_b["inventory_consistency"]["consistent"])
-
-        demo_rows = fetch_all(
-            """
-            SELECT bt.tx_status, bt.tx_hash
-            FROM blockchain_transactions bt
-            JOIN users u ON u.user_id = bt.signer_user_id
-            WHERE u.email LIKE 'demo_%'
-            """
+        # #48 Verify isolated reconciliation_required semantics cleanly inside auratrace_test without touching operational auratrace
+        recon_batch = self._build_full_batch(herb_name="Ashwagandha", qty="10.000", proc_out="8.000", qa_pass=True, with_photos=True, to_mfg=False)
+        execute_statement(
+            "UPDATE blockchain_transactions SET tx_status = 'reconciliation_required', deployment_block_hash = %s WHERE batch_code = %s",
+            ("0x" + ("11" * 32), recon_batch["batch_code"]),
         )
-        self.assertEqual(len(demo_rows), 19)
-        self.assertTrue(all(bool(r["tx_hash"]) for r in demo_rows))
-        statuses = {r["tx_status"] for r in demo_rows}
-        self.assertTrue(statuses.issubset({"confirmed", "reconciliation_required"}))
-        if statuses == {"confirmed"}:
-            self.assertEqual(demo_batch_a["status"], "verified_match")
-            self.assertEqual(demo_batch_b["status"], "verified_match")
-            self.assertEqual(demo_batch_c["status"], "verified_match")
-            self.assertEqual(demo_prod_1["status"], "verified_match")
-            self.assertEqual(demo_prod_2["status"], "verified_match")
-        else:
-            self.assertIn(demo_batch_a["status"], ("reconciliation_required", "deployment_mismatch"))
-            self.assertIn(demo_prod_1["status"], ("reconciliation_required", "deployment_mismatch"))
+        recon_rep = verify_herb_batch_integrity(recon_batch["batch_code"], require_manufacturer_custody=False)
+        self.assertEqual(recon_rep["status"], "reconciliation_required")
+        for st in recon_rep["stages"]:
+            self.assertTrue(st["evidence"]["ok"])
+            self.assertTrue(st["fingerprints"]["operational_matches_recomputed"])
+            self.assertTrue(st["fingerprints"]["queue_matches_operational"])

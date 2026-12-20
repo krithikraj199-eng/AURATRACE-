@@ -101,20 +101,14 @@ Public Consumer | **No registration required.** Anyone can call all `view` verif
 
 ---
 
-## 6. Commands & Local Node Restart Procedure
+## 6. Commands & Persistent Local Node Operations
 
-All Hardhat commands run inside `D:\PROJECTS\AURA TRACE\blockchain`:
+- **Compile contracts & run tests (from `blockchain/`):** `npx hardhat compile`, `npx hardhat test`
+- **Start / stop persistent Foundry Anvil RPC (port `8545`, state in gitignored `blockchain/anvil_state/primary_state.json`):**
+  - `powershell -ExecutionPolicy Bypass -File "blockchain\scripts\start_anvil_primary.ps1"`
+  - `powershell -ExecutionPolicy Bypass -File "blockchain\scripts\stop_anvil_primary.ps1"`
+  - `powershell -ExecutionPolicy Bypass -File "blockchain\scripts\backup_anvil_state.ps1"`
 
-- **Compile contracts:** `npx hardhat compile`
-- **Run smart contract tests:** `npx hardhat test`
-- **Start local Ethereum node (port 8545):** `npx hardhat node --port 8545`
-- **Deploy to localhost:** `npx hardhat run scripts/deploy.ts --network localhost`
-
-### Handling Local Hardhat Node Restarts & Stale Addresses
-- Hardhat's local node (`127.0.0.1:8545`) keeps state **in memory**. Restarting it resets the chain back to block `0` and wipes deployed contracts. *(Hardhat node restart panna in-memory blockchain reset aagidum, adhanaala contract thirumba deploy pannanum.)*
-- **Stale Address Detection:** `app/blockchain.py` (`verify_contract_bytecode` and `check_blockchain_health`) calls `w3.eth.get_code(CONTRACT_ADDRESS)`. If `len(code) == 0`, `/health` and `get_registry_contract()` immediately report `contract_deployed: False` instead of silently calling an empty address.
-- **Repeatable Redeployment:**
-  1. Start `npx hardhat node --port 8545`.
-  2. Run `npx hardhat run scripts/deploy.ts --network localhost`.
-  3. Update `CONTRACT_ADDRESS` in `.env` with the newly printed address (keeping `app/contracts/AuraTraceRegistry.abi.json` and `app/contracts/deployment.json` synced).
-  4. Verify `GET /health` shows `contract_deployed: true` and `/admin/blockchain` shows `reset_detected: false`. See [BLOCKCHAIN_RECORDING.md](BLOCKCHAIN_RECORDING.md), [INTEGRITY_VERIFICATION.md](INTEGRITY_VERIFICATION.md), and [TAMPER_DETECTION.md](TAMPER_DETECTION.md) for verified Day 16–18 on-chain recording, three-way integrity verification, counter isolation, and post-restart recovery rules.
+### Persistence & Stale Address Detection
+- Persistent Foundry Anvil (`v1.11.0`, `--state`, `--state-interval 5`, `--preserve-historical-states`) preserves deployed contract state, historical block hashes, transaction receipts, and decoded event logs cleanly across graceful restarts (`stop_anvil_primary.ps1` -> `start_anvil_primary.ps1`, verified on Day 20 and Day 21 without redeployment).
+- **Stale / Mismatch Detection:** `app/blockchain.py` (`verify_contract_bytecode`) and `verify_and_record_deployment()` inspect runtime bytecode SHA-256 and `deploymentBlockHash`. Historical anchors from pre-migration resets (`19` Day 16–18 transactions) remain truthfully marked `reconciliation_required` rather than silently re-anchored. See [BLOCKCHAIN_RECORDING.md](BLOCKCHAIN_RECORDING.md), [INTEGRITY_VERIFICATION.md](INTEGRITY_VERIFICATION.md), [TAMPER_DETECTION.md](TAMPER_DETECTION.md), and [DEMONSTRATION_GUIDE.md](DEMONSTRATION_GUIDE.md).

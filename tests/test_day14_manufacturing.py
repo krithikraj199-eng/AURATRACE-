@@ -13,7 +13,7 @@ from unittest.mock import patch
 from PIL import Image
 from werkzeug.datastructures import FileStorage
 
-from app import create_app
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.auth.rate_limit import login_rate_limiter
 from app.db import execute_statement, fetch_all, fetch_one
 from app.models import create_collection_record, create_herb_batch, create_user
@@ -40,7 +40,7 @@ from app.services.manufacturing_service import (
 )
 from app.services.processing_service import record_botanical_processing
 from app.services.quality_service import record_quality_inspection
-from app.services.upload_security import PRODUCTS_DIR, resolve_safe_photo_path
+from app.services.upload_security import get_uploads_root, resolve_safe_photo_path
 
 TEST_PREFIX = "test_day14_"
 TEST_PASSWORD = "Mfg!Strong2026"
@@ -191,11 +191,14 @@ class Day14ManufacturingTestCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
+        cls.app = create_isolated_test_app()
         cls.app.config["PROPAGATE_EXCEPTIONS"] = False
         with cls.app.app_context():
             seed_botanical_catalog()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cleanup_isolated_test_app(cls.app)
 
     def setUp(self) -> None:
         login_rate_limiter.clear_all()
@@ -952,7 +955,7 @@ class Day14ManufacturingTestCase(unittest.TestCase):
             self.assertEqual(row["batch_status"], "qa_passed")
 
             # Atomic rollback on simulated audit logging fault cleans uploaded photo & preserves stock
-            before_files = set(PRODUCTS_DIR.glob("*")) if PRODUCTS_DIR.exists() else set()
+            before_files = set((get_uploads_root() / "products").glob("*")) if (get_uploads_root() / "products").exists() else set()
             img_storage = FileStorage(
                 stream=BytesIO(_make_jpeg_with_exif_bytes()),
                 filename="rollback_jar.jpg",
@@ -967,7 +970,7 @@ class Day14ManufacturingTestCase(unittest.TestCase):
                         photo_file=img_storage,
                     )
 
-            after_files = set(PRODUCTS_DIR.glob("*")) if PRODUCTS_DIR.exists() else set()
+            after_files = set((get_uploads_root() / "products").glob("*")) if (get_uploads_root() / "products").exists() else set()
             self.assertEqual(before_files, after_files)
             row_after = fetch_one("SELECT remaining_quantity, batch_status FROM herb_batches WHERE batch_id = %s", (b_conc["batch_id"],))
             self.assertEqual(Decimal(str(row_after["remaining_quantity"])), Decimal("5.000"))

@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 import re
 import unittest
 
-from app import create_app
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.auth.rate_limit import login_rate_limiter
 from app.db import execute_statement, fetch_one
 from app.models import (
@@ -59,8 +59,7 @@ class Day7DashboardTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
+        cls.app = create_isolated_test_app()
         cls.app.config["WTF_CSRF_ENABLED"] = True
         login_rate_limiter.clear_all()
         with cls.app.app_context():
@@ -262,6 +261,7 @@ class Day7DashboardTests(unittest.TestCase):
         with cls.app.app_context():
             _cleanup_test_day7_data()
         login_rate_limiter.clear_all()
+        cleanup_isolated_test_app(cls.app)
 
     def setUp(self) -> None:
         self.client = self.app.test_client()

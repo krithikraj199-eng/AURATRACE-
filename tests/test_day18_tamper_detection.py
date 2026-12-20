@@ -21,13 +21,14 @@ from eth_account.messages import encode_defunct
 from PIL import Image
 from werkzeug.datastructures import FileStorage
 
-from app import create_app
 from app.blockchain import (
     ROLE_ENUM_MAP,
-    get_registry_contract,
-    get_web3_client,
+    load_registry_abi,
     sha256_hex_to_bytes32,
 )
+from app.config import Config
+from tests.blockchain_test_utils import EphemeralAnvilNode, make_w3_for_rpc
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.db import db_transaction, fetch_all, fetch_one
 from app.models.users import create_user
 from app.services.admin_service import suspend_stakeholder
@@ -48,7 +49,7 @@ from app.services.tamper_demo_service import (
     assert_isolated_tamper_target,
     deploy_isolated_demo_contract,
 )
-from app.services.upload_security import UPLOADS_ROOT
+from app.services.upload_security import get_uploads_root
 from app.services.wallet_service import (
     create_wallet_challenge,
     verify_wallet_challenge,
@@ -82,13 +83,16 @@ class Day18TamperDetectionTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
+        cls.ephemeral_rpc = EphemeralAnvilNode().start()
+        cls.app = create_isolated_test_app(rpc_url=cls.ephemeral_rpc.rpc_url)
         cls.ctx = cls.app.app_context()
         cls.ctx.push()
 
-        cls.http_app = create_app()
-        cls.http_app.config["TESTING"] = True
+        cls.http_app = create_isolated_test_app(
+            rpc_url=cls.ephemeral_rpc.rpc_url,
+            uploads_root=cls.app.config["UPLOADS_ROOT"],
+            deployment_meta_path=cls.app.config["DEPLOYMENT_META_PATH"],
+        )
 
         cls.run_tag = uuid.uuid4().hex[:8].upper()
         cls.prefix = f"test_day18_{cls.run_tag.lower()}"
@@ -98,15 +102,14 @@ class Day18TamperDetectionTests(unittest.TestCase):
         cls.created_files: list[Path] = []
 
         cls.orig_rpc_url = cls.app.config["ETH_RPC_URL"]
-        cls.primary_w3 = get_web3_client()
-        cls.primary_contract = get_registry_contract(cls.primary_w3)
-        cls.primary_counts_before = list(cls.primary_contract.functions.getTotalCounts().call())
-        cls.primary_block_before = int(cls.primary_w3.eth.block_number)
-
-        from tests.blockchain_test_utils import EphemeralAnvilNode
-        cls.ephemeral_rpc = EphemeralAnvilNode().start()
-        cls.app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
-        cls.http_app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
+        cls.primary_w3 = make_w3_for_rpc(Config.ETH_RPC_URL)
+        cls.primary_contract = (
+            cls.primary_w3.eth.contract(address=Config.CONTRACT_ADDRESS, abi=load_registry_abi())
+            if cls.primary_w3.is_connected() and Config.CONTRACT_ADDRESS
+            else None
+        )
+        cls.primary_counts_before = list(cls.primary_contract.functions.getTotalCounts().call()) if cls.primary_contract else None
+        cls.primary_block_before = int(cls.primary_w3.eth.block_number) if cls.primary_contract else None
         cls.w3 = cls.ephemeral_rpc.w3
 
         # Capture retained baseline checksums before running tests
@@ -123,6 +126,8 @@ class Day18TamperDetectionTests(unittest.TestCase):
 
         # Deploy isolated AuraTraceRegistry contract
         cls.contract, cls.iso_deploy = deploy_isolated_demo_contract(cls.w3, cls.w3.eth.accounts[0])
+        cls.app.config["CONTRACT_ADDRESS"] = cls.iso_deploy["contract_address"]
+        cls.http_app.config["CONTRACT_ADDRESS"] = cls.iso_deploy["contract_address"]
         cls.admin_addr = cls.w3.eth.accounts[0]
 
         herbs = fetch_all("SELECT herb_id, herb_name, botanical_name FROM herbs ORDER BY herb_id ASC LIMIT 2")
@@ -240,7 +245,7 @@ class Day18TamperDetectionTests(unittest.TestCase):
         cls.created_product_ids.append(pid)
         prow = fetch_one("SELECT photo_path, record_hash FROM products WHERE product_id = %s", (pid,))
         if prow and prow.get("photo_path"):
-            cls.created_files.append(UPLOADS_ROOT / prow["photo_path"])
+            cls.created_files.append(get_uploads_root() / prow["photo_path"])
         return {
             **p,
             "photo_path": prow["photo_path"] if prow else None,
@@ -271,7 +276,7 @@ class Day18TamperDetectionTests(unittest.TestCase):
         bcode = col["batch_code"]
         cls.created_batch_ids.append(bid)
         if col.get("photo_path"):
-            cls.created_files.append(UPLOADS_ROOT / col["photo_path"])
+            cls.created_files.append(get_uploads_root() / col["photo_path"])
 
         _anchor_isolated_event(
             contract=cls.contract,
@@ -363,7 +368,7 @@ class Day18TamperDetectionTests(unittest.TestCase):
         assert proc and not ep, f"proc failed: {ep}"
         pr_row = fetch_one("SELECT processing_id, photo_path, record_hash FROM processing_records WHERE batch_id = %s", (bid,))
         if pr_row and pr_row.get("photo_path"):
-            cls.created_files.append(UPLOADS_ROOT / pr_row["photo_path"])
+            cls.created_files.append(get_uploads_root() / pr_row["photo_path"])
         _anchor_isolated_event(
             contract=cls.contract,
             w3=cls.w3,
@@ -400,7 +405,7 @@ class Day18TamperDetectionTests(unittest.TestCase):
         assert qa and not eq, f"qa failed: {eq}"
         qr_row = fetch_one("SELECT report_id, certificate_path, certificate_sha256, record_hash FROM quality_reports WHERE batch_id = %s", (bid,))
         if qr_row and qr_row.get("certificate_path"):
-            cls.created_files.append(UPLOADS_ROOT / qr_row["certificate_path"])
+            cls.created_files.append(get_uploads_root() / qr_row["certificate_path"])
         _anchor_isolated_event(
             contract=cls.contract,
             w3=cls.w3,
@@ -514,6 +519,8 @@ class Day18TamperDetectionTests(unittest.TestCase):
             if hasattr(cls, "ephemeral_rpc"):
                 cls.ephemeral_rpc.stop()
             cls.ctx.pop()
+            cleanup_isolated_test_app(cls.http_app)
+            cleanup_isolated_test_app(cls.app)
 
     # ------------------------------------------------------------------
     # Tests
@@ -682,7 +689,7 @@ class Day18TamperDetectionTests(unittest.TestCase):
 
     def test_04_supporting_evidence_integrity_scenarios(self) -> None:
         # 1. Collection photo modified on disk -> canonical digest changes -> integrity_mismatch
-        col_path = UPLOADS_ROOT / self.batch_a["col_photo_path"]
+        col_path = get_uploads_root() / self.batch_a["col_photo_path"]
         col_orig = col_path.read_bytes()
         col_path.write_bytes(col_orig + b"TAMPERED")
         try:
@@ -694,7 +701,7 @@ class Day18TamperDetectionTests(unittest.TestCase):
             col_path.write_bytes(col_orig)
 
         # 2. Processing photo modified -> evidence_mismatch
-        proc_path = UPLOADS_ROOT / self.batch_a["proc_photo_path"]
+        proc_path = get_uploads_root() / self.batch_a["proc_photo_path"]
         proc_orig = proc_path.read_bytes()
         proc_path.write_bytes(proc_orig + b"TAMPERED")
         try:
@@ -706,7 +713,7 @@ class Day18TamperDetectionTests(unittest.TestCase):
             proc_path.write_bytes(proc_orig)
 
         # 3. COA PDF modified -> evidence_mismatch; Missing -> evidence_missing
-        coa_path = UPLOADS_ROOT / self.batch_a["qa_cert_path"]
+        coa_path = get_uploads_root() / self.batch_a["qa_cert_path"]
         coa_orig = coa_path.read_bytes()
         coa_path.write_bytes(coa_orig + b"% TAMPERED")
         try:
@@ -727,7 +734,7 @@ class Day18TamperDetectionTests(unittest.TestCase):
             coa_path.write_bytes(coa_orig)
 
         # 4. Product photo modified -> evidence_mismatch
-        prod_path = UPLOADS_ROOT / self.prod_1["photo_path"]
+        prod_path = get_uploads_root() / self.prod_1["photo_path"]
         prod_orig = prod_path.read_bytes()
         prod_path.write_bytes(prod_orig + b"TAMPERED")
         try:
@@ -964,8 +971,9 @@ class Day18TamperDetectionTests(unittest.TestCase):
         self.assertIn("Primary Registry Counts Unchanged", html_run)
 
         # Primary active contract counts, block height, AND retained DB rows unchanged!
-        self.assertEqual(list(self.primary_contract.functions.getTotalCounts().call()), self.primary_counts_before)
-        self.assertEqual(int(self.primary_w3.eth.block_number), self.primary_block_before)
+        if self.primary_contract is not None:
+            self.assertEqual(list(self.primary_contract.functions.getTotalCounts().call()), self.primary_counts_before)
+            self.assertEqual(int(self.primary_w3.eth.block_number), self.primary_block_before)
         retained_batches_after = fetch_all(
             "SELECT batch_id, batch_code, remaining_quantity, batch_status FROM herb_batches "
             "WHERE batch_code IN ('AT-HB-20261207-761E48','AT-HB-20261207-F5DBAE','AT-HB-20261207-3F21E6') ORDER BY batch_id"

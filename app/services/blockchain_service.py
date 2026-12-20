@@ -33,7 +33,7 @@ from app.services.hashing import (
     verify_persisted_quality_hash,
     verify_persisted_transfer_hash,
 )
-from app.services.upload_security import SAFE_PHOTO_REF_RE, UPLOADS_ROOT
+from app.services.upload_security import SAFE_PHOTO_REF_RE, get_uploads_root
 
 EVENT_FUNCTION_MAP = {
     "BATCH_REGISTERED": "registerHerbBatch",
@@ -327,8 +327,9 @@ def _verify_uploaded_evidence_file(rel_path: str | None, expected_sha256: str | 
     if not SAFE_PHOTO_REF_RE.match(clean_rel):
         return False, None, f"Unsafe or malformed private upload reference: {clean_rel}"
 
-    target = (UPLOADS_ROOT / clean_rel).resolve()
-    uploads_resolved = UPLOADS_ROOT.resolve()
+    uploads_root = get_uploads_root()
+    target = (uploads_root / clean_rel).resolve()
+    uploads_resolved = uploads_root.resolve()
     if not target.is_relative_to(uploads_resolved) or not target.is_file():
         return False, None, f"Evidence file missing on disk at {clean_rel}."
 

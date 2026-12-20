@@ -6,7 +6,6 @@ import hashlib
 import json
 import unittest
 
-from app import create_app
 from app.blockchain import (
     FALLBACK_ARTIFACT_PATH,
     BlockchainError,
@@ -16,23 +15,35 @@ from app.blockchain import (
     load_registry_abi,
     verify_contract_bytecode,
 )
-from tests.blockchain_test_utils import EphemeralAnvilNode
+from app.config import Config
+from tests.blockchain_test_utils import EphemeralAnvilNode, make_w3_for_rpc
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 
 
 class Day4Web3Tests(unittest.TestCase):
-    """Verify deployed AuraTraceRegistry contract via Web3.py cleanly without mutating primary 8545."""
+    """Verify AuraTraceRegistry contract via Web3.py cleanly on isolated ephemeral RPC."""
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
+        cls.ephemeral_rpc = EphemeralAnvilNode().start()
+        iso_w3 = cls.ephemeral_rpc.w3
+        iso_admin = iso_w3.eth.accounts[1]
+        artifact = json.loads(FALLBACK_ARTIFACT_PATH.read_text(encoding="utf-8"))
+        factory = iso_w3.eth.contract(abi=artifact["abi"], bytecode=artifact["bytecode"])
+        receipt = iso_w3.eth.wait_for_transaction_receipt(factory.constructor().transact({"from": iso_admin}))
+        cls.iso_contract_addr = receipt.contractAddress
+        cls.app = create_isolated_test_app(
+            rpc_url=cls.ephemeral_rpc.rpc_url,
+            contract_address=cls.iso_contract_addr,
+        )
         cls.ctx = cls.app.app_context()
         cls.ctx.push()
-        cls.ephemeral_rpc = EphemeralAnvilNode().start()
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.ephemeral_rpc.stop()
         cls.ctx.pop()
+        cleanup_isolated_test_app(cls.app)
 
     def test_01_rpc_chain_id_abi_and_bytecode(self) -> None:
         w3 = get_web3_client()
@@ -62,38 +73,31 @@ class Day4Web3Tests(unittest.TestCase):
         self.assertEqual(code_len, 0)
 
     def test_03_read_only_call_and_isolated_smoke_transaction(self) -> None:
+        # Read-only baseline of primary 8545 if running (never mutated)
+        primary_counts_before = None
+        primary_block_before = None
+        primary_w3 = make_w3_for_rpc(Config.ETH_RPC_URL)
+        primary_contract = None
+        if primary_w3.is_connected() and Config.CONTRACT_ADDRESS:
+            abi = load_registry_abi()
+            primary_contract = primary_w3.eth.contract(address=Config.CONTRACT_ADDRESS, abi=abi)
+            primary_counts_before = list(primary_contract.functions.getTotalCounts().call())
+            primary_block_before = int(primary_w3.eth.block_number)
+
         w3 = get_web3_client()
-        primary_contract = get_registry_contract(w3)
-        counts_before = list(primary_contract.functions.getTotalCounts().call())
-        block_before = int(w3.eth.block_number)
-
-        admin_addr = primary_contract.functions.admin().call()
-        self.assertEqual(admin_addr, w3.eth.accounts[0])
-
-        role, is_auth = primary_contract.functions.getAccountRole(admin_addr).call()
+        isolated = get_registry_contract(w3)
+        admin_addr = isolated.functions.admin().call()
+        self.assertEqual(admin_addr, w3.eth.accounts[1])
+        role, is_auth = isolated.functions.getAccountRole(admin_addr).call()
         self.assertEqual(role, 1)  # Role.Administrator
         self.assertTrue(is_auth)
 
-        # Deploy on an isolated ephemeral RPC node so smoke transactions NEVER
-        # mutate the persisted primary blockchain state, block height, or counters.
-        iso_w3 = self.ephemeral_rpc.w3
-        iso_admin = iso_w3.eth.accounts[0]
-        artifact = json.loads(FALLBACK_ARTIFACT_PATH.read_text(encoding="utf-8"))
-        factory = iso_w3.eth.contract(abi=artifact["abi"], bytecode=artifact["bytecode"])
-        tx_deploy = factory.constructor().transact({"from": iso_admin})
-        receipt_deploy = iso_w3.eth.wait_for_transaction_receipt(tx_deploy)
-        self.assertEqual(receipt_deploy.status, 1)
-        isolated = iso_w3.eth.contract(
-            address=receipt_deploy.contractAddress,
-            abi=artifact["abi"],
-        )
-
         # Controlled smoke transaction on the isolated ephemeral deployment
-        farmer_addr = iso_w3.eth.accounts[1]
+        farmer_addr = w3.eth.accounts[2]
         tx_reg = isolated.functions.registerAccount(farmer_addr, 2).transact(
-            {"from": iso_admin}
+            {"from": admin_addr}
         )
-        receipt_reg = iso_w3.eth.wait_for_transaction_receipt(tx_reg)
+        receipt_reg = w3.eth.wait_for_transaction_receipt(tx_reg)
         self.assertEqual(receipt_reg.status, 1)
 
         batch_id = f"WEB3-ISO-{receipt_reg.blockNumber}"
@@ -103,7 +107,7 @@ class Day4Web3Tests(unittest.TestCase):
         tx_batch = isolated.functions.registerHerbBatch(
             batch_id, event_id, "ASHWAGANDHA", digest
         ).transact({"from": farmer_addr})
-        receipt_batch = iso_w3.eth.wait_for_transaction_receipt(tx_batch)
+        receipt_batch = w3.eth.wait_for_transaction_receipt(tx_batch)
         self.assertEqual(receipt_batch.status, 1)
 
         matches, committed = isolated.functions.verifyBatchLatestHash(
@@ -113,9 +117,9 @@ class Day4Web3Tests(unittest.TestCase):
         self.assertEqual(committed, digest)
 
         # Primary application registry counters AND block height must remain unchanged
-        counts_after = list(primary_contract.functions.getTotalCounts().call())
-        self.assertEqual(counts_before, counts_after)
-        self.assertEqual(int(w3.eth.block_number), block_before)
+        if primary_contract is not None:
+            self.assertEqual(list(primary_contract.functions.getTotalCounts().call()), primary_counts_before)
+            self.assertEqual(int(primary_w3.eth.block_number), primary_block_before)
 
 
 if __name__ == "__main__":

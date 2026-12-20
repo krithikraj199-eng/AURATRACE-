@@ -49,6 +49,8 @@ D:\PROJECTS\AURA TRACE
 │   ├── CUSTODY_TRANSFER.md
 │   ├── DASHBOARDS.md
 │   ├── DATABASE_SCHEMA.md
+│   ├── DEMONSTRATION_GUIDE.md
+│   ├── END_TO_END_WORKFLOW.md
 │   ├── GEOLOCATION.md
 │   ├── HERB_COLLECTION.md
 │   ├── INTEGRITY_VERIFICATION.md
@@ -58,7 +60,8 @@ D:\PROJECTS\AURA TRACE
 │   ├── PROJECT_PLAN_25_DAYS.md
 │   ├── QR_SYSTEM.md
 │   ├── QUALITY_INSPECTION.md
-│   └── TAMPER_DETECTION.md
+│   ├── TAMPER_DETECTION.md
+│   └── TEST_ISOLATION.md
 ├── tests/
 ├── .env.example
 ├── .gitignore
@@ -99,7 +102,7 @@ D:\PROJECTS\AURA TRACE
    ```powershell
    .\venv\Scripts\python.exe run.py
    ```
-6. Run full Python regression and isolated consumer portal / tamper-detection tests (requires running MySQL 8.4 on `3307`; blockchain tests use self-cleaning ephemeral Anvil nodes alongside read-only checks on `8545`):
+6. Run full Python regression and isolated Day 21 end-to-end tests strictly against the isolated `auratrace_test` schema (`auratrace_test_user` via `TEST_MYSQL_*` in `.env`), isolated ephemeral/temp-persisted Anvil nodes, and isolated temporary upload directories (see [TEST_ISOLATION.md](docs/TEST_ISOLATION.md)):
    ```powershell
    .\venv\Scripts\python.exe -m unittest discover -s tests -p "test_day*.py" -v
    ```

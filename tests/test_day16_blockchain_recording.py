@@ -17,7 +17,7 @@ from PIL import Image
 from web3 import Web3
 from werkzeug.datastructures import FileStorage
 
-from app import create_app
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.auth.rate_limit import login_rate_limiter
 from app.blockchain import FALLBACK_ARTIFACT_PATH, get_onchain_account_role, get_web3_client, sha256_hex_to_bytes32
 from app.db import db_transaction, execute_statement, fetch_all, fetch_one, init_database_schema
@@ -132,11 +132,10 @@ class Day16BlockchainRecordingTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
+        cls.app = create_isolated_test_app()
         cls.ctx = cls.app.app_context()
         cls.ctx.push()
-        init_database_schema()
+        init_database_schema(allow_test_db=True)
         seed_botanical_catalog()
         cls.orig_contract_addr = cls.app.config["CONTRACT_ADDRESS"]
         cls.orig_rpc_url = cls.app.config["ETH_RPC_URL"]
@@ -239,6 +238,7 @@ class Day16BlockchainRecordingTests(unittest.TestCase):
         if hasattr(cls, "ephemeral_rpc"):
             cls.ephemeral_rpc.stop()
         cls.ctx.pop()
+        cleanup_isolated_test_app(cls.app)
 
     def _anchor(self, ev_uuid: str, actor_id: int, acct) -> dict:
         prep = prepare_blockchain_event_tx(event_uuid=ev_uuid, requesting_user_id=actor_id)

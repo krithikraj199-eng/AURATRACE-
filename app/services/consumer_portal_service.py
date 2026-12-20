@@ -490,13 +490,14 @@ def _build_ingredient_portal_entry(
             "title": "Geo-Tagged Origin Recording",
             "role": "Regional Privacy Guard",
             "timestamp_utc": _fmt_utc_z(col_row["collection_date"]) if col_row else None,
-            "presence_state": col_pres if col_row else "absent",
-            "status_label": "Region Recorded" if col_row else "Not Recorded",
-            "status_badge": "success" if col_row else "secondary",
+            "presence_state": "recorded" if col_row else "absent",
+            "status_label": "Region Recorded (Off-Chain Informational)" if col_row else "Not Recorded",
+            "status_badge": "secondary",
             "summary": f"Origin recorded within {region_info['display_region']}.",
             "details": [
                 f"Capture Method: {capture_label}",
                 region_info["precision_note"],
+                "Informational regional metadata is not separately anchored as an individual blockchain event.",
             ] if col_row else ["Origin metadata unavailable."],
         },
         {
@@ -634,13 +635,13 @@ def _build_ingredient_portal_entry(
             "title": "QR Label Generation",
             "role": product_public["manufacturer_org"],
             "timestamp_utc": qr_public["created_at_utc"],
-            "presence_state": "verified",
-            "status_label": "Active Verification Token",
-            "status_badge": "success",
+            "presence_state": "recorded",
+            "status_label": "Active QR Token (Off-Chain Label)",
+            "status_badge": "secondary",
             "summary": f"Packaging verification token {qr_public['token']} issued for read-only consumer provenance.",
             "details": [
                 f"Token Issued (UTC): {qr_public['created_at_utc']}",
-                "Valid tokens reflect recorded software records and cannot independently prove physical packaging authenticity.",
+                "Off-chain QR token mapping links packaging to persisted records; valid tokens cannot independently prove physical label authenticity.",
             ],
         },
     ]
@@ -698,6 +699,23 @@ def build_public_consumer_portal_payload(qr_outcome: dict[str, Any]) -> dict[str
 
     is_recalled = (product_public.get("product_status") or "").lower() == "recalled"
     product_ev_ver = integrity_report.get("product_event") or {}
+    prod_meta_row = fetch_one(
+        """
+        SELECT p.product_description, u.email AS manufacturer_email
+        FROM products p
+        JOIN users u ON u.user_id = p.manufacturer_id
+        WHERE p.product_code = %s
+        LIMIT 1
+        """,
+        (product_code,),
+    ) or {}
+    synthetic_text = " ".join([
+        str(product_public.get("product_name") or ""),
+        str(product_public.get("manufacturer_org") or ""),
+        str(prod_meta_row.get("product_description") or ""),
+        str(prod_meta_row.get("manufacturer_email") or ""),
+    ]).lower()
+    is_synthetic_demo = any(k in synthetic_text for k in ("synthetic", "@auratrace.demo", "demonstration"))
 
     ingredient_rows = fetch_all(
         """
@@ -748,6 +766,7 @@ def build_public_consumer_portal_payload(qr_outcome: dict[str, Any]) -> dict[str
         **qr_outcome,
         "state": "recalled" if is_recalled else "active",
         "is_recalled": is_recalled,
+        "is_synthetic_demo": is_synthetic_demo,
         "product": product_public,
         "qr": qr_public,
         "blockchain": overall_chain,

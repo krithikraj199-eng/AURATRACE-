@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from app import create_app
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 
 
 class Day5FrontendTests(unittest.TestCase):
@@ -12,8 +12,12 @@ class Day5FrontendTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
+        cls.app = create_isolated_test_app()
         cls.client = cls.app.test_client()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cleanup_isolated_test_app(cls.app)
 
     def test_01_public_routes_return_200(self) -> None:
         routes = [
@@ -84,12 +88,13 @@ class Day5FrontendTests(unittest.TestCase):
         self.assertIn(b"auratrace.css", resp.data)
 
     def test_06_status_restricted_outside_dev_mode(self) -> None:
-        prod_app = create_app()
-        prod_app.config["DEBUG"] = False
-        prod_app.config["TESTING"] = False
-        prod_client = prod_app.test_client()
-        resp = prod_client.get("/status")
-        self.assertEqual(resp.status_code, 403)
+        prod_app = create_isolated_test_app(production_like=True)
+        try:
+            prod_client = prod_app.test_client()
+            resp = prod_client.get("/status")
+            self.assertEqual(resp.status_code, 403)
+        finally:
+            cleanup_isolated_test_app(prod_app)
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from app import create_app
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.auth.rate_limit import login_rate_limiter
 from app.db import execute_statement, fetch_all, fetch_one
 from app.models import (
@@ -34,7 +34,7 @@ from app.services.hashing import (
     verify_persisted_transfer_hash,
 )
 from app.services.processing_service import record_botanical_processing
-from app.services.upload_security import resolve_safe_photo_path
+from app.services.upload_security import get_uploads_root, resolve_safe_photo_path
 
 TEST_PREFIX = "test_day12_"
 TEST_PASSWORD = "Process!Strong2026"
@@ -126,10 +126,13 @@ class Day12ProcessingTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
+        cls.app = create_isolated_test_app()
         with cls.app.app_context():
             seed_botanical_catalog()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cleanup_isolated_test_app(cls.app)
 
     def _db_one(self, query: str, params=()):
         with self.app.app_context():
@@ -674,7 +677,7 @@ class Day12ProcessingTests(unittest.TestCase):
             from werkzeug.datastructures import FileStorage
 
             good_file = FileStorage(stream=BytesIO(_make_jpeg_with_exif_bytes()), filename="ok.jpg", content_type="image/jpeg")
-            uploads_proc_dir = Path("uploads/processing")
+            uploads_proc_dir = get_uploads_root() / "processing"
             before_files = set(uploads_proc_dir.glob("*")) if uploads_proc_dir.exists() else set()
             with patch("app.services.processing_service.hash_processing_event", side_effect=RuntimeError("Simulated tx fail")):
                 with self.assertRaises(RuntimeError):

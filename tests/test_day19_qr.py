@@ -20,8 +20,10 @@ from eth_account import Account
 from PIL import Image
 from werkzeug.datastructures import FileStorage
 
-from app import create_app
-from app.blockchain import ROLE_ENUM_MAP, get_registry_contract, get_web3_client, sha256_hex_to_bytes32
+from app.blockchain import ROLE_ENUM_MAP, load_registry_abi, sha256_hex_to_bytes32
+from app.config import Config
+from tests.blockchain_test_utils import EphemeralAnvilNode, make_w3_for_rpc
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.db import db_transaction, fetch_all, fetch_one
 from app.models.users import create_user
 from app.services.collection_service import register_herb_collection
@@ -30,18 +32,18 @@ from app.services.manufacturing_service import record_manufactured_product
 from app.services.processing_service import record_botanical_processing
 from app.services.quality_service import record_quality_inspection
 from app.services.qr_service import (
-    QR_ROOT,
     QR_TOKEN_RE,
     QrServiceError,
     decode_qr_png_bytes,
     generate_product_qr,
+    get_qr_root,
     get_validated_public_base_url,
     resolve_safe_qr_path,
     revoke_product_qr,
     verify_qr_svg_bytes,
 )
 from app.services.tamper_demo_service import _anchor_isolated_event, deploy_isolated_demo_contract
-from app.services.upload_security import UPLOADS_ROOT
+from app.services.upload_security import get_uploads_root
 
 
 def _jpeg_upload(name: str, color: tuple[int, int, int]) -> FileStorage:
@@ -77,13 +79,16 @@ class Day19QrTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
+        cls.ephemeral_rpc = EphemeralAnvilNode().start()
+        cls.app = create_isolated_test_app(rpc_url=cls.ephemeral_rpc.rpc_url)
         cls.ctx = cls.app.app_context()
         cls.ctx.push()
 
-        cls.http_app = create_app()
-        cls.http_app.config["TESTING"] = True
+        cls.http_app = create_isolated_test_app(
+            rpc_url=cls.ephemeral_rpc.rpc_url,
+            uploads_root=cls.app.config["UPLOADS_ROOT"],
+            deployment_meta_path=cls.app.config["DEPLOYMENT_META_PATH"],
+        )
 
         cls.run_tag = uuid.uuid4().hex[:8].upper()
         cls.prefix = f"test_day19_{cls.run_tag.lower()}"
@@ -94,18 +99,19 @@ class Day19QrTests(unittest.TestCase):
         cls.created_files: list[Path] = []
 
         cls.orig_rpc_url = cls.app.config["ETH_RPC_URL"]
-        cls.primary_w3 = get_web3_client()
-        cls.primary_contract = get_registry_contract(cls.primary_w3)
-        cls.primary_counts_before = list(cls.primary_contract.functions.getTotalCounts().call())
-        cls.primary_block_before = int(cls.primary_w3.eth.block_number)
-
-        from tests.blockchain_test_utils import EphemeralAnvilNode
-        cls.ephemeral_rpc = EphemeralAnvilNode().start()
-        cls.app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
-        cls.http_app.config["ETH_RPC_URL"] = cls.ephemeral_rpc.rpc_url
+        cls.primary_w3 = make_w3_for_rpc(Config.ETH_RPC_URL)
+        cls.primary_contract = (
+            cls.primary_w3.eth.contract(address=Config.CONTRACT_ADDRESS, abi=load_registry_abi())
+            if cls.primary_w3.is_connected() and Config.CONTRACT_ADDRESS
+            else None
+        )
+        cls.primary_counts_before = list(cls.primary_contract.functions.getTotalCounts().call()) if cls.primary_contract else None
+        cls.primary_block_before = int(cls.primary_w3.eth.block_number) if cls.primary_contract else None
         cls.w3 = cls.ephemeral_rpc.w3
 
         cls.contract, cls.iso_deploy = deploy_isolated_demo_contract(cls.w3, cls.w3.eth.accounts[0])
+        cls.app.config["CONTRACT_ADDRESS"] = cls.iso_deploy["contract_address"]
+        cls.http_app.config["CONTRACT_ADDRESS"] = cls.iso_deploy["contract_address"]
         cls.admin_addr = cls.w3.eth.accounts[0]
 
         herbs = fetch_all("SELECT herb_id, herb_name FROM herbs ORDER BY herb_id ASC LIMIT 1")
@@ -179,7 +185,7 @@ class Day19QrTests(unittest.TestCase):
         bcode = col["batch_code"]
         cls.created_batch_ids.append(bid)
         if col.get("photo_path"):
-            cls.created_files.append(UPLOADS_ROOT / col["photo_path"])
+            cls.created_files.append(get_uploads_root() / col["photo_path"])
 
         _anchor_isolated_event(
             contract=cls.contract,
@@ -256,7 +262,7 @@ class Day19QrTests(unittest.TestCase):
         assert proc and not errs_p, errs_p
         pr_row = fetch_one("SELECT photo_path FROM processing_records WHERE batch_id = %s", (bid,))
         if pr_row and pr_row.get("photo_path"):
-            cls.created_files.append(UPLOADS_ROOT / pr_row["photo_path"])
+            cls.created_files.append(get_uploads_root() / pr_row["photo_path"])
         _anchor_isolated_event(
             contract=cls.contract, w3=cls.w3, deploy_ctx=cls.iso_deploy, event_uuid=proc["event_uuid"],
             fn_name="recordProcessing",
@@ -288,7 +294,7 @@ class Day19QrTests(unittest.TestCase):
         assert qa and not errs_q, errs_q
         qr_row = fetch_one("SELECT certificate_path FROM quality_reports WHERE batch_id = %s", (bid,))
         if qr_row and qr_row.get("certificate_path"):
-            cls.created_files.append(UPLOADS_ROOT / qr_row["certificate_path"])
+            cls.created_files.append(get_uploads_root() / qr_row["certificate_path"])
         _anchor_isolated_event(
             contract=cls.contract, w3=cls.w3, deploy_ctx=cls.iso_deploy, event_uuid=qa["event_uuid"],
             fn_name="recordQualityInspection",
@@ -347,7 +353,7 @@ class Day19QrTests(unittest.TestCase):
         cls.created_product_ids.append(pid)
         prow = fetch_one("SELECT photo_path FROM products WHERE product_id = %s", (pid,))
         if prow and prow.get("photo_path"):
-            cls.created_files.append(UPLOADS_ROOT / prow["photo_path"])
+            cls.created_files.append(get_uploads_root() / prow["photo_path"])
 
         _anchor_isolated_event(
             contract=cls.contract, w3=cls.w3, deploy_ctx=cls.iso_deploy, event_uuid=p["event_uuid"],
@@ -411,6 +417,8 @@ class Day19QrTests(unittest.TestCase):
             if hasattr(cls, "ephemeral_rpc"):
                 cls.ephemeral_rpc.stop()
             cls.ctx.pop()
+            cleanup_isolated_test_app(cls.http_app)
+            cleanup_isolated_test_app(cls.app)
 
     def _login(self, email: str):
         client = self.http_app.test_client()
@@ -501,8 +509,11 @@ class Day19QrTests(unittest.TestCase):
         mfg_uid = int(self.actors["manufacturer"]["user_id"])
 
         def _worker(_idx: int):
-            sub_app = create_app()
-            sub_app.config["TESTING"] = True
+            sub_app = create_isolated_test_app(
+                rpc_url=self.ephemeral_rpc.rpc_url,
+                uploads_root=self.app.config["UPLOADS_ROOT"],
+                deployment_meta_path=self.app.config["DEPLOYMENT_META_PATH"],
+            )
             with sub_app.app_context():
                 try:
                     res = generate_product_qr(product_code=pcode, manufacturer_user_id=mfg_uid)
@@ -510,10 +521,11 @@ class Day19QrTests(unittest.TestCase):
                 except QrServiceError as err:
                     return ("blocked", err.message)
 
-        before_files = {p.name for p in QR_ROOT.glob("*")} if QR_ROOT.exists() else set()
+        qr_dir = get_qr_root()
+        before_files = {p.name for p in qr_dir.glob("*")} if qr_dir.exists() else set()
         with ThreadPoolExecutor(max_workers=4) as pool:
             outcomes = list(pool.map(_worker, range(4)))
-        after_files = {p.name for p in QR_ROOT.glob("*")} if QR_ROOT.exists() else set()
+        after_files = {p.name for p in qr_dir.glob("*")} if qr_dir.exists() else set()
 
         ok_items = [o for o in outcomes if o[0] == "ok"]
         blk_items = [o for o in outcomes if o[0] == "blocked"]
@@ -658,8 +670,9 @@ class Day19QrTests(unittest.TestCase):
         )
 
         # Primary active contract counts AND block height untouched
-        self.assertEqual(list(self.primary_contract.functions.getTotalCounts().call()), self.primary_counts_before)
-        self.assertEqual(int(self.primary_w3.eth.block_number), self.primary_block_before)
+        if self.primary_contract is not None:
+            self.assertEqual(list(self.primary_contract.functions.getTotalCounts().call()), self.primary_counts_before)
+            self.assertEqual(int(self.primary_w3.eth.block_number), self.primary_block_before)
 
 
 if __name__ == "__main__":

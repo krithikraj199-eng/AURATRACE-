@@ -46,7 +46,7 @@ from app.services.hashing import (
     verify_persisted_quality_hash,
     verify_persisted_transfer_hash,
 )
-from app.services.upload_security import SAFE_PHOTO_REF_RE, UPLOADS_ROOT
+from app.services.upload_security import SAFE_PHOTO_REF_RE, get_uploads_root
 
 SUPPORTED_SCHEMA_VERSIONS: dict[str, tuple[str, ...]] = {
     "BATCH_REGISTERED": (COLLECTION_SCHEMA_VERSION_V1_0, COLLECTION_SCHEMA_VERSION),
@@ -216,9 +216,10 @@ def verify_evidence_integrity(
             "detail": "Unsafe or invalid private evidence reference blocked by path validation.",
         }
 
-    uploads_resolved = UPLOADS_ROOT.resolve()
-    raw_target = UPLOADS_ROOT / clean_rel
-    if _has_symlink_component(raw_target, UPLOADS_ROOT):
+    uploads_root = get_uploads_root()
+    uploads_resolved = uploads_root.resolve()
+    raw_target = uploads_root / clean_rel
+    if _has_symlink_component(raw_target, uploads_root):
         return {
             "status": "evidence_missing",
             "ok": False,

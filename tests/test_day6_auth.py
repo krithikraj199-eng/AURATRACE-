@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from flask import session
 
-from app import create_app
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.auth.rate_limit import login_rate_limiter
 from app.db import db_transaction
 from app.models import (
@@ -37,7 +37,7 @@ class Day6AuthTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
+        cls.app = create_isolated_test_app()
         cls.run_tag = uuid.uuid4().hex[:8].lower()
         cls._cleanup_test_users()
 
@@ -45,6 +45,7 @@ class Day6AuthTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._cleanup_test_users()
         login_rate_limiter.clear_all()
+        cleanup_isolated_test_app(cls.app)
 
     def setUp(self) -> None:
         self.client = self.app.test_client()
@@ -423,15 +424,16 @@ class Day6AuthTests(unittest.TestCase):
             self.assertIsNone(sess.get("user_id"))
 
     def test_23_health_redacts_infrastructure_outside_dev(self) -> None:
-        prod_app = create_app()
-        prod_app.config["DEBUG"] = False
-        prod_app.config["TESTING"] = False
-        prod_client = prod_app.test_client()
-        resp = prod_client.get("/health")
-        data = resp.get_json()
-        self.assertIn("status", data)
-        self.assertNotIn("mysql", data)
-        self.assertNotIn("blockchain", data)
+        prod_app = create_isolated_test_app(production_like=True)
+        try:
+            prod_client = prod_app.test_client()
+            resp = prod_client.get("/health")
+            data = resp.get_json()
+            self.assertIn("status", data)
+            self.assertNotIn("mysql", data)
+            self.assertNotIn("blockchain", data)
+        finally:
+            cleanup_isolated_test_app(prod_app)
 
 
 if __name__ == "__main__":

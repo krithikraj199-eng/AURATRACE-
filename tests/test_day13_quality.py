@@ -13,7 +13,7 @@ from unittest.mock import patch
 from PIL import Image
 from werkzeug.datastructures import FileStorage
 
-from app import create_app
+from tests.test_isolation import cleanup_isolated_test_app, create_isolated_test_app
 from app.auth.rate_limit import login_rate_limiter
 from app.db import execute_statement, fetch_all, fetch_one
 from app.models import (
@@ -39,7 +39,7 @@ from app.services.quality_service import (
     list_qa_pending_queue,
     record_quality_inspection,
 )
-from app.services.upload_security import CERTIFICATES_DIR, resolve_safe_photo_path
+from app.services.upload_security import get_uploads_root, resolve_safe_photo_path
 
 TEST_PREFIX = "test_day13_"
 TEST_PASSWORD = "Quality!Strong2026"
@@ -162,11 +162,14 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
-        cls.app = create_app()
-        cls.app.config["TESTING"] = True
+        cls.app = create_isolated_test_app()
         cls.app.config["PROPAGATE_EXCEPTIONS"] = False
         with cls.app.app_context():
             seed_botanical_catalog()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cleanup_isolated_test_app(cls.app)
 
     def setUp(self) -> None:
         login_rate_limiter.clear_all()
@@ -707,7 +710,7 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
         no_csrf = insp_c.post("/quality/reports/new", data=self._valid_qa_form(batch_id, good_time))
         self.assertEqual(no_csrf.status_code, 400)
 
-        before_files = set(CERTIFICATES_DIR.glob("*")) if CERTIFICATES_DIR.exists() else set()
+        before_files = set((get_uploads_root() / "certificates").glob("*")) if (get_uploads_root() / "certificates").exists() else set()
         get_new = insp_c.get("/quality/reports/new")
         fake_pdf = self._valid_qa_form(batch_id, good_time)
         fake_pdf["csrf_token"] = _extract_csrf(get_new.data)
@@ -716,7 +719,7 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
         bad_up = insp_c.post("/quality/reports/new", data=fake_pdf, content_type="multipart/form-data")
         self.assertEqual(bad_up.status_code, 400)
         self.assertIn(b"not a valid readable", bad_up.data)
-        after_files = set(CERTIFICATES_DIR.glob("*")) if CERTIFICATES_DIR.exists() else set()
+        after_files = set((get_uploads_root() / "certificates").glob("*")) if (get_uploads_root() / "certificates").exists() else set()
         self.assertEqual(before_files, after_files)
 
         # Truncated %PDF- without %%EOF and active /JavaScript PDF rejected cleanly
@@ -728,7 +731,7 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
         trunc_up = insp_c.post("/quality/reports/new", data=trunc_pdf, content_type="multipart/form-data")
         self.assertEqual(trunc_up.status_code, 400)
         self.assertIn(b"corrupted or truncated", trunc_up.data)
-        self.assertEqual(before_files, set(CERTIFICATES_DIR.glob("*")) if CERTIFICATES_DIR.exists() else set())
+        self.assertEqual(before_files, set((get_uploads_root() / "certificates").glob("*")) if (get_uploads_root() / "certificates").exists() else set())
 
         get_new_js = insp_c.get("/quality/reports/new")
         js_pdf_bytes = _make_valid_pdf_bytes(batch_id).replace(b"%%EOF", b"/OpenAction << /S /JavaScript /JS (app.alert(1)) >>\n%%EOF")
@@ -739,7 +742,7 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
         js_up = insp_c.post("/quality/reports/new", data=js_pdf, content_type="multipart/form-data")
         self.assertEqual(js_up.status_code, 400)
         self.assertIn(b"disallowed active scripts", js_up.data)
-        self.assertEqual(before_files, set(CERTIFICATES_DIR.glob("*")) if CERTIFICATES_DIR.exists() else set())
+        self.assertEqual(before_files, set((get_uploads_root() / "certificates").glob("*")) if (get_uploads_root() / "certificates").exists() else set())
 
         # Passed verdict without supporting certificate blocked
         _, no_cert_errs, no_cert_code = record_quality_inspection(
@@ -796,7 +799,7 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
 
             rollback_info = self._create_processed_qa_pending_batch("ROLLBACK")
             r_batch_id = int(rollback_info["batch_id"])
-            before_files = set(CERTIFICATES_DIR.glob("*")) if CERTIFICATES_DIR.exists() else set()
+            before_files = set((get_uploads_root() / "certificates").glob("*")) if (get_uploads_root() / "certificates").exists() else set()
 
             fake_storage = FileStorage(
                 stream=BytesIO(_make_valid_pdf_bytes("RollbackTest")),
@@ -811,7 +814,7 @@ class Day13QualityInspectionTestCase(unittest.TestCase):
                         cert_file=fake_storage,
                     )
 
-            after_files = set(CERTIFICATES_DIR.glob("*")) if CERTIFICATES_DIR.exists() else set()
+            after_files = set((get_uploads_root() / "certificates").glob("*")) if (get_uploads_root() / "certificates").exists() else set()
             self.assertEqual(before_files, after_files)
             self.assertIsNone(fetch_one("SELECT * FROM quality_reports WHERE batch_id = %s", (r_batch_id,)))
             b_row = fetch_one("SELECT batch_status FROM herb_batches WHERE batch_id = %s", (r_batch_id,))

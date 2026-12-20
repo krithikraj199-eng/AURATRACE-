@@ -24,6 +24,18 @@
       {% set qr = outcome.qr %}
       {% set journeys = outcome.ingredient_journeys %}
 
+      {% if outcome.is_synthetic_demo %}
+      <div class="alert alert-info border-info-subtle shadow-sm mb-4 small" role="note">
+        <div class="d-flex align-items-start gap-2">
+          <i data-lucide="flask-conical" width="18" height="18" class="flex-shrink-0 mt-1" aria-hidden="true"></i>
+          <div>
+            <strong>Synthetic Demonstration Data Notice:</strong>
+            This provenance record uses clearly labelled synthetic demonstration organizations, manually entered regional coordinates, and illustrative analytical figures for prototype review. It does not represent a commercial product or certified regulatory Certificate of Analysis.
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
       {% if outcome.is_recalled %}
       <div class="alert alert-danger border-danger shadow-sm mb-4" role="alert">
         <div class="d-flex align-items-start gap-2">

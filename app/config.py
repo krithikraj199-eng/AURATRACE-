@@ -42,3 +42,20 @@ class Config:
 
     # Trusted Public Verification URL (never derived from untrusted Host headers)
     PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://127.0.0.1:5000").strip().rstrip("/")
+
+
+class TestConfig(Config):
+    """Isolated configuration exclusively targeting auratrace_test and ephemeral test infrastructure."""
+
+    TESTING = True
+
+    # Strictly isolated MySQL 8.4 test schema & restricted credentials (never falls back to auratrace)
+    MYSQL_HOST = os.getenv("TEST_MYSQL_HOST", "127.0.0.1").strip()
+    MYSQL_PORT = int(os.getenv("TEST_MYSQL_PORT", "3307"))
+    MYSQL_DATABASE = os.getenv("TEST_MYSQL_DATABASE", "").strip()
+    MYSQL_USER = os.getenv("TEST_MYSQL_USER", "").strip()
+    MYSQL_PASSWORD = os.getenv("TEST_MYSQL_PASSWORD", "")
+
+    # Never inherit operational contract address or live 8545 node automatically
+    ETH_RPC_URL = "http://127.0.0.1:18545"
+    CONTRACT_ADDRESS = ""

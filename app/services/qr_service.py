@@ -22,13 +22,18 @@ import qrcode.util
 from app.db import DatabaseError, db_transaction, fetch_all, fetch_one
 from app.services.integrity_service import INTEGRITY_STATUS_META, verify_product_integrity
 from app.services.manufacturing_service import get_product_detail_for_viewer
-from app.services.upload_security import UPLOADS_ROOT
+from app.services.upload_security import UPLOADS_ROOT, get_uploads_root
 
 QR_SUBDIR = "qrcodes"
 QR_ROOT = (UPLOADS_ROOT / QR_SUBDIR).resolve()
 QR_TOKEN_RE = re.compile(r"^ATQR-[A-F0-9]{24}$")
 SAFE_QR_PATH_RE = re.compile(r"^qrcodes/[a-f0-9]{32}\.(?:png|svg)$")
 _ALPHANUM = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
+
+
+def get_qr_root() -> Path:
+    """Return active private QR storage directory inside the active uploads root."""
+    return (get_uploads_root() / QR_SUBDIR).resolve()
 
 
 class QrServiceError(Exception):
@@ -106,12 +111,13 @@ def resolve_safe_qr_path(rel_path: str | None) -> Path | None:
     clean = (rel_path or "").strip()
     if not SAFE_QR_PATH_RE.match(clean):
         return None
-    QR_ROOT.mkdir(parents=True, exist_ok=True)
-    target = (UPLOADS_ROOT / clean)
+    qr_root = get_qr_root()
+    qr_root.mkdir(parents=True, exist_ok=True)
+    target = (get_uploads_root() / clean)
     if target.is_symlink():
         return None
     resolved = target.resolve()
-    if not resolved.is_relative_to(QR_ROOT):
+    if not resolved.is_relative_to(qr_root):
         return None
     return resolved
 
@@ -334,7 +340,7 @@ def _render_qr_assets(verification_url: str) -> tuple[bytes, bytes]:
 
 def _write_qr_files(png_bytes: bytes, svg_bytes: bytes) -> tuple[str, str, str, str]:
     """Write PNG and SVG cleanly under uploads/qrcodes/ and return (png_rel, svg_rel, png_sha, svg_sha)."""
-    QR_ROOT.mkdir(parents=True, exist_ok=True)
+    get_qr_root().mkdir(parents=True, exist_ok=True)
     stem = secrets.token_hex(16)
     png_rel = f"{QR_SUBDIR}/{stem}.png"
     svg_rel = f"{QR_SUBDIR}/{stem}.svg"
