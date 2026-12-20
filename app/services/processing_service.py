@@ -36,6 +36,18 @@ ALLOWED_PROCESS_TYPES = (
     "other",
 )
 
+# Physical botanical processes that remove moisture/debris without adding external dry solids or excipients.
+SOLIDS_CONSERVING_PROCESS_TYPES = (
+    "cleaning",
+    "drying",
+    "sorting",
+    "grading",
+    "cutting",
+    "grinding",
+    "powdering",
+    "packaging",
+)
+
 PROCESS_TYPE_LABELS = {
     "cleaning": "Cleaning & Washing",
     "drying": "Controlled Shade / Thermal Drying",
@@ -56,6 +68,44 @@ ALLOWED_BATCH_SORT_COLUMNS = {
     "quantity": "hb.remaining_quantity",
     "batch_status": "hb.batch_status",
 }
+
+
+def validate_processing_dry_matter_balance(
+    *,
+    process_type: str,
+    input_qty: Decimal,
+    output_qty: Decimal,
+    moisture_before: Decimal | None,
+    moisture_after: Decimal | None,
+    unit: str,
+) -> str | None:
+    """Enforce dry-matter conservation when pre/post moisture are provided on non-additive methods."""
+    if moisture_before is None or moisture_after is None:
+        return None
+    if process_type not in SOLIDS_CONSERVING_PROCESS_TYPES:
+        return None
+
+    mb = moisture_before.quantize(Decimal("0.01"))
+    ma = moisture_after.quantize(Decimal("0.01"))
+
+    if process_type == "drying" and ma > (mb + Decimal("0.50")):
+        return (
+            f"Moisture inconsistency: drying cannot increase moisture content from "
+            f"{mb:.2f}% to {ma:.2f}%."
+        )
+
+    dm_in = input_qty * (Decimal("1") - (mb / Decimal("100")))
+    dm_out = output_qty * (Decimal("1") - (ma / Decimal("100")))
+    # Account for scale + moisture analyzer decimal rounding precision
+    tolerance = max(Decimal("0.005"), (input_qty * Decimal("0.001")).quantize(Decimal("0.001")))
+    if dm_out > (dm_in + tolerance):
+        return (
+            f"Dry-matter mass-balance inconsistency: implied dry solids output "
+            f"({dm_out.quantize(Decimal('0.001'))} {unit}) exceeds dry solids input "
+            f"({dm_in.quantize(Decimal('0.001'))} {unit}) for '{process_type}' processing "
+            f"(pre-moisture {mb:.2f}%, post-moisture {ma:.2f}%)."
+        )
+    return None
 
 
 def _now_utc_naive() -> datetime:
@@ -534,6 +584,20 @@ def record_botanical_processing(
                 return None, [
                     f"Processed output quantity ({output_qty} {batch['unit']}) cannot exceed available input quantity ({trusted_input} {batch['unit']})."
                 ], 400
+
+            dm_err = validate_processing_dry_matter_balance(
+                process_type=process_type,
+                input_qty=trusted_input,
+                output_qty=output_qty.quantize(Decimal("0.001")),
+                moisture_before=moisture_before,
+                moisture_after=moisture_after,
+                unit=batch["unit"],
+            )
+            if dm_err:
+                if written_path:
+                    delete_photo_file(written_path)
+                    written_path = None
+                return None, [dm_err], 400
 
             if started_at < latest_received_time:
                 if written_path:

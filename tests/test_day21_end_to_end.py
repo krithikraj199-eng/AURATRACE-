@@ -350,7 +350,16 @@ class Day21EndToEndTests(unittest.TestCase):
             verify_wallet_challenge(user_id=uids["farmer_collector"], challenge_uuid=ch["challenge_uuid"], signature_hex="0x" + ("11" * 65))
 
         # 2. Build Ashwagandha (cultivated) & Tulsi (wild_harvested) + rejected Brahmi negative batch
-        def run_batch(herb_name: str, col_type: str, region: str, qty: str, proc_out: str, qa_pass: bool = True) -> dict:
+        def run_batch(
+            herb_name: str,
+            col_type: str,
+            region: str,
+            qty: str,
+            proc_out: str,
+            pre_m: str,
+            post_m: str,
+            qa_pass: bool = True,
+        ) -> dict:
             t0 = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0) - timedelta(hours=2)
             col = register_herb_collection(
                 collector_id=uids["farmer_collector"],
@@ -394,6 +403,26 @@ class Day21EndToEndTests(unittest.TestCase):
             self._anchor(self._ev_uuid("custody_transfer", int(tr2["transfer_id"])), uids["transporter"], accts["transporter"])
 
             ts = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+            if herb_name == "Ashwagandha":
+                # Negative control: impossible dry-matter gain (40 -> 32 kg at 58.5% -> 8.4%) MUST be blocked 400!
+                _, dm_errs, dm_code = record_botanical_processing(
+                    uids["processor"],
+                    {
+                        "batch_id": str(bid),
+                        "process_type": "drying",
+                        "facility_location": "Synthetic Lab D21",
+                        "started_at": (ts + timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%S"),
+                        "processed_at": (ts + timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%S"),
+                        "input_quantity": qty,
+                        "output_quantity": "32.000",
+                        "unit": "kg",
+                        "moisture_before_pct": pre_m,
+                        "moisture_after_pct": post_m,
+                        "processing_confirmed": "1",
+                    },
+                )
+                self.assertEqual(dm_code, 400, msg=str(dm_errs))
+
             proc, ep, cp = record_botanical_processing(
                 uids["processor"],
                 {
@@ -405,6 +434,8 @@ class Day21EndToEndTests(unittest.TestCase):
                     "input_quantity": qty,
                     "output_quantity": proc_out,
                     "unit": "kg",
+                    "moisture_before_pct": pre_m,
+                    "moisture_after_pct": post_m,
                     "processing_confirmed": "1",
                 },
                 photo_file=_jpeg_upload(f"d21_p_{herb_name}.jpg", (50, 75, 45)),
@@ -420,7 +451,7 @@ class Day21EndToEndTests(unittest.TestCase):
                     "specification_reference": "API-SYNTH-V1",
                     "acceptance_criteria": "Moisture <= 12%, Metals <= 10 ppm",
                     "tested_at": (ts + timedelta(minutes=3)).strftime("%Y-%m-%dT%H:%M:%S"),
-                    "moisture_pct": "8.10" if qa_pass else "18.50",
+                    "moisture_pct": post_m if qa_pass else "18.50",
                     "ash_content_pct": "4.20",
                     "heavy_metals_ppm": "0.350" if qa_pass else "22.000",
                     "foreign_matter_pct": "0.10",
@@ -446,9 +477,9 @@ class Day21EndToEndTests(unittest.TestCase):
                 self._anchor(self._ev_uuid("custody_transfer", int(tr3["transfer_id"])), uids["processor"], accts["processor"])
             return {"batch_id": bid, "batch_code": bcode}
 
-        b_ashwa = run_batch("Ashwagandha", "cultivated", "Erode Botanical Belt, Tamil Nadu", "40.000", "32.000", qa_pass=True)
-        b_tulsi = run_batch("Tulsi", "wild_harvested", "Nilgiris District, Tamil Nadu", "25.000", "20.000", qa_pass=True)
-        b_fail = run_batch("Brahmi", "cultivated", "Wayanad, Kerala", "10.000", "8.000", qa_pass=False)
+        b_ashwa = run_batch("Ashwagandha", "cultivated", "Erode Botanical Belt, Tamil Nadu", "40.000", "17.500", "58.50", "8.40", qa_pass=True)
+        b_tulsi = run_batch("Tulsi", "wild_harvested", "Nilgiris District, Tamil Nadu", "25.000", "13.000", "52.00", "7.90", qa_pass=True)
+        b_fail = run_batch("Brahmi", "cultivated", "Wayanad, Kerala", "10.000", "6.000", "30.00", "9.00", qa_pass=False)
 
         # Negative: QA-failed & insufficient stock rejected from manufacturing
         ts_m = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0) + timedelta(minutes=4)

@@ -414,7 +414,7 @@ class Day12ProcessingTests(unittest.TestCase):
                 "output_quantity": "35.000",
                 "unit": "kg",
                 "loss_reason": "Controlled moisture evaporation",
-                "moisture_before_pct": "62.40",
+                "moisture_before_pct": "36.00",
                 "moisture_after_pct": "9.85",
                 "notes": "Clean golden root slices; aroma nominal.",
                 "processing_confirmed": "1",
@@ -434,7 +434,7 @@ class Day12ProcessingTests(unittest.TestCase):
         self.assertEqual(Decimal(str(pr["output_quantity"])), Decimal("35.000"))
         self.assertEqual(Decimal(str(pr["weight_reduction"])), Decimal("15.000"))
         self.assertEqual(Decimal(str(pr["yield_pct"])), Decimal("70.00"))
-        self.assertEqual(Decimal(str(pr["moisture_before_pct"])), Decimal("62.40"))
+        self.assertEqual(Decimal(str(pr["moisture_before_pct"])), Decimal("36.00"))
         self.assertEqual(Decimal(str(pr["moisture_after_pct"])), Decimal("9.85"))
         self.assertTrue(pr["photo_path"].startswith("processing/"))
         self.assertEqual(len(pr["photo_sha256"]), 64)
@@ -563,6 +563,8 @@ class Day12ProcessingTests(unittest.TestCase):
             {"moisture_before_pct": "101.00"},
             {"moisture_after_pct": "-0.10"},
             {"moisture_after_pct": "8.123"},
+            {"process_type": "drying", "output_quantity": "40.000", "moisture_before_pct": "58.50", "moisture_after_pct": "8.40"},
+            {"process_type": "drying", "output_quantity": "40.000", "moisture_before_pct": "10.00", "moisture_after_pct": "15.00"},
             {"started_at": end_s, "processed_at": start_s},
             {"started_at": "2026-01-01T00:00:00", "processed_at": end_s},  # before accepted receipt!
             {"processed_at": "2099-01-01T00:00:00"},
@@ -598,6 +600,15 @@ class Day12ProcessingTests(unittest.TestCase):
         row = self._db_one("SELECT moisture_before_pct, moisture_after_pct FROM processing_records WHERE processing_id = %s", (out["processing_id"],))
         self.assertIsNone(row["moisture_before_pct"])
         self.assertIsNone(row["moisture_after_pct"])
+
+        # Dry-matter balance helper unit assertions: valid, rounding tolerance, missing moisture & extraction exemption
+        from app.services.processing_service import validate_processing_dry_matter_balance
+        self.assertIsNone(validate_processing_dry_matter_balance(process_type="drying", input_qty=Decimal("40.000"), output_qty=Decimal("17.500"), moisture_before=Decimal("58.50"), moisture_after=Decimal("8.40"), unit="kg"))
+        self.assertIsNone(validate_processing_dry_matter_balance(process_type="drying", input_qty=Decimal("25.000"), output_qty=Decimal("13.000"), moisture_before=Decimal("52.00"), moisture_after=Decimal("7.90"), unit="kg"))
+        self.assertIsNone(validate_processing_dry_matter_balance(process_type="drying", input_qty=Decimal("20.000"), output_qty=Decimal("17.778"), moisture_before=Decimal("20.00"), moisture_after=Decimal("10.00"), unit="kg"))
+        self.assertIsNone(validate_processing_dry_matter_balance(process_type="drying", input_qty=Decimal("25.000"), output_qty=Decimal("20.000"), moisture_before=None, moisture_after=Decimal("8.00"), unit="kg"))
+        self.assertIsNone(validate_processing_dry_matter_balance(process_type="extraction", input_qty=Decimal("40.000"), output_qty=Decimal("32.000"), moisture_before=Decimal("58.50"), moisture_after=Decimal("8.40"), unit="kg"))
+        self.assertIsNotNone(validate_processing_dry_matter_balance(process_type="cleaning", input_qty=Decimal("25.000"), output_qty=Decimal("20.000"), moisture_before=Decimal("52.00"), moisture_after=Decimal("7.90"), unit="kg"))
 
     def test_04_hashing_determinism_tamper_and_historical_compatibility(self) -> None:
         start_s, end_s = self._valid_times()

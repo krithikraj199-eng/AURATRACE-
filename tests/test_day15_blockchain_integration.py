@@ -578,7 +578,7 @@ class Day15BlockchainIntegrationTests(unittest.TestCase):
                 "started_at": (p_now + timedelta(seconds=1)).strftime("%Y-%m-%dT%H:%M:%S"),
                 "processed_at": proc_at.strftime("%Y-%m-%dT%H:%M:%S"),
                 "output_quantity": "20.000",
-                "moisture_before_pct": "62.00",
+                "moisture_before_pct": "26.00",
                 "moisture_after_pct": "9.50",
                 "processing_confirmed": "1",
             },

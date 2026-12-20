@@ -42,8 +42,14 @@ Server-side allowlisted `processing_records.process_type` ENUM values:
 
 ---
 
-## 4. Moisture, Timestamps & Private Photograph Security
-- **Moisture Validation:** Optional `moisture_before_pct` and `moisture_after_pct` (`0.00` to `100.00`); omitted readings stay `NULL` (never fabricated or assumed compliant).
+## 4. Moisture, Dry-Matter Conservation & Private Photograph Security
+- **Moisture & Dry-Matter Conservation Validation (`validate_processing_dry_matter_balance`):**
+  - Optional `moisture_before_pct` and `moisture_after_pct` (`0.00` to `100.00`); omitted readings stay `NULL` (never fabricated or assumed compliant).
+  - For solids-conserving processing methods (`SOLIDS_CONSERVING_PROCESS_TYPES`: `cleaning`, `drying`, `sorting`, `grading`, `cutting`, `grinding`, `powdering`, `packaging`) whenever **both** pre- and post-processing moisture readings are supplied, the server enforces physical dry-matter conservation:
+    $$\text{dry\_matter\_out} \le \text{dry\_matter\_in} + \max(0.005,\; \text{input\_quantity} \times 0.001)$$
+    allowing strictly bounded 3-decimal scale / 2-decimal moisture rounding tolerance without rejecting valid lots.
+  - For `drying`, `moisture_after_pct` cannot increase significantly above `moisture_before_pct` (`moisture_after_pct <= moisture_before_pct + 0.50`).
+  - Methods where solids composition can legitimately change or require bespoke formulation accounting (`extraction`, `other`) and records lacking both moisture figures are exempted from dry-matter rejection.
 - **Timestamp Validation:** Start (`started_at`) and completion (`processed_at`) timestamps normalize to naive UTC, enforce `processed_at >= started_at`, enforce `started_at >= accepted_receipt_time`, and prevent far-future values.
 - **Private Uploads (`app/services/upload_security.py`):** Optional processing photos (`JPEG`/`PNG`, max `5 MB`, dimensions checked) strip all EXIF/GPS tags via Pillow, save under `uploads/processing/` outside `app/static/`, record `photo_sha256` inside the canonical event hash, and auto-delete if the MySQL transaction fails.
 

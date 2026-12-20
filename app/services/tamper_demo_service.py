@@ -50,12 +50,15 @@ PROTECTED_BATCH_PREFIXES: tuple[str, ...] = (
     "AT-HB-20261207-",
     "AT-HB-20261220-4587F0",
     "AT-HB-20261220-B1E9FA",
+    "AT-HB-20261220-81214F",
+    "AT-HB-20261220-0D4F6B",
 )
 PROTECTED_PRODUCT_PREFIXES: tuple[str, ...] = (
     "AT-PD-20261207-",
     "AT-PD-20261220-3C2BC3",
+    "AT-PD-20261220-4C7170",
 )
-PROTECTED_EMAIL_PREFIXES: tuple[str, ...] = ("demo_", "day21_")
+PROTECTED_EMAIL_PREFIXES: tuple[str, ...] = ("demo_", "day21_", "day21_corr_")
 DISPOSABLE_PREFIXES: tuple[str, ...] = ("iso_day18_", "test_day18_")
 
 
