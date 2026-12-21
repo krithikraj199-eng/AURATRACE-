@@ -30,21 +30,21 @@
           <!-- Left Navigation -->
           <ul class="aura-nav-left">
             <li>
-              <a class="aura-nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" href="{{ url_for('main.index') }}">Home</a>
+              <a class="aura-nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" {% if request.endpoint == 'main.index' %}aria-current="page"{% endif %} href="{{ url_for('main.index') }}">Home</a>
             </li>
             {% if current_user %}
               <li>
-                <a class="aura-nav-link {% if request.blueprint == 'dashboard' %}active{% endif %}" href="{{ url_for('dashboard.index') }}">Dashboard</a>
+                <a class="aura-nav-link {% if request.blueprint == 'dashboard' %}active{% endif %}" {% if request.blueprint == 'dashboard' %}aria-current="page"{% endif %} href="{{ url_for('dashboard.index') }}">Dashboard</a>
               </li>
               <li>
-                <a class="aura-nav-link {% if request.endpoint == 'main.verify_product' %}active{% endif %}" href="{{ url_for('main.verify_product') }}">Verify Product</a>
+                <a class="aura-nav-link {% if request.endpoint == 'main.verify_product' %}active{% endif %}" {% if request.endpoint == 'main.verify_product' %}aria-current="page"{% endif %} href="{{ url_for('main.verify_product') }}">Verify Product</a>
               </li>
             {% else %}
               <li>
-                <a class="aura-nav-link {% if request.endpoint == 'main.about' %}active{% endif %}" href="{{ url_for('main.about') }}">About</a>
+                <a class="aura-nav-link {% if request.endpoint == 'main.about' %}active{% endif %}" {% if request.endpoint == 'main.about' %}aria-current="page"{% endif %} href="{{ url_for('main.about') }}">About</a>
               </li>
               <li>
-                <a class="aura-nav-link {% if request.endpoint == 'main.how_it_works' %}active{% endif %}" href="{{ url_for('main.how_it_works') }}">How It Works</a>
+                <a class="aura-nav-link {% if request.endpoint == 'main.how_it_works' %}active{% endif %}" {% if request.endpoint == 'main.how_it_works' %}aria-current="page"{% endif %} href="{{ url_for('main.how_it_works') }}">How It Works</a>
               </li>
             {% endif %}
           </ul>

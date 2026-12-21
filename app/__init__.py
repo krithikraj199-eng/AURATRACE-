@@ -11,8 +11,9 @@ from flask import Flask, abort, g, jsonify, render_template, request, session
 from flask_wtf.csrf import CSRFProtect
 
 from app.auth.validators import is_valid_email, normalize_email, validate_password_strength
+from app.blockchain import close_request_web3_sessions
 from app.config import Config
-from app.db import init_database_schema
+from app.db import close_request_db_connection, init_database_schema
 from app.models import count_administrators, create_user, get_user_by_email, get_user_by_id
 from app.routes.admin import admin_bp
 from app.routes.auth import auth_bp
@@ -97,6 +98,8 @@ def create_app(config_class=Config):
     """Create and configure the Flask application instance."""
     app = Flask(__name__)
     app.config.from_object(config_class)
+    if app.config.get("SEND_FILE_MAX_AGE_DEFAULT") is None:
+        app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 3600
     _validate_non_dev_configuration(app)
 
     csrf.init_app(app)
@@ -184,6 +187,16 @@ def create_app(config_class=Config):
         if g.get("current_user") is not None and "text/html" in (response.mimetype or ""):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
+
+    @app.teardown_request
+    def cleanup_per_request_resources(exception=None):
+        close_request_db_connection(exception)
+        close_request_web3_sessions(exception)
+
+    @app.teardown_appcontext
+    def cleanup_request_resources(exception=None):
+        close_request_db_connection(exception)
+        close_request_web3_sessions(exception)
 
     @app.errorhandler(400)
     def bad_request_error(_error):

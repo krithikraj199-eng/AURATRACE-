@@ -41,7 +41,7 @@
   <div class="p-4">
     {% if r.overall_status == 'passed' %}
       <div class="alert alert-success small mb-4">
-        <strong>Manufacturing Clearance Granted:</strong> Batch <code>{{ r.batch_code }}</code> passed laboratory QA and is unlocked (<code>qa_passed</code>) for Day 14 Ayurvedic formulation with usable stock <strong>{{ r.remaining_quantity }} {{ r.unit }}</strong>.
+        <strong>Manufacturing Clearance Granted:</strong> Batch <code>{{ r.batch_code }}</code> passed laboratory QA and is unlocked (<code>qa_passed</code>) for Ayurvedic manufacturing with usable stock <strong>{{ r.remaining_quantity }} {{ r.unit }}</strong>.
       </div>
     {% else %}
       <div class="alert alert-danger small mb-4">
@@ -66,7 +66,7 @@
           <div>
             <dt class="text-muted fw-normal">Quality Specification &amp; Criteria</dt>
             <dd class="mb-0">
-              <span class="fw-semibold">{{ r.specification_reference or 'Legacy pre-Day 14 record' }}</span>
+              <span class="fw-semibold">{{ r.specification_reference or 'Legacy baseline record' }}</span>
               {% if r.acceptance_criteria %}
                 <span class="d-block text-muted">{{ r.acceptance_criteria }}</span>
               {% endif %}

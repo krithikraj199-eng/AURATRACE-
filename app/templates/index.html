@@ -13,6 +13,10 @@
         <img
           src="{{ url_for('static', filename='images/hero-capsule.jpg') }}"
           alt="Dark green herbal capsule opening diagonally in sunlight, releasing Ashwagandha roots, Tulsi leaves, Turmeric, Amla, and Neem above green herbal hills"
+          width="1376"
+          height="768"
+          fetchpriority="high"
+          decoding="async"
         >
       </div>
       <div class="aura-hero-scrim" aria-hidden="true"></div>
@@ -66,6 +70,9 @@
             <img
               src="{{ url_for('static', filename='images/hero-capsule.jpg') }}"
               alt="Matte dark green herbal capsule opening to release Ashwagandha, Tulsi, Turmeric, Amla, and Neem"
+              width="1376"
+              height="768"
+              decoding="async"
             >
           </div>
           <span class="aura-geo-pin aura-float-slow mt-lg-auto align-self-start align-self-lg-center">
@@ -177,6 +184,10 @@
             src="{{ url_for('static', filename='images/about-herbs.jpg') }}"
             alt="Ayurvedic medicinal roots, Tulsi leaves, and glass laboratory vials representing technology meeting tradition"
             class="w-100 d-block"
+            width="960"
+            height="644"
+            loading="lazy"
+            decoding="async"
             style="aspect-ratio: 4 / 3; object-fit: cover;"
           >
           <div class="p-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -257,7 +268,14 @@
       {% for name, botanical, part, img_path, desc in herbs %}
       <div class="col">
         <article class="aura-card aura-card-interactive aura-herb-card overflow-hidden h-100 d-flex flex-column">
-          <img src="{{ url_for('static', filename=img_path) }}" alt="{{ name }} ({{ botanical }}) botanical catalog specimen">
+          <img
+            src="{{ url_for('static', filename=img_path) }}"
+            alt="{{ name }} ({{ botanical }}) botanical catalog specimen"
+            width="640"
+            height="640"
+            loading="lazy"
+            decoding="async"
+          >
           <div class="p-3 d-flex flex-column flex-grow-1">
             <span class="small fw-semibold text-success mb-1">{{ part }}</span>
             <h3 class="h5 fw-bold mb-0">{{ name }}</h3>
@@ -283,14 +301,15 @@
             Enter a finished formulation batch code or scan a printed label QR code to review its recorded origin, laboratory verdicts, and SHA-256 blockchain anchor status.
           </p>
 
-          <form data-preview-form data-preview-notice="homeVerifyPreviewNotice" class="mb-3" novalidate>
-            <label for="homeBatchLookup" class="visually-hidden">Product Batch ID</label>
+          <form method="GET" action="{{ url_for('main.verify_product') }}" class="mb-3">
+            <label for="homeBatchLookup" class="visually-hidden">QR Verification Token</label>
             <div class="input-group input-group-lg bg-white rounded-pill p-1 shadow-sm" style="max-width: 520px;">
               <input
                 type="text"
+                name="token"
                 class="form-control border-0 rounded-pill ps-4 shadow-none"
                 id="homeBatchLookup"
-                placeholder="Enter Product Batch ID (e.g. AURA-PROD-2026-01)"
+                placeholder="Enter QR Token (e.g. ATQR-A1B2C3...)"
                 required
               >
               <button class="btn-aura-pill px-4" type="submit">
@@ -299,12 +318,8 @@
             </div>
           </form>
 
-          <div id="homeVerifyPreviewNotice" class="alert alert-warning small d-none mb-3" tabindex="-1" role="status" style="max-width: 520px;">
-            <strong>Verification Integration Scheduled:</strong> Live database + Solidity hash comparison is scheduled for an upcoming milestone. No simulated verification verdict is shown.
-          </div>
-
-          <p class="small mb-0" style="color: rgba(247, 247, 233, 0.82);">
-            Want to inspect the full verification interface? <a href="{{ url_for('main.verify_product') }}" class="fw-semibold" style="color: #E2C788;">Open the Verify Product portal</a>.
+          <p class="small mb-0" style="color: rgba(247, 247, 233, 0.88);">
+            No login required &mdash; or <a href="{{ url_for('main.verify_product') }}" class="fw-semibold" style="color: #E2C788;">open the full Consumer Verification Portal</a>.
           </p>
         </div>
 
@@ -312,7 +327,7 @@
           <div class="aura-phone-mockup">
             <div class="d-flex justify-content-between align-items-center mb-3">
               <span class="font-brand fw-bold text-dark">AURA TRACE</span>
-              <span class="aura-status aura-status-warning">UI Concept</span>
+              <span class="aura-status aura-status-success">Consumer Portal</span>
             </div>
             <div class="bg-white rounded-4 p-3 border text-center mb-3">
               <!-- Clean Geometric QR Code Illustration SVG -->

@@ -77,8 +77,8 @@ class Day5FrontendTests(unittest.TestCase):
         self.assertIn(b'name="csrf_token"', login_resp.data)
 
         verify_resp = self.client.get("/verify")
-        self.assertIn(b"Illustrative Example Only", verify_resp.data)
-        self.assertIn(b"Day 20 Consumer Portal Live", verify_resp.data)
+        self.assertIn(b"Verification Guide", verify_resp.data)
+        self.assertIn(b"Public Consumer Portal", verify_resp.data)
 
     def test_05_custom_404_error_page(self) -> None:
         resp = self.client.get("/this-route-does-not-exist-404")

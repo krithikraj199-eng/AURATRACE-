@@ -116,12 +116,16 @@
       }
     }
 
-    function selectIngredient(index) {
+    function selectIngredient(index, moveFocus) {
       activeIndex = index;
       tabButtons.forEach(function (btn, idx) {
         var active = idx === index;
         btn.classList.toggle("is-active", active);
         btn.setAttribute("aria-selected", active ? "true" : "false");
+        btn.setAttribute("tabindex", active ? "0" : "-1");
+        if (active && moveFocus) {
+          btn.focus();
+        }
       });
       panels.forEach(function (panel, idx) {
         var active = idx === index;
@@ -132,14 +136,32 @@
       var batchCode = selectedBtn ? selectedBtn.getAttribute("data-batch-code") : null;
       if (mapObj && batchCode && layerByBatch[batchCode]) {
         var entry = layerByBatch[batchCode];
-        mapObj.panTo(entry.latlng, { animate: true });
+        var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        mapObj.panTo(entry.latlng, { animate: !reduced });
         entry.marker.openPopup();
       }
     }
 
     tabButtons.forEach(function (btn, idx) {
       btn.addEventListener("click", function () {
-        selectIngredient(idx);
+        selectIngredient(idx, false);
+      });
+      btn.addEventListener("keydown", function (ev) {
+        if (!tabButtons.length) return;
+        var nextIdx = null;
+        if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
+          nextIdx = (idx + 1) % tabButtons.length;
+        } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
+          nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+        } else if (ev.key === "Home") {
+          nextIdx = 0;
+        } else if (ev.key === "End") {
+          nextIdx = tabButtons.length - 1;
+        }
+        if (nextIdx !== null) {
+          ev.preventDefault();
+          selectIngredient(nextIdx, true);
+        }
       });
     });
 
@@ -162,18 +184,20 @@
         var stepId = jump.getAttribute("data-stage-jump");
         var stepEl = stepId ? document.getElementById(stepId) : null;
         if (stepEl) {
-          stepEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          stepEl.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
           var btn = stepEl.querySelector("[data-stage-toggle]");
           if (btn && btn.getAttribute("aria-expanded") !== "true") {
             btn.click();
           }
+          if (btn) btn.focus({ preventScroll: true });
         }
       }
     });
 
     initRegionalMap();
     if (tabButtons.length > 0) {
-      selectIngredient(activeIndex);
+      selectIngredient(activeIndex, false);
     }
   }
 

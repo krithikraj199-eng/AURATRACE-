@@ -1,7 +1,7 @@
 /**
  * AURA TRACE Cinematic Frontend Interactions
  * Progressive enhancement: Lucide icons, scroll reveals, subtle hero parallax,
- * password visibility toggles, and Day 5 honest form previews.
+ * password visibility toggles, and CSP-safe print controls.
  */
 
 document.documentElement.classList.add("aura-js-ready");
@@ -67,19 +67,6 @@ document.addEventListener("DOMContentLoaded", () => {
       const labelEl = btn.querySelector("[data-toggle-label]");
       if (labelEl) {
         labelEl.textContent = isPassword ? "Hide" : "Show";
-      }
-    });
-  });
-
-  // Preview form handlers for Day 5 UI placeholders
-  document.querySelectorAll("[data-preview-form]").forEach((form) => {
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const noticeId = form.getAttribute("data-preview-notice");
-      const notice = noticeId ? document.getElementById(noticeId) : null;
-      if (notice) {
-        notice.classList.remove("d-none");
-        notice.focus();
       }
     });
   });

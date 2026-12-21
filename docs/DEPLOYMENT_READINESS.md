@@ -1,0 +1,20 @@
+# AURA TRACE — Deployment & Production Readiness Review (Day 23)
+
+## 1. Current Operational Architecture & Deployment Scope
+
+AURA TRACE is an academic full-stack botanical traceability prototype built on **Python 3.11 / Flask / MySQL 8.4 / Solidity / Hardhat / Foundry Anvil**. It is verified on localhost (`127.0.0.1:5000`, MySQL `127.0.0.1:3307`, persistent Foundry Anvil `127.0.0.1:8545` chainId `31337`). Moving beyond localhost evaluation requires a dedicated production runtime and explicit operational hardening steps documented below.
+
+## 2. Production Readiness Checklist & Honest Gaps
+
+| Control Area | Current State in Codebase | Production Requirement |
+|---|---|---|
+| **WSGI Server** | Local Flask/Werkzeug threaded server (`use_reloader=False, threaded=True`) | Serve via **Waitress** (Windows) or **Gunicorn** multi-worker process behind Nginx / Caddy TLS reverse proxy; do not run `app.run()` in production. |
+| **Debug & Startup Fail-Closed Guards** | `ProductionConfig` sets `DEBUG=False`, `SESSION_COOKIE_SECURE=True`, `PREFERRED_URL_SCHEME="https"`; `_validate_non_dev_configuration` blocks startup on placeholder `SECRET_KEY`, disabled CSRF, or empty `MYSQL_PASSWORD` | Set `FLASK_DEBUG=0`, >=32-byte random `FLASK_SECRET_KEY`, `SESSION_COOKIE_SECURE=1`, and strict `TRUSTED_HOSTS` domain names. |
+| **HTTPS & Trusted `PUBLIC_BASE_URL`** | `qr_service.get_validated_public_base_url()` enforces HTTPS for any non-localhost QR verification origin and ignores untrusted `Host` headers | Configure `PUBLIC_BASE_URL=https://trace.example.org` so printed QR codes resolve securely over TLS. |
+| **Reverse Proxy & Headers** | `TRUST_PROXY_HEADERS=0` rejects spoofed `X-Forwarded-Host`; `CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`, and `HSTS` (on HTTPS) active | Enable `ProxyFix` carefully only when behind a trusted TLS terminator and set `TRUSTED_HOSTS`. |
+| **Database Connection Pool** | `MySQLConnectionPool` (`pool_size=12`, `pool_reset_session=True`, request-scoped read reuse in `app/db.py`) verified under concurrent WSGI workers | Size `MYSQL_POOL_SIZE` to match `(worker_processes * threads_per_worker)` safely below MySQL `max_connections`; configure automated `mysqldump` backups + point-in-time binary logs. |
+| **Rate Limiting Store** | In-memory `threading.Lock` sliding-window limiters (`login_rate_limiter`, `wallet_rate_limiter`, `public_verify_rate_limiter`) work per process | Under multi-process Gunicorn/Waitress deployments, back rate limiting with shared **Redis** storage so limits hold globally across workers. |
+| **Blockchain Node & Keys** | Persistent Foundry Anvil `v1.11.0` (`--state`, `--state-interval 5`, `--preserve-historical-states`) on `127.0.0.1:8545` + private Anvil backups in `backups/anvil_state_backups/` | Replace local Anvil with a managed/redundant EVM node (`POA` / L2 / private consortium node) and strict HSM / hardware-wallet admin governance instead of local dev accounts. |
+| **Private File Storage (`uploads/`)** | Stored outside `app/static/`, validated by Pillow re-encoding/EXIF strip + PDF header checks, served strictly behind role/ownership authorization | Mount encrypted persistent storage with off-host encrypted backups; run antivirus/clamav scanning if accepting external third-party uploads at scale. |
+| **Logging & Monitoring** | `audit_logs` relational trail for workflow/security events; Werkzeug stdout logging locally | Configure structured JSON application logs (`INFO`/`WARNING` without PII/secrets), disk rotation, `/health` probe alerting, and MySQL slow-query logging. |
+| **Dependency & Vulnerability Status** | Core Python runtime (`Flask`, `Web3.py`, `mysql-connector-python`, `Pillow`, `qrcode`, `cryptography`, `Flask-WTF`) operational; offline `pip-audit` unavailable without internet access; Hardhat dev toolchain (`blockchain/`) retains known upstream dev-only transitive `npm audit` advisories | Run `pip-audit` and `npm audit` in an online CI environment and perform controlled dependency upgrades with full regression re-testing before public hosting. |

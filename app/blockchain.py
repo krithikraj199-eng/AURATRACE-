@@ -9,7 +9,7 @@ from typing import Any
 
 from eth_account import Account
 from eth_account.messages import encode_defunct
-from flask import current_app, has_app_context
+from flask import current_app, g, has_app_context, has_request_context
 import requests
 from web3 import Web3
 from web3.logs import DISCARD
@@ -68,35 +68,83 @@ class BlockchainError(Exception):
         self.status_code = status_code
 
 
+_ABI_FILE_CACHE: dict[str, tuple[int, list[dict], str]] = {}
+_DEPLOY_META_CACHE: dict[str, tuple[int, dict[str, Any] | None]] = {}
+
+
 def get_web3_client() -> Web3:
-    """Return a Web3 HTTPProvider client bound to ETH_RPC_URL preserving JSON headers without keep-alive leaks."""
+    """Return a Web3 HTTPProvider client reusing a request-scoped keep-alive HTTP session when inside a request."""
     rpc_url = current_app.config["ETH_RPC_URL"]
+    timeout_s = float(current_app.config.get("ETH_RPC_TIMEOUT", 5))
+    if has_request_context():
+        cache = getattr(g, "_aura_web3_clients", None)
+        if cache is None:
+            cache = {}
+            g._aura_web3_clients = cache
+        entry = cache.get(rpc_url)
+        if entry is not None:
+            return entry[0]
+        session = requests.Session()
+        w3 = Web3(
+            Web3.HTTPProvider(
+                rpc_url,
+                session=session,
+                request_kwargs={"timeout": timeout_s},
+            )
+        )
+        cache[rpc_url] = (w3, session)
+        return w3
+
     session = requests.Session()
     session.headers.update({"Connection": "close"})
     return Web3(
         Web3.HTTPProvider(
             rpc_url,
             session=session,
-            request_kwargs={"timeout": 5},
+            request_kwargs={"timeout": timeout_s},
         )
     )
 
 
+def close_request_web3_sessions(_exc=None) -> None:
+    """Close request-scoped Web3 keep-alive HTTP sessions cleanly on request teardown."""
+    cache = getattr(g, "_aura_web3_clients", None)
+    if cache:
+        g._aura_web3_clients = None
+        for _w3, sess in cache.values():
+            try:
+                sess.close()
+            except Exception:
+                pass
+
+
+def _load_abi_cached() -> tuple[list[dict], str]:
+    target = PRIMARY_ABI_PATH if PRIMARY_ABI_PATH.exists() else FALLBACK_ARTIFACT_PATH
+    if not target.exists():
+        raise BlockchainError("AuraTraceRegistry ABI file not found.", 500)
+    key = str(target)
+    mtime_ns = target.stat().st_mtime_ns
+    cached = _ABI_FILE_CACHE.get(key)
+    if cached and cached[0] == mtime_ns:
+        return cached[1], cached[2]
+    raw_obj = json.loads(target.read_text(encoding="utf-8"))
+    abi = raw_obj if target == PRIMARY_ABI_PATH else raw_obj["abi"]
+    canonical = json.dumps(abi, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    digest = hashlib.sha256(canonical).hexdigest()
+    _ABI_FILE_CACHE[key] = (mtime_ns, abi, digest)
+    return abi, digest
+
+
 def load_registry_abi() -> list[dict]:
-    """Load AuraTraceRegistry ABI from exported JSON or Hardhat build artifact."""
-    if PRIMARY_ABI_PATH.exists():
-        return json.loads(PRIMARY_ABI_PATH.read_text(encoding="utf-8"))
-    if FALLBACK_ARTIFACT_PATH.exists():
-        artifact = json.loads(FALLBACK_ARTIFACT_PATH.read_text(encoding="utf-8"))
-        return artifact["abi"]
-    raise BlockchainError("AuraTraceRegistry ABI file not found.", 500)
+    """Load AuraTraceRegistry ABI from exported JSON or Hardhat build artifact (mtime-cached)."""
+    abi, _ = _load_abi_cached()
+    return abi
 
 
 def compute_abi_sha256() -> str:
-    """Compute SHA-256 hex digest of the canonicalized loaded ABI JSON."""
-    abi = load_registry_abi()
-    canonical = json.dumps(abi, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(canonical).hexdigest()
+    """Compute SHA-256 hex digest of the canonicalized loaded ABI JSON (mtime-cached)."""
+    _, digest = _load_abi_cached()
+    return digest
 
 
 def get_deployment_meta_path() -> Path:
@@ -107,12 +155,19 @@ def get_deployment_meta_path() -> Path:
 
 
 def load_deployment_metadata() -> dict[str, Any] | None:
-    """Read exported non-secret contract deployment metadata if present."""
+    """Read exported non-secret contract deployment metadata if present (mtime-cached)."""
     meta_path = get_deployment_meta_path()
     if not meta_path.exists():
         return None
     try:
-        return json.loads(meta_path.read_text(encoding="utf-8"))
+        mtime_ns = meta_path.stat().st_mtime_ns
+        key = str(meta_path)
+        cached = _DEPLOY_META_CACHE.get(key)
+        if cached and cached[0] == mtime_ns:
+            return cached[1]
+        data = json.loads(meta_path.read_text(encoding="utf-8"))
+        _DEPLOY_META_CACHE[key] = (mtime_ns, data)
+        return data
     except (OSError, json.JSONDecodeError):
         return None
 
@@ -360,10 +415,15 @@ def check_blockchain_health() -> dict:
                 "error": "RPC endpoint unreachable",
             }
         contract_addr = current_app.config.get("CONTRACT_ADDRESS", "")
-        contract_deployed, bytecode_bytes = verify_contract_bytecode(w3, contract_addr)
+        contract_deployed = False
+        bytecode_bytes = 0
         bytecode_hash = ""
-        if contract_deployed:
-            bytecode_hash, _ = compute_runtime_bytecode_hash(w3, contract_addr)
+        if contract_addr and Web3.is_address(contract_addr):
+            code_bytes = bytes(w3.eth.get_code(Web3.to_checksum_address(contract_addr)))
+            bytecode_bytes = len(code_bytes)
+            contract_deployed = bytecode_bytes > 0
+            if contract_deployed:
+                bytecode_hash = hashlib.sha256(code_bytes).hexdigest()
         return {
             "connected": True,
             "rpc_url": current_app.config["ETH_RPC_URL"],

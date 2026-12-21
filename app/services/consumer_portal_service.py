@@ -349,11 +349,15 @@ def _build_ingredient_portal_entry(
         col_type,
     )
 
-    # Check supporting COA evidence integrity cleanly without exposing certificate_path or raw SHA path
+    # Reuse verified QA evidence from batch verification when present to avoid re-reading PDF bytes from disk
     qa_evidence_summary = "Not Provided"
     qa_evidence_badge = "secondary"
     if qa_row:
-        ev_chk = verify_evidence_integrity(
+        qa_stage_ev = next(
+            (st.get("evidence") for st in b_stages if st.get("entity_type") == "quality_report" and st.get("evidence")),
+            None,
+        )
+        ev_chk = qa_stage_ev or verify_evidence_integrity(
             rel_path=qa_row.get("certificate_path"),
             expected_sha256=qa_row.get("certificate_sha256"),
             required=(str(qa_row.get("hash_schema_version") or "1.0") != "1.0"),
@@ -694,7 +698,8 @@ def build_public_consumer_portal_payload(qr_outcome: dict[str, Any]) -> dict[str
         ),
     }
 
-    integrity_report = verify_product_integrity(product_code)
+    prefetched_integrity = qr_outcome.pop("_integrity_report", None)
+    integrity_report = prefetched_integrity if prefetched_integrity is not None else verify_product_integrity(product_code)
     overall_chain = map_public_blockchain_status(integrity_report)
 
     is_recalled = (product_public.get("product_status") or "").lower() == "recalled"

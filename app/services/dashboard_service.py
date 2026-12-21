@@ -89,30 +89,20 @@ def get_farmer_dashboard_data(user_id: int) -> dict[str, Any]:
             hb.created_at,
             cr.collection_region,
             cr.location_capture_method,
-            (
-                SELECT bt.tx_status
-                FROM blockchain_transactions bt
-                WHERE bt.batch_code = hb.batch_code
-                ORDER BY bt.tx_record_id DESC
-                LIMIT 1
-            ) AS blockchain_status,
-            (
-                SELECT bt.tx_hash
-                FROM blockchain_transactions bt
-                WHERE bt.batch_code = hb.batch_code AND bt.tx_hash IS NOT NULL
-                ORDER BY bt.tx_record_id DESC
-                LIMIT 1
-            ) AS tx_hash,
-            (
-                SELECT bt.block_number
-                FROM blockchain_transactions bt
-                WHERE bt.batch_code = hb.batch_code AND bt.block_number IS NOT NULL
-                ORDER BY bt.tx_record_id DESC
-                LIMIT 1
-            ) AS block_number
+            bt.tx_status AS blockchain_status,
+            bt.tx_hash,
+            bt.block_number
         FROM herb_batches hb
         JOIN herbs h ON h.herb_id = hb.herb_id
         LEFT JOIN collection_records cr ON cr.batch_id = hb.batch_id
+        LEFT JOIN blockchain_transactions bt
+               ON bt.tx_record_id = (
+                   SELECT bt2.tx_record_id
+                   FROM blockchain_transactions bt2
+                   WHERE bt2.batch_code = hb.batch_code
+                   ORDER BY bt2.tx_record_id DESC
+                   LIMIT 1
+               )
         WHERE hb.collector_id = %s
         ORDER BY hb.created_at DESC, hb.batch_id DESC
         LIMIT 8
@@ -652,14 +642,9 @@ def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
         "SELECT COUNT(*) AS cnt FROM herb_batches WHERE batch_status = 'qa_passed' AND remaining_quantity > 0"
     ) or {}
 
-    held_row = fetch_one(
-        "SELECT COUNT(*) AS cnt FROM herb_batches WHERE current_custodian_id = %s AND batch_status = 'qa_passed' AND remaining_quantity > 0",
-        (user_id,),
-    ) or {}
-
     held_units = fetch_all(
         """
-        SELECT unit, COALESCE(SUM(remaining_quantity), 0) AS qty
+        SELECT unit, COUNT(*) AS batch_cnt, COALESCE(SUM(remaining_quantity), 0) AS qty
         FROM herb_batches
         WHERE current_custodian_id = %s
           AND batch_status = 'qa_passed'
@@ -669,6 +654,8 @@ def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
         """,
         (user_id,),
     )
+    held_stock_count = sum(int(r.get("batch_cnt") or 0) for r in held_units)
+    held_row = {"cnt": held_stock_count}
     held_stock_summary = (
         " | ".join(f"{_fmt_decimal(r['qty'])} {r['unit']}" for r in held_units)
         if held_units

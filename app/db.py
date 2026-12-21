@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import hashlib
 from pathlib import Path
+import threading
 from typing import Any
 
 import mysql.connector
-from flask import current_app, has_app_context
-from mysql.connector import Error
+from flask import current_app, g, has_app_context, has_request_context
+from mysql.connector import Error, PoolError
+from mysql.connector.pooling import MySQLConnectionPool
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_MIGRATION_PATH = BASE_DIR / "database" / "migrations" / "001_initial_schema.sql"
@@ -22,23 +25,99 @@ MIGRATION_008_PATH = BASE_DIR / "database" / "migrations" / "008_manufacturing_g
 MIGRATION_009_PATH = BASE_DIR / "database" / "migrations" / "009_blockchain_integration.sql"
 MIGRATION_010_PATH = BASE_DIR / "database" / "migrations" / "010_integrity_verification.sql"
 MIGRATION_011_PATH = BASE_DIR / "database" / "migrations" / "011_qr_codes_governance.sql"
+MIGRATION_012_PATH = BASE_DIR / "database" / "migrations" / "012_performance_indexes.sql"
+
+_POOL_LOCK = threading.Lock()
+_CONNECTION_POOLS: dict[tuple[str, int, str, str, str], MySQLConnectionPool] = {}
 
 
 class DatabaseError(Exception):
     """Domain wrapper for database failures without leaking credentials."""
 
 
+def _pool_params() -> tuple[dict[str, Any], tuple[str, int, str, str, str]]:
+    host = str(current_app.config["MYSQL_HOST"])
+    port = int(current_app.config["MYSQL_PORT"])
+    database = str(current_app.config["MYSQL_DATABASE"])
+    user = str(current_app.config["MYSQL_USER"])
+    password = str(current_app.config["MYSQL_PASSWORD"])
+    cfg = {
+        "host": host,
+        "port": port,
+        "database": database,
+        "user": user,
+        "password": password,
+        "connection_timeout": 5,
+    }
+    key = (host, port, database, user, password)
+    return cfg, key
+
+
+def _get_pool(cfg: dict[str, Any], key: tuple[str, int, str, str, str]) -> MySQLConnectionPool:
+    with _POOL_LOCK:
+        pool = _CONNECTION_POOLS.get(key)
+        if pool is None:
+            pool_hash = hashlib.sha256("|".join(map(str, key)).encode("utf-8")).hexdigest()[:10]
+            pool = MySQLConnectionPool(
+                pool_name=f"aura_{pool_hash}",
+                pool_size=int(current_app.config.get("MYSQL_POOL_SIZE", 12)),
+                pool_reset_session=True,
+                **cfg,
+            )
+            _CONNECTION_POOLS[key] = pool
+        return pool
+
+
+def _apply_autocommit(conn, autocommit: bool) -> None:
+    """Ensure C-extension PooledMySQLConnection actually updates MySQL server @@autocommit."""
+    target = getattr(conn, "_cnx", conn)
+    if target is not conn:
+        target.autocommit = autocommit
+    conn.autocommit = autocommit
+
+
 def get_db_connection(autocommit: bool = False):
-    """Create and return a MySQL 8.4 connection using app configuration."""
-    return mysql.connector.connect(
-        host=current_app.config["MYSQL_HOST"],
-        port=current_app.config["MYSQL_PORT"],
-        database=current_app.config["MYSQL_DATABASE"],
-        user=current_app.config["MYSQL_USER"],
-        password=current_app.config["MYSQL_PASSWORD"],
-        autocommit=autocommit,
-        connection_timeout=5,
-    )
+    """Borrow a pooled MySQL 8.4 connection on a fresh transaction snapshot (fallback on burst exhaustion)."""
+    cfg, key = _pool_params()
+    conn = None
+    try:
+        pool = _get_pool(cfg, key)
+        conn = pool.get_connection()
+        if not conn.is_connected():
+            conn.reconnect(attempts=1, delay=0)
+        conn.rollback()
+        _apply_autocommit(conn, autocommit)
+        return conn
+    except PoolError:
+        return mysql.connector.connect(**cfg, autocommit=autocommit)
+
+
+def _get_request_read_connection():
+    """Reuse a single autocommit read connection per HTTP request to avoid repeated handshakes."""
+    if not has_request_context():
+        return get_db_connection(autocommit=True), False
+    conn = getattr(g, "_aura_db_read_conn", None)
+    if conn is not None:
+        try:
+            if conn.is_connected():
+                return conn, True
+        except Error:
+            pass
+    conn = get_db_connection(autocommit=True)
+    g._aura_db_read_conn = conn
+    return conn, True
+
+
+def close_request_db_connection(_exc=None) -> None:
+    """Return any request-scoped read connection to its MySQL pool cleanly."""
+    conn = getattr(g, "_aura_db_read_conn", None)
+    if conn is not None:
+        g._aura_db_read_conn = None
+        try:
+            if conn.is_connected():
+                conn.close()
+        except Error:
+            pass
 
 
 @contextmanager
@@ -51,6 +130,13 @@ def db_transaction(dictionary: bool = True):
         cursor = conn.cursor(dictionary=dictionary)
         yield conn, cursor
         conn.commit()
+        if has_request_context():
+            read_conn = getattr(g, "_aura_db_read_conn", None)
+            if read_conn is not None:
+                try:
+                    read_conn.commit()
+                except Error:
+                    close_request_db_connection()
     except Error as exc:
         if conn is not None and conn.is_connected():
             conn.rollback()
@@ -70,17 +156,20 @@ def fetch_one(query: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None
     """Execute a parameterized SELECT query and return a single row dict or None."""
     conn = None
     cursor = None
+    pooled_req = False
     try:
-        conn = get_db_connection(autocommit=True)
+        conn, pooled_req = _get_request_read_connection()
         cursor = conn.cursor(dictionary=True)
         cursor.execute(query, params)
         return cursor.fetchone()
     except Error as exc:
+        if pooled_req:
+            close_request_db_connection()
         raise DatabaseError(str(exc)) from exc
     finally:
         if cursor is not None:
             cursor.close()
-        if conn is not None and conn.is_connected():
+        if not pooled_req and conn is not None and conn.is_connected():
             conn.close()
 
 
@@ -88,17 +177,20 @@ def fetch_all(query: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
     """Execute a parameterized SELECT query and return all matching row dicts."""
     conn = None
     cursor = None
+    pooled_req = False
     try:
-        conn = get_db_connection(autocommit=True)
+        conn, pooled_req = _get_request_read_connection()
         cursor = conn.cursor(dictionary=True)
         cursor.execute(query, params)
         return cursor.fetchall()
     except Error as exc:
+        if pooled_req:
+            close_request_db_connection()
         raise DatabaseError(str(exc)) from exc
     finally:
         if cursor is not None:
             cursor.close()
-        if conn is not None and conn.is_connected():
+        if not pooled_req and conn is not None and conn.is_connected():
             conn.close()
 
 
@@ -366,6 +458,29 @@ def init_database_schema(sql_file_path: Path | None = None, *, allow_test_db: bo
                     if "DROP DATABASE" in upper_mig or "DROP TABLE" in upper_mig or "TRUNCATE " in upper_mig:
                         raise DatabaseError("Refusing destructive SQL statement in migration 011.")
                     cursor.execute(mig_stmt)
+
+        # Apply versioned Migration 012 composite performance indexes idempotently
+        if sql_file_path is None and MIGRATION_012_PATH.exists():
+            cursor.execute(
+                """
+                SELECT DISTINCT TABLE_NAME, INDEX_NAME
+                FROM information_schema.STATISTICS
+                WHERE TABLE_SCHEMA = DATABASE()
+                """
+            )
+            existing_indexes = {(str(r[0]).lower(), str(r[1]).lower()) for r in cursor.fetchall()}
+            for mig_stmt in _split_sql_statements(MIGRATION_012_PATH.read_text(encoding="utf-8")):
+                upper_mig = mig_stmt.upper()
+                if "DROP DATABASE" in upper_mig or "DROP TABLE" in upper_mig or "TRUNCATE " in upper_mig:
+                    raise DatabaseError("Refusing destructive SQL statement in migration 012.")
+                parts = mig_stmt.split()
+                if len(parts) >= 5 and parts[0].upper() == "CREATE" and parts[1].upper() == "INDEX":
+                    idx_name = parts[2].strip("`").lower()
+                    tbl_name = parts[4].split("(")[0].strip("`").lower()
+                    if (tbl_name, idx_name) in existing_indexes:
+                        continue
+                    cursor.execute(mig_stmt)
+                    existing_indexes.add((tbl_name, idx_name))
 
         cursor.execute("SHOW TABLES")
         tables = sorted(row[0] for row in cursor.fetchall())

@@ -51,7 +51,7 @@ def verify_product():
 def verify_qr_token(qr_token: str):
     """Day 20 public consumer traceability portal resolved from packaging QR tokens."""
     _enforce_public_verify_limit()
-    outcome = resolve_public_qr_token(qr_token, increment_scan=True)
+    outcome = resolve_public_qr_token(qr_token, increment_scan=True, include_integrity_report=True)
     if outcome.get("state") == "active":
         outcome = build_public_consumer_portal_payload(outcome)
 

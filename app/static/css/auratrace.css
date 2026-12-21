@@ -18,6 +18,8 @@
   --aura-gold: #BFA36A;
   --aura-charcoal: #202820;
   --aura-muted: #4A564A;
+  --bs-secondary-color: #4A564A;
+  --bs-secondary-color-rgb: 74, 86, 74;
   --aura-white: #FFFFFF;
   --aura-border: rgba(11, 45, 28, 0.12);
   --aura-glass: rgba(247, 247, 233, 0.88);
@@ -894,6 +896,44 @@ code {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Accessibility Contrast & Touch Target Refinements */
+.text-muted {
+  color: var(--aura-muted) !important;
+}
+
+.navbar-toggler,
+.btn-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.aura-admin-sidebar .aura-admin-nav-link {
+  min-height: 42px;
+}
+
+@media (max-width: 991.98px) {
+  .navbar-nav .aura-nav-link,
+  .navbar-nav .btn-aura-pill {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}
+
 /* ==========================================================================
    Day 7 Operational Role Dashboards
    ========================================================================== */
@@ -1097,8 +1137,11 @@ code {
 }
 
 .aura-stage-chip {
-  font-size: 0.75rem;
-  padding: 0.3rem 0.6rem;
+  font-size: 0.78rem;
+  min-height: 36px;
+  padding: 0.35rem 0.72rem;
+  display: inline-flex;
+  align-items: center;
   border-radius: 999px;
   border: 1px solid var(--aura-border);
   background: var(--aura-ivory);

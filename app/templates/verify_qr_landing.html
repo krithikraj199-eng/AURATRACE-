@@ -71,6 +71,9 @@
                   src="{{ url_for('static', filename=outcome.editorial_visual_static) }}"
                   alt="Editorial botanical reference for {{ p.product_name }}"
                   class="aura-editorial-thumb"
+                  width="92"
+                  height="92"
+                  decoding="async"
                 >
                 <div class="text-muted" style="font-size: 0.68rem;">Botanical Species Reference</div>
               </div>
@@ -184,11 +187,13 @@
                 <button
                   type="button"
                   role="tab"
+                  id="ingredient-tab-{{ loop.index0 }}"
                   class="aura-ingredient-tab w-100 {% if loop.first %}is-active{% endif %}"
                   data-ingredient-tab="{{ loop.index0 }}"
                   data-batch-code="{{ j.batch_code }}"
                   aria-selected="{{ 'true' if loop.first else 'false' }}"
                   aria-controls="ingredient-panel-{{ loop.index0 }}"
+                  tabindex="{{ '0' if loop.first else '-1' }}"
                 >
                   <div class="d-flex justify-content-between align-items-start gap-2">
                     <div>
@@ -214,6 +219,7 @@
               class="{% if not loop.first %}d-none{% endif %}"
               data-ingredient-panel="{{ loop.index0 }}"
               role="tabpanel"
+              aria-labelledby="ingredient-tab-{{ loop.index0 }}"
             >
               <!-- Ingredient Overview Strip -->
               <div class="aura-qa-stat-box mb-4 small">

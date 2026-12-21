@@ -855,7 +855,12 @@ def _truthful_blockchain_badge(integrity_report: dict[str, Any]) -> dict[str, st
     }
 
 
-def resolve_public_qr_token(token: str, *, increment_scan: bool = True) -> dict[str, Any]:
+def resolve_public_qr_token(
+    token: str,
+    *,
+    increment_scan: bool = True,
+    include_integrity_report: bool = False,
+) -> dict[str, Any]:
     """Safely resolve a scanned consumer QR token without leaking sensitive PII or GPS coords."""
     clean_tok = (token or "").strip().upper()
     if not QR_TOKEN_RE.match(clean_tok):
@@ -916,7 +921,7 @@ def resolve_public_qr_token(token: str, *, increment_scan: bool = True) -> dict[
     chain_summary = _truthful_blockchain_badge(integrity)
     sanitized = integrity.get("sanitized_consumer_summary") or {}
 
-    return {
+    out = {
         "state": "active",
         "token": clean_tok,
         "product": {
@@ -950,3 +955,6 @@ def resolve_public_qr_token(token: str, *, increment_scan: bool = True) -> dict[
         },
         "ingredients": sanitized.get("ingredients") or [],
     }
+    if include_integrity_report:
+        out["_integrity_report"] = integrity
+    return out

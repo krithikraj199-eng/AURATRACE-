@@ -333,7 +333,12 @@ def _resolve_active_deployment_context() -> dict[str, Any]:
         }
 
     contract_addr = validate_and_checksum_address(raw_addr)
-    deployed, bytecode_len = verify_contract_bytecode(w3, contract_addr)
+    try:
+        code_bytes = bytes(w3.eth.get_code(contract_addr))
+    except Exception:
+        code_bytes = b""
+    bytecode_len = len(code_bytes)
+    deployed = bytecode_len > 0
     if not deployed:
         return {
             "available": True,
@@ -349,7 +354,7 @@ def _resolve_active_deployment_context() -> dict[str, Any]:
             "deployment_block_hash": None,
         }
 
-    runtime_hash, _ = compute_runtime_bytecode_hash(w3, contract_addr)
+    runtime_hash = hashlib.sha256(code_bytes).hexdigest()
     deploy_block_hash: str | None = None
     if meta and str(meta.get("contractAddress", "")).lower() == contract_addr.lower():
         cand_tx = meta.get("deploymentTxHash")
@@ -383,6 +388,13 @@ def _resolve_active_deployment_context() -> dict[str, Any]:
         "bytecode_bytes": bytecode_len,
         "abi_sha256": abi_sha,
         "deployment_block_hash": deploy_block_hash,
+        # Request-local in-memory dedupe stores (only live inside this call/request context).
+        "_ev_cache": {},
+        "_batch_cache": {},
+        "_block_cache": {},
+        "_receipt_cache": {},
+        "_tx_cache": {},
+        "_supply_ev_cache": {},
     }
 
 
@@ -739,11 +751,17 @@ def _verify_onchain_event_independent(
         result["detail"] = "Stored transaction hash format is invalid."
         return result
 
-    # 1. Fetch receipt & transaction independently from RPC
-    try:
-        receipt = w3.eth.get_transaction_receipt(tx_hash)
-    except Exception:
-        receipt = None
+    # 1. Fetch receipt & transaction independently from RPC (deduped within active deploy_ctx)
+    rcpt_cache = deploy_ctx.get("_receipt_cache")
+    if isinstance(rcpt_cache, dict) and tx_hash in rcpt_cache:
+        receipt = rcpt_cache[tx_hash]
+    else:
+        try:
+            receipt = w3.eth.get_transaction_receipt(tx_hash)
+        except Exception:
+            receipt = None
+        if isinstance(rcpt_cache, dict) and receipt is not None:
+            rcpt_cache[tx_hash] = receipt
 
     if not receipt:
         if tx_status == "submitted":
@@ -754,9 +772,23 @@ def _verify_onchain_event_independent(
             result["detail"] = "Transaction receipt missing on active blockchain node (possible Hardhat reset or unmined tx)."
         return result
 
+    tx_cache = deploy_ctx.get("_tx_cache")
+    block_cache = deploy_ctx.get("_block_cache")
+    blk_num = int(receipt["blockNumber"])
     try:
-        tx_obj = w3.eth.get_transaction(tx_hash)
-        live_block = w3.eth.get_block(int(receipt["blockNumber"]))
+        if isinstance(tx_cache, dict) and tx_hash in tx_cache:
+            tx_obj = tx_cache[tx_hash]
+        else:
+            tx_obj = w3.eth.get_transaction(tx_hash)
+            if isinstance(tx_cache, dict) and tx_obj is not None:
+                tx_cache[tx_hash] = tx_obj
+
+        if isinstance(block_cache, dict) and blk_num in block_cache:
+            live_block = block_cache[blk_num]
+        else:
+            live_block = w3.eth.get_block(blk_num)
+            if isinstance(block_cache, dict) and live_block is not None:
+                block_cache[blk_num] = live_block
     except Exception as exc:
         result["status"] = "blockchain_unavailable"
         result["detail"] = f"Failed reading transaction or block from RPC: {exc}"
@@ -988,6 +1020,10 @@ def verify_operational_event_integrity(
 ) -> dict[str, Any]:
     """Perform full read-only three-way hash, evidence, and on-chain verification for one event UUID."""
     clean_uuid = (event_uuid or "").strip().lower()
+    if deploy_ctx is not None:
+        ev_cache = deploy_ctx.get("_ev_cache")
+        if isinstance(ev_cache, dict) and clean_uuid in ev_cache:
+            return ev_cache[clean_uuid]
     verified_at = _format_utc_z(_utc_now())
 
     btx = fetch_one("SELECT * FROM blockchain_transactions WHERE event_uuid = %s", (clean_uuid,))
@@ -1119,6 +1155,8 @@ def verify_operational_event_integrity(
         "canonical_preview_redacted": local_res.get("canonical_preview_redacted"),
     }
     payload_out["guidance"] = build_integrity_guidance(payload_out)
+    if isinstance(ctx_deploy.get("_ev_cache"), dict):
+        ctx_deploy["_ev_cache"][clean_uuid] = payload_out
     return payload_out
 
 
@@ -1196,6 +1234,11 @@ def verify_herb_batch_integrity(
 ) -> dict[str, Any]:
     """Verify full chronological, custody, evidence, inventory, and on-chain integrity for a herb batch."""
     clean_code = (batch_code or "").strip()
+    cache_key = (clean_code, bool(require_manufacturer_custody))
+    if deploy_ctx is not None:
+        b_cache = deploy_ctx.get("_batch_cache")
+        if isinstance(b_cache, dict) and cache_key in b_cache:
+            return b_cache[cache_key]
     verified_at = _format_utc_z(_utc_now())
     batch = fetch_one(
         """
@@ -1449,6 +1492,8 @@ def verify_herb_batch_integrity(
         "verified_at": verified_at,
     }
     batch_out["guidance"] = build_integrity_guidance(batch_out)
+    if isinstance(ctx_deploy.get("_batch_cache"), dict):
+        ctx_deploy["_batch_cache"][(clean_code, bool(require_manufacturer_custody))] = batch_out
     return batch_out
 
 
