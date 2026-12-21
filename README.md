@@ -67,7 +67,16 @@ D:\PROJECTS\AURA TRACE
 │   ├── SECURITY_TEST_REPORT.md
 │   ├── DEVICE_TESTING_GUIDE.md
 │   ├── TAMPER_DETECTION.md
-│   └── TEST_ISOLATION.md
+│   ├── TEST_ISOLATION.md
+│   └── final/
+│       ├── PROJECT_REPORT.md
+│       ├── PRESENTATION_CONTENT.md
+│       ├── VIVA_QUESTIONS.md
+│       ├── DEMONSTRATION_SCRIPT.md
+│       ├── TECHNOLOGY_EXPLANATION.md
+│       ├── RESULTS_SUMMARY.md
+│       └── diagrams/
+│           └── README.md
 ├── tests/
 ├── .env.example
 ├── .gitignore
