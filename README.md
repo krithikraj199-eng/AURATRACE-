@@ -60,6 +60,9 @@ D:\PROJECTS\AURA TRACE
 │   ├── PROJECT_PLAN_25_DAYS.md
 │   ├── QR_SYSTEM.md
 │   ├── QUALITY_INSPECTION.md
+│   ├── SECURITY_AUDIT.md
+│   ├── SECURITY_TEST_REPORT.md
+│   ├── DEVICE_TESTING_GUIDE.md
 │   ├── TAMPER_DETECTION.md
 │   └── TEST_ISOLATION.md
 ├── tests/

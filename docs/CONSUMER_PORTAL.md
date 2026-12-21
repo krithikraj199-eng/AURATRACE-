@@ -59,10 +59,11 @@ Stage proofs are matched strictly by persisted `(entity_type, entity_id)` agains
 - **Regression & Database Isolation ([TEST_ISOLATION.md](file:///d:/PROJECTS/AURA%20TRACE/docs/TEST_ISOLATION.md)):** As of Day 21, automated regression tests (`test_day3`–`test_day21`) also enforce strict MySQL separation onto a dedicated `auratrace_test` schema (`auratrace_test_user` via `TEST_MYSQL_*`), isolated temporary upload directories, isolated temporary `deployment.json` paths, and ephemeral Anvil instances — producing zero writes to operational `auratrace`, `uploads/`, `app/contracts/deployment.json`, or `127.0.0.1:8545`.
 - **Day 21 Consumer Portal Refinements:** Informational non-anchored stages (Stage 2 Geo-Tagged Origin Recording and Stage 10 QR Label Generation) display `Off-Chain Informational` / `Off-Chain Label` badges (`presence_state = 'recorded'`) rather than `verified` green badges, and synthetic demonstration products automatically render a prominent **Synthetic Demonstration Data Notice**.
 
+- **Day 22 Portal Security Hardening ([SECURITY_AUDIT.md](SECURITY_AUDIT.md), [DEVICE_TESTING_GUIDE.md](DEVICE_TESTING_GUIDE.md)):** Added strict nonce-based CSP (`script-src 'self' 'nonce-...'`) compatible with Leaflet & OpenStreetMap tiles, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `TRUSTED_HOSTS` + `X-Forwarded-Host` rejection (`400`), `HTTP 413`/`429` error handling, and clean inline handler removal (`[data-print-label]`).
+
 ---
 
-## 6. Physical Smartphone Verification Preparation (Pending Local Field Test)
+## 6. Physical Smartphone Verification (Completed via Isolated USB Reverse Forwarding)
 
-1. `http://127.0.0.1:5000` inside QR PNGs works for browsers on the development machine, whereas a separate physical smartphone on Wi-Fi requires a reachable trusted HTTPS `PUBLIC_BASE_URL` (e.g., an explicitly approved HTTPS reverse proxy forwarding ONLY public Flask routes).
-2. **Never expose** MySQL (`3307` / `3306`), Anvil/Hardhat RPC (`8545`), Flask debug toolbars, or `/admin/*` consoles externally.
-3. No external tunnel was opened and **physical smartphone camera testing remains pending** until explicitly configured by the project owner.
+1. Physical smartphone testing used **USB-only `adb reverse tcp:5050 tcp:5050`** targeting an isolated loopback test instance (`127.0.0.1:5050`, `auratrace_test`, isolated Anvil `8546`), keeping LAN access disabled, firewall rules untouched, and MySQL / primary Anvil (`8545`) / `/admin/*` strictly unexposed.
+2. Verified live Android browser geolocation capture (`±32 m` estimated accuracy, manual marker fallback clearing device accuracy, personal GPS never persisted) and physical camera QR scanning of screen-displayed synthetic product `AT-PD-20261221-2FF638` (`HTTP 200`, `verified_match`). Physical printed paper packaging labels remain untested. See [DEVICE_TESTING_GUIDE.md](DEVICE_TESTING_GUIDE.md).

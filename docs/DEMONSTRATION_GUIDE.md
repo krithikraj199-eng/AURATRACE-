@@ -69,3 +69,9 @@ powershell -ExecutionPolicy Bypass -File "blockchain\scripts\stop_anvil_primary.
 ## 4. Persistent Restart Acceptance Verification
 
 During Day 21 Option 3 verification, the primary Foundry Anvil process holding both the superseded records and `AT-PD-20261220-4C7170` was backed up (`12,746,485`-byte state snapshot with SHA-256 `722d26cfed092a1190798775fa04f233f09dd25a181ec03345d80db0cc33facb`), gracefully stopped (`stop_anvil_primary.ps1`), and restarted from `primary_state.json` without `-Bootstrap` or contract redeployment. Post-restart validation confirmed identical `contract_address` (`0x5FbDB2315678afecb367f032d93F642f64180aa3`), identical `deployment_block_hash` (`0x64387bbf1200a5266458fe00d786c3eb8b2415e8ce4a6241e6edfe3170645a61`), identical `block_number` (`157`), identical `getTotalCounts()` (`[8, 42, 2]`), `13/13` matching corrected operational receipts and decoded event logs, `MAX(deployment_id) = 52` (`8` snapshots unchanged), active decoded QR label, and `verified_match` product integrity.
+
+---
+
+## 5. Day 22 Hardened Demonstration Guardrails & Device Testing
+- Run [`SECURITY_AUDIT.md`](SECURITY_AUDIT.md) controls in place: strict nonce-based CSP, `TRUSTED_HOSTS` validation, HTTP `400`/`403`/`404`/`413`/`429`/`500` clean error handling, `ProductionConfig` fail-closed guards, and pre-Day22 verified backup checkpoint inside `backups/day22_pre_audit_checkpoint/`.
+- For manual browser MetaMask or physical smartphone QR/GPS testing, follow the isolated step-by-step architecture in [`DEVICE_TESTING_GUIDE.md`](DEVICE_TESTING_GUIDE.md) and **never** expose operational MySQL, Anvil `8545`, or Flask debug mode over Wi-Fi/internet.

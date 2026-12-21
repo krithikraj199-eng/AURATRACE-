@@ -83,4 +83,11 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   });
+
+  // CSP-safe print triggers (avoids inline onclick handlers)
+  document.querySelectorAll("[data-print-label]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      window.print();
+    });
+  });
 });

@@ -331,7 +331,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener("DOMContentLoaded", function () {
   const batchSelect = document.getElementById("qaBatchSelect");
   const metaCode = document.getElementById("qaMetaCode");

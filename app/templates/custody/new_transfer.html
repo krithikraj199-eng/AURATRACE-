@@ -261,7 +261,7 @@
 {% block extra_js %}
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
 <script src="{{ url_for('static', filename='js/geolocation.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener("DOMContentLoaded", function () {
   const batchSelect = document.getElementById("batchSelect");
   const qtyInput = document.getElementById("transferredQtyInput");

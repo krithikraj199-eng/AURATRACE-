@@ -371,7 +371,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener("DOMContentLoaded", function () {
   const container = document.getElementById("ingredientRowsContainer");
   const addBtn = document.getElementById("addIngredientRowBtn");

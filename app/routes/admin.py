@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, abort, flash, g, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 
 from app.auth.decorators import admin_required
 from app.auth.validators import is_safe_redirect_url
@@ -776,8 +776,9 @@ def integrity_demonstration_run():
     except TamperDemoGuardError as err:
         flash(str(err), "error")
         return redirect(url_for("admin.integrity_demonstration"))
-    except Exception as exc:
-        flash(f"Isolated demonstration could not complete: {exc}", "error")
+    except Exception:
+        current_app.logger.exception("Isolated tamper demonstration failed")
+        flash("Isolated tamper demonstration could not complete due to an internal error.", "error")
         return redirect(url_for("admin.integrity_demonstration"))
 
     import json as _json

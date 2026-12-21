@@ -9,6 +9,7 @@ from flask import (
     abort,
     flash,
     g,
+    make_response,
     redirect,
     render_template,
     request,
@@ -246,4 +247,7 @@ def processing_photo(record_id: int):
     if target is None or not target.exists():
         abort(404)
 
-    return send_file(target, conditional=True, max_age=0)
+    resp = make_response(send_file(target, conditional=True, max_age=0))
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp

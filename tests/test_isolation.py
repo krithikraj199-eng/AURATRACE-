@@ -16,6 +16,7 @@ import tempfile
 from typing import Any
 
 from app import create_app
+from app.auth.rate_limit import login_rate_limiter, wallet_rate_limiter
 from app.blockchain import DEPLOYMENT_META_PATH as OP_DEPLOYMENT_META_PATH
 from app.config import Config, TestConfig
 from app.db import fetch_one, init_database_schema
@@ -88,6 +89,8 @@ def assert_isolated_test_environment(
 
 def cleanup_isolated_test_app(app) -> None:
     """Remove temporary upload/deployment directories created for an isolated test app."""
+    login_rate_limiter.clear_all()
+    wallet_rate_limiter.clear_all()
     for p in getattr(app, "_isolated_temp_dirs", []):
         if p.exists():
             shutil.rmtree(p, ignore_errors=True)

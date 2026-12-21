@@ -44,7 +44,7 @@
         <a href="{{ url_for('manufacturer.qr_download', product_code=p.product_code, fmt='svg') }}" class="btn btn-aura-outline-dark btn-sm">
           Download SVG
         </a>
-        <button type="button" onclick="window.print()" class="btn btn-aura-primary btn-sm">
+        <button type="button" data-print-label class="btn btn-aura-primary btn-sm">
           Print Packaging Label
         </button>
       </div>

@@ -79,8 +79,10 @@ Provision the first administrator securely from the project root (interactive hi
 
 ---
 
-## 8. Known Limitations
+## 8. Known Limitations & Day 22 Security Hardening
 
-- Role dashboards (`/dashboard/*`) are Day 6 protected foundation stubs; operational forms arrive starting Day 7.
-- Administrator web approval console is scheduled for Day 8 (using SQL/CLI helpers until then).
-- Login rate limiter uses in-process memory (sufficient for single-process Flask development; multi-worker production would use shared storage).
+- **Day 22 Hardening (`app/__init__.py`, `app/config.py`, `app/routes/wallet.py`):**
+  - Enforces per-request CSP nonces (`script-src 'self' 'nonce-...'` with zero `'unsafe-inline'` script execution), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, conditional HSTS, authenticated HTML `Cache-Control: no-store`, `TRUSTED_HOSTS` validation, and unsolicited `X-Forwarded-Host` blocking.
+  - Added `ProductionConfig` (`DEBUG=False`, `SESSION_COOKIE_SECURE=True`, `PREFERRED_URL_SCHEME='https'`) with fail-closed startup guards rejecting placeholder/weak `SECRET_KEY` values, disabled CSRF, or missing DB credentials.
+  - Added `EndpointRateLimiter` (`wallet_rate_limiter`) throttling `/wallet/challenge` (`20/60s`) and `/wallet/verify` (`30/60s`).
+- Role/administrator workflows from Days 7–21 remain active; in-process rate limiters suit single-process development (multi-worker deployments require shared storage such as Redis).

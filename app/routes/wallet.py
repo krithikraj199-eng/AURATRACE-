@@ -15,6 +15,7 @@ from flask import (
 )
 
 from app.auth.decorators import login_required
+from app.auth.rate_limit import wallet_rate_limiter
 from app.services.blockchain_service import (
     BlockchainIntegrationError,
     list_stakeholder_wallet_events,
@@ -47,6 +48,13 @@ def _wants_json() -> bool:
     return "application/json" in accept and "text/html" not in accept
 
 
+def _enforce_wallet_rate_limit(action: str, max_attempts: int = 20) -> None:
+    user_id = int(g.current_user["user_id"])
+    key = f"wallet:{action}:{user_id}:{_client_ip()}"
+    if not wallet_rate_limiter.is_allowed(key, max_attempts=max_attempts, window_seconds=60):
+        abort(429)
+
+
 @wallet_bp.route("", strict_slashes=False, methods=["GET"])
 @wallet_bp.route("/", methods=["GET"])
 @login_required
@@ -74,6 +82,7 @@ def wallet_portal():
 @login_required
 def issue_challenge():
     """Bind wallet address and issue a 10-minute one-time EIP-191 signature challenge."""
+    _enforce_wallet_rate_limit("challenge", max_attempts=20)
     payload = request.get_json(silent=True) or request.form
     wallet_address = (payload.get("wallet_address") or "").strip()
     try:
@@ -102,6 +111,7 @@ def issue_challenge():
 @login_required
 def verify_signature():
     """Verify signed EIP-191 personal_sign proof of wallet ownership."""
+    _enforce_wallet_rate_limit("verify", max_attempts=30)
     payload = request.get_json(silent=True) or request.form
     challenge_uuid = (payload.get("challenge_uuid") or "").strip()
     signature_hex = (payload.get("signature_hex") or payload.get("signature") or "").strip()

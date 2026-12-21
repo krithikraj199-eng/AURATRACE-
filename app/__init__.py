@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import getpass
+import secrets
+from urllib.parse import urlparse
 
 import click
-from flask import Flask, g, render_template, session
+from flask import Flask, abort, g, jsonify, render_template, request, session
 from flask_wtf.csrf import CSRFProtect
 
 from app.auth.validators import is_valid_email, normalize_email, validate_password_strength
@@ -27,10 +29,75 @@ from app.routes.wallet import wallet_bp
 csrf = CSRFProtect()
 
 
+def _extract_hostname(raw_host: str | None) -> str | None:
+    """Safely extract normalized lowercase hostname without port from Host headers."""
+    cleaned = (raw_host or "").strip()
+    if not cleaned or any(ch in cleaned for ch in (" ", "\t", ",", "@", "/", "\\")):
+        return None
+    try:
+        parsed = urlparse(f"//{cleaned}")
+        return (parsed.hostname or "").lower() or None
+    except ValueError:
+        return None
+
+
+def _get_allowed_hosts(app: Flask) -> set[str]:
+    """Return allowed lowercase hostnames configured via TRUSTED_HOSTS_RAW and PUBLIC_BASE_URL."""
+    raw = str(app.config.get("TRUSTED_HOSTS_RAW") or "127.0.0.1,localhost,::1")
+    allowed = {
+        h.strip().strip("[]").lower()
+        for h in raw.split(",")
+        if h.strip()
+    }
+    extra = app.config.get("TRUSTED_HOSTS") or ()
+    if isinstance(extra, (list, tuple, set)):
+        for item in extra:
+            host = _extract_hostname(str(item))
+            if host:
+                allowed.add(host)
+    pub_raw = str(app.config.get("PUBLIC_BASE_URL") or "").strip()
+    if pub_raw:
+        pub_host = (urlparse(pub_raw).hostname or "").strip("[]").lower()
+        if pub_host:
+            allowed.add(pub_host)
+    if app.testing:
+        allowed.update({"localhost", "127.0.0.1", "testserver"})
+    return allowed
+
+
+def _wants_json_response() -> bool:
+    if request.is_json:
+        return True
+    accept = request.headers.get("Accept", "")
+    return "application/json" in accept and "text/html" not in accept
+
+
+def _render_error_response(template_name: str, status_code: int, message: str):
+    if _wants_json_response():
+        return jsonify({"ok": False, "error": message}), status_code
+    return render_template(template_name), status_code
+
+
+def _validate_non_dev_configuration(app: Flask) -> None:
+    """Fail closed if non-development/non-testing runs with unsafe secret or disabled protections."""
+    if app.debug or app.testing:
+        return
+    secret = str(app.config.get("SECRET_KEY") or "")
+    if secret == "dev-placeholder-change-in-env" or len(secret) < 32:
+        raise RuntimeError(
+            "Unsafe SECRET_KEY in non-development mode: set a >=32-character FLASK_SECRET_KEY."
+        )
+    if not app.config.get("WTF_CSRF_ENABLED", True):
+        raise RuntimeError("WTF_CSRF_ENABLED must remain enabled in non-development mode.")
+    if not str(app.config.get("MYSQL_PASSWORD") or ""):
+        raise RuntimeError("MYSQL_PASSWORD must be configured in non-development mode.")
+
+
 def create_app(config_class=Config):
     """Create and configure the Flask application instance."""
     app = Flask(__name__)
     app.config.from_object(config_class)
+    _validate_non_dev_configuration(app)
 
     csrf.init_app(app)
 
@@ -47,9 +114,23 @@ def create_app(config_class=Config):
     app.register_blueprint(wallet_bp)
 
     @app.before_request
-    def load_logged_in_user():
-        """Reload authenticated user from MySQL on every request; revoke if inactive or session_version stale."""
+    def prepare_security_and_load_user():
+        """Generate per-request CSP nonce, validate Host headers, and reload active DB session."""
+        g.csp_nonce = secrets.token_urlsafe(16)
         g.current_user = None
+
+        allowed_hosts = _get_allowed_hosts(app)
+        req_host = _extract_hostname(request.headers.get("Host") or request.host)
+        if req_host not in allowed_hosts:
+            abort(400)
+
+        if not app.config.get("TRUST_PROXY_HEADERS", False):
+            xf_host = request.headers.get("X-Forwarded-Host")
+            if xf_host is not None:
+                parsed_xf = _extract_hostname(xf_host)
+                if parsed_xf not in allowed_hosts:
+                    abort(400)
+
         user_id = session.get("user_id")
         if user_id is None:
             return
@@ -66,19 +147,67 @@ def create_app(config_class=Config):
 
     @app.context_processor
     def inject_auth_context():
-        return {"current_user": g.get("current_user")}
+        return {
+            "current_user": g.get("current_user"),
+            "csp_nonce": g.get("csp_nonce") or "",
+        }
+
+    @app.after_request
+    def apply_security_headers(response):
+        """Attach defense-in-depth CSP, framing, MIME, referrer, and caching security headers."""
+        nonce = g.get("csp_nonce") or ""
+        csp_parts = [
+            "default-src 'self'",
+            f"script-src 'self' 'nonce-{nonce}'",
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+            "font-src 'self' https://fonts.gstatic.com data:",
+            "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org",
+            "connect-src 'self' http://127.0.0.1:8545 http://localhost:8545",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'",
+        ]
+        response.headers.setdefault("Content-Security-Policy", "; ".join(csp_parts))
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault(
+            "Permissions-Policy",
+            "camera=(), microphone=(), payment=(), usb=(), geolocation=(self)",
+        )
+        if request.is_secure or app.config.get("PREFERRED_URL_SCHEME") == "https":
+            response.headers.setdefault(
+                "Strict-Transport-Security",
+                "max-age=31536000; includeSubDomains",
+            )
+        if g.get("current_user") is not None and "text/html" in (response.mimetype or ""):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    @app.errorhandler(400)
+    def bad_request_error(_error):
+        return _render_error_response("errors/400.html", 400, "Invalid request.")
 
     @app.errorhandler(403)
     def forbidden_error(_error):
-        return render_template("errors/403.html"), 403
+        return _render_error_response("errors/403.html", 403, "Access denied.")
 
     @app.errorhandler(404)
     def not_found_error(_error):
-        return render_template("errors/404.html"), 404
+        return _render_error_response("errors/404.html", 404, "Resource not found.")
+
+    @app.errorhandler(413)
+    def payload_too_large_error(_error):
+        return _render_error_response("errors/413.html", 413, "Uploaded payload exceeds size limit.")
+
+    @app.errorhandler(429)
+    def rate_limit_error(_error):
+        return _render_error_response("errors/429.html", 429, "Too many requests. Please slow down.")
 
     @app.errorhandler(500)
     def internal_error(_error):
-        return render_template("errors/500.html"), 500
+        return _render_error_response("errors/500.html", 500, "Unexpected internal server error.")
 
     @app.cli.command("init-db")
     def init_db_command():

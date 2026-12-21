@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}413 Payload Too Large — AURA TRACE{% endblock %}
+
+{% block content %}
+<section class="aura-section">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-8 col-lg-6">
+        <div class="aura-card p-4 p-sm-5 text-center">
+          <span class="aura-eyebrow mb-3">Error 413</span>
+          <h1 class="display-6 fw-bold mb-3">Upload Limit Exceeded</h1>
+          <p class="text-muted mb-4">
+            The submitted request or evidence file exceeds the maximum allowed server size limit.
+          </p>
+          <div class="d-flex flex-wrap justify-content-center gap-3">
+            <a href="{{ url_for('main.index') }}" class="btn btn-aura-primary">Return Home</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

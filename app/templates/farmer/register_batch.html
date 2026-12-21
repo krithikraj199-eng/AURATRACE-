@@ -359,7 +359,7 @@
   </div>
 </form>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener("DOMContentLoaded", function () {
   const select = document.getElementById("herbSelect");
   const botEl = document.getElementById("botanicalDisplay");
@@ -394,7 +394,7 @@ document.addEventListener("DOMContentLoaded", function () {
 {% block extra_js %}
 <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
 <script src="{{ url_for('static', filename='js/geolocation.js') }}"></script>
-<script>
+<script nonce="{{ csp_nonce }}">
 document.addEventListener("DOMContentLoaded", function () {
   if (window.AuraTraceGeo) {
     window.AuraTraceGeo.initCollectionPicker({
