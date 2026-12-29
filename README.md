@@ -94,7 +94,7 @@ D:\PROJECTS\AURA TRACE
    ```
 2. Initialize the MySQL 8.4 schema and migrations (`port 3307`, `auratrace`) and seed the curated botanical catalog:
    ```powershell
-   .\venv\Scripts\flask.exe --app run.py init-db
+   .\venv\Scripts\flask.exe --app run.py init-db --target-database auratrace --allow-primary-local
    .\venv\Scripts\flask.exe --app run.py seed-herbs
    ```
    Optionally provision the initial administrator account interactively:
