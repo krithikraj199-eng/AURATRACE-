@@ -2,6 +2,7 @@
 {% from "components/macros.html" import page_header, status_badge %}
 
 {% block title %}About — AURA TRACE{% endblock %}
+{% block body_class %}aura-about-page{% endblock %}
 
 {% block content %}
 {{ page_header(
@@ -11,7 +12,7 @@
 ) }}
 
 <section class="aura-section">
-  <div class="container">
+  <div class="container-xxl">
     <div class="row g-4 align-items-center mb-5">
       <div class="col-lg-6">
         <span class="aura-eyebrow mb-3">Project Background</span>
@@ -25,12 +26,187 @@
       </div>
       <div class="col-lg-6">
         <div class="aura-card overflow-hidden">
-          <img
-            src="{{ url_for('static', filename='images/about-herbs.jpg') }}"
-            alt="Ayurvedic botanical samples and glass laboratory vials"
-            class="w-100 d-block"
-            style="aspect-ratio: 16 / 10; object-fit: cover;"
+          <div
+            class="aura-carousel-stage aura-carousel-stage--wide"
+            data-botanical-carousel
+            role="region"
+            aria-label="Interactive 3D Ayurvedic botanical specimen showcase"
           >
+            <!-- Clean Creamy Limestone Studio Surface (zero static duplicate objects) -->
+            <div class="aura-carousel-bg" data-carousel-bg aria-hidden="true">
+              <img
+                src="{{ url_for('static', filename='images/carousel/carousel-backdrop.webp') }}"
+                alt=""
+                width="960"
+                height="644"
+                loading="lazy"
+                decoding="async"
+              >
+            </div>
+            <div class="aura-carousel-vignette" aria-hidden="true"></div>
+            <div class="aura-carousel-light" aria-hidden="true"></div>
+
+            <!-- 3D Curved Perspective Viewport -->
+            <div class="aura-carousel-3d" data-carousel-3d>
+              <!-- Far Depth Plane (Slower ambient parallax silhouettes) -->
+              <div class="aura-c-item aura-c-far" data-c-layer="far" data-c-index="0" data-c-phase="0.10" data-c-bob="0.8" aria-hidden="true">
+                <img src="{{ url_for('static', filename='images/hero/neem-leaves.webp') }}" alt="" width="360" height="314" loading="lazy" decoding="async">
+              </div>
+              <div class="aura-c-item aura-c-far" data-c-layer="far" data-c-index="1" data-c-phase="0.46" data-c-bob="1.9" aria-hidden="true">
+                <img src="{{ url_for('static', filename='images/hero/amla-fruit-a.webp') }}" alt="" width="203" height="201" loading="lazy" decoding="async">
+              </div>
+              <div class="aura-c-item aura-c-far" data-c-layer="far" data-c-index="2" data-c-phase="0.82" data-c-bob="3.1" aria-hidden="true">
+                <img src="{{ url_for('static', filename='images/hero/tulsi-leaves.webp') }}" alt="" width="360" height="315" loading="lazy" decoding="async">
+              </div>
+              <div class="aura-c-item aura-c-far" data-c-layer="far" data-c-index="3" data-c-phase="1.16" data-c-bob="4.4" aria-hidden="true">
+                <img src="{{ url_for('static', filename='images/hero/ashwagandha-roots.webp') }}" alt="" width="360" height="304" loading="lazy" decoding="async">
+              </div>
+
+              <!-- Primary 3D Curved Carousel Track (Left -> Right seamless modular orbit) -->
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-bottle"
+                data-c-layer="main"
+                data-c-phase="0.00"
+                data-c-bob="0.4"
+                data-c-tilt="-3"
+                data-c-depth-bias="18"
+                data-herb-name="Ashwagandha Specimen Vial"
+                data-botanical-name="Withania somnifera"
+                data-herb-note="Cork-sealed glass vial • Sun-dried whole roots"
+                aria-label="Inspect Ashwagandha Specimen Vial (Withania somnifera)"
+              >
+                <img src="{{ url_for('static', filename='images/carousel/bottle-ashwagandha.webp') }}" alt="Cork-lidded glass apothecary bottle filled with Ashwagandha roots" width="120" height="320" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-leaf"
+                data-c-layer="main"
+                data-c-phase="0.18"
+                data-c-bob="1.3"
+                data-c-tilt="5"
+                data-c-depth-bias="-10"
+                data-herb-name="Tulsi"
+                data-botanical-name="Ocimum tenuiflorum"
+                data-herb-note="Fresh Sacred Leaf • Harvest batch aromatic grade"
+                aria-label="Inspect Tulsi leaves (Ocimum tenuiflorum)"
+              >
+                <img src="{{ url_for('static', filename='images/hero/tulsi-leaves.webp') }}" alt="Fresh green Tulsi leaves" width="360" height="315" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-root"
+                data-c-layer="main"
+                data-c-phase="0.36"
+                data-c-bob="2.4"
+                data-c-tilt="-4"
+                data-c-depth-bias="24"
+                data-herb-name="Turmeric Root"
+                data-botanical-name="Curcuma longa"
+                data-herb-note="Fresh Rhizome • Deep golden curcumin flesh"
+                aria-label="Inspect Turmeric Root (Curcuma longa)"
+              >
+                <img src="{{ url_for('static', filename='images/carousel/turmeric-root.webp') }}" alt="Fresh knobby Turmeric root rhizome with golden cut edge" width="320" height="161" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-bottle"
+                data-c-layer="main"
+                data-c-phase="0.54"
+                data-c-bob="3.2"
+                data-c-tilt="3"
+                data-c-depth-bias="14"
+                data-herb-name="Botanical Extract Vial"
+                data-botanical-name="Herbal Leaf Archive"
+                data-herb-note="Cork-sealed glass vial • Crushed botanical fraction"
+                aria-label="Inspect Botanical Extract Vial"
+              >
+                <img src="{{ url_for('static', filename='images/carousel/bottle-herbs.webp') }}" alt="Cork-lidded glass apothecary bottle filled with crushed botanical herbs" width="120" height="320" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-berry"
+                data-c-layer="main"
+                data-c-phase="0.72"
+                data-c-bob="4.0"
+                data-c-tilt="-6"
+                data-c-depth-bias="8"
+                data-herb-name="Amla"
+                data-botanical-name="Phyllanthus emblica"
+                data-herb-note="Whole Gooseberry • Cold-chain quality inspected"
+                aria-label="Inspect Amla fruit (Phyllanthus emblica)"
+              >
+                <img src="{{ url_for('static', filename='images/hero/amla-fruit-a.webp') }}" alt="Glossy green Amla fruit" width="203" height="201" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-root"
+                data-c-layer="main"
+                data-c-phase="0.90"
+                data-c-bob="5.1"
+                data-c-tilt="4"
+                data-c-depth-bias="20"
+                data-herb-name="Ashwagandha Roots"
+                data-botanical-name="Withania somnifera"
+                data-herb-note="Dried Taproots • Raw harvest lot sample"
+                aria-label="Inspect Ashwagandha roots (Withania somnifera)"
+              >
+                <img src="{{ url_for('static', filename='images/hero/ashwagandha-roots.webp') }}" alt="Cluster of dried Ashwagandha roots" width="360" height="304" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-bottle"
+                data-c-layer="main"
+                data-c-phase="1.08"
+                data-c-bob="1.7"
+                data-c-tilt="-2"
+                data-c-depth-bias="16"
+                data-herb-name="Curcumin Specimen Vial"
+                data-botanical-name="Curcuma longa"
+                data-herb-note="Cork-sealed glass vial • Granulated turmeric extract"
+                aria-label="Inspect Curcumin Specimen Vial (Curcuma longa)"
+              >
+                <img src="{{ url_for('static', filename='images/carousel/bottle-turmeric.webp') }}" alt="Cork-lidded glass apothecary bottle filled with turmeric root granules" width="120" height="320" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-leaf"
+                data-c-layer="main"
+                data-c-phase="1.26"
+                data-c-bob="2.9"
+                data-c-tilt="-5"
+                data-c-depth-bias="-6"
+                data-herb-name="Neem"
+                data-botanical-name="Azadirachta indica"
+                data-herb-note="Serrated Compound Leaf • Botanical purity check"
+                aria-label="Inspect Neem leaves (Azadirachta indica)"
+              >
+                <img src="{{ url_for('static', filename='images/hero/neem-leaves.webp') }}" alt="Fresh serrated Neem leaf sprig" width="360" height="314" decoding="async">
+              </button>
+            </div>
+
+            <!-- Top-left Subtle Depth Tag + Interactive Specimen Caption -->
+            <span class="aura-carousel-badge">
+              <span class="aura-geo-pin-dot" aria-hidden="true"></span>
+              3D Botanical Archive &bull; Hover or Tap Specimens
+            </span>
+
+            <div class="aura-carousel-tooltip" id="auraCarouselTooltip" role="status" aria-live="polite" hidden>
+              <span class="aura-herb-tooltip-dot" aria-hidden="true"></span>
+              <span class="aura-herb-tooltip-text">
+                <strong data-c-tip-common></strong>
+                <em data-c-tip-botanical></em>
+                <span class="aura-herb-tooltip-part" data-c-tip-note></span>
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -58,7 +234,7 @@
             Project Objectives &amp; Proposed Solution
           </h3>
           <ul class="small text-muted d-grid gap-2 mb-0 ps-3">
-            <li>Maintain a normalized 12-table MySQL 8.4 database for detailed operational records and stock bounds.</li>
+            <li>Maintain a normalized 16-table MySQL 8.4 database for detailed operational records and stock bounds.</li>
             <li>Anchor SHA-256 record fingerprints on-chain via Solidity smart contract <code>AuraTraceRegistry.sol</code>.</li>
             <li>Enforce role-based permissions and reject uninspected or failed batches before manufacturing.</li>
             <li>Provide public QR-based consumer verification powered by Python <code>qrcode</code> and Leaflet maps.</li>
@@ -74,7 +250,7 @@
           <div class="row g-2 small">
             <div class="col-sm-6"><strong>Backend:</strong> Python 3.11, Flask, Jinja2</div>
             <div class="col-sm-6"><strong>Database:</strong> MySQL 8.4 LTS (InnoDB)</div>
-            <div class="col-sm-6"><strong>Blockchain:</strong> Solidity, Hardhat 3, Web3.py</div>
+            <div class="col-sm-6"><strong>Blockchain:</strong> Solidity, Hardhat 3, Foundry Anvil, Web3.py</div>
             <div class="col-sm-6"><strong>Frontend:</strong> HTML5, CSS3, Bootstrap 5, Lucide</div>
             <div class="col-sm-6"><strong>Mapping:</strong> Leaflet.js &amp; OpenStreetMap</div>
             <div class="col-sm-6"><strong>Verification:</strong> Python <code>qrcode</code> &amp; SHA-256</div>
@@ -87,11 +263,15 @@
           <div class="mb-2">{{ status_badge('Scope & Transparency', 'warning') }}</div>
           <h3 class="h5 fw-bold mb-2">Technical Limitations</h3>
           <p class="small text-muted mb-0">
-            This prototype runs against a local Hardhat Ethereum node rather than Ethereum mainnet. While blockchain hashes verify digital record integrity, physical herb authenticity still relies on honest initial capture and accredited laboratory inspection.
+            This prototype runs against a local Foundry Anvil Ethereum node rather than Ethereum mainnet. While blockchain hashes verify digital record integrity, physical herb authenticity still relies on honest initial capture and accredited laboratory inspection.
           </p>
         </div>
       </div>
     </div>
   </div>
 </section>
+{% endblock %}
+
+{% block footer %}
+  {% include "partials/footer.html" %}
 {% endblock %}

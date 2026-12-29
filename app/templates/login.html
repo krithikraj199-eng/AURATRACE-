@@ -15,7 +15,7 @@
     <div class="row justify-content-center">
       <div class="col-md-8 col-lg-5">
         <div class="aura-card p-4 p-sm-5">
-          <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h2 class="h4 fw-bold mb-0">Account Sign In</h2>
             {{ status_badge('CSRF & scrypt Protected', 'success') }}
           </div>
@@ -31,7 +31,7 @@
             {% endif %}
 
             <div class="mb-3">
-              <label for="loginEmail" class="form-label aura-form-label">Email Address</label>
+              <label for="loginEmail" class="form-label aura-form-label">Email Address <span class="text-danger" aria-hidden="true">*</span></label>
               <input
                 type="email"
                 class="form-control aura-input"
@@ -45,7 +45,7 @@
             </div>
 
             <div class="mb-4">
-              <label for="loginPassword" class="form-label aura-form-label">Password</label>
+              <label for="loginPassword" class="form-label aura-form-label">Password <span class="text-danger" aria-hidden="true">*</span></label>
               <div class="input-group">
                 <input
                   type="password"

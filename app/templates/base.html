@@ -6,7 +6,7 @@
   <title>{% block title %}AURA TRACE — From Roots to Remedies{% endblock %}</title>
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="description" content="{% block meta_description %}AURA TRACE: From Roots to Remedies — Every Step, Verified. Blockchain-powered botanical traceability for Ayurvedic herbs.{% endblock %}">
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/logo-mark.svg') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon.png') }}">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,18 +15,61 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/auratrace.css') }}">
   {% block extra_css %}{% endblock %}
+  <script nonce="{{ csp_nonce }}">
+    (function () {
+      try {
+        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          sessionStorage.removeItem("aura_logo_transition");
+          return;
+        }
+        var ts = parseInt(sessionStorage.getItem("aura_logo_transition") || "0", 10);
+        if (ts) {
+          var elapsed = Math.max(0, Date.now() - ts);
+          if (elapsed < 8000) {
+            document.documentElement.style.setProperty("--aura-loader-offset", "-" + elapsed + "ms");
+            document.documentElement.classList.add("aura-loader-entering");
+          } else {
+            sessionStorage.removeItem("aura_logo_transition");
+          }
+        }
+        window.addEventListener("pagereveal", function (ev) {
+          if (!ev || !ev.viewTransition) return;
+          if (ev.viewTransition.ready) ev.viewTransition.ready.catch(function () {});
+          if (ev.viewTransition.finished) ev.viewTransition.finished.catch(function () {});
+          if (document.documentElement.classList.contains("aura-loader-entering")) {
+            ev.viewTransition.skipTransition();
+          }
+        });
+      } catch (e) {}
+    })();
+  </script>
 </head>
-<body>
+<body{% set _body_cls %}{% block body_class %}{% endblock %}{% endset %}{% if _body_cls|trim %} class="{{ _body_cls|trim }}"{% endif %}>
   <a href="#main-content" class="aura-skip-link">Skip to main content</a>
 
   {% include "partials/navbar.html" %}
+
+  <div id="auraPageLoader" class="aura-page-loader" aria-hidden="true">
+    <div class="aura-loader-emblem">
+      <span class="aura-loader-ring" aria-hidden="true"></span>
+      <img
+        src="{{ url_for('static', filename='images/logo-emblem.webp') }}"
+        alt=""
+        class="aura-loader-logo"
+        width="62"
+        height="62"
+        decoding="async"
+      >
+    </div>
+  </div>
+
   {% include "partials/flash_messages.html" %}
 
   <main id="main-content" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
 
-  {% include "partials/footer.html" %}
+  {% block footer %}{% endblock %}
 
   <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
   <script src="{{ url_for('static', filename='vendor/lucide/lucide.min.js') }}"></script>

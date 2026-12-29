@@ -1,13 +1,19 @@
 """Public website and health-check routes for AURA TRACE."""
 
-from flask import Blueprint, abort, current_app, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, jsonify, make_response, redirect, render_template, request, send_file, url_for
 from app.blockchain import check_blockchain_health
-from app.db import check_db_health
+from app.db import DatabaseError, check_db_health
 from app.services.consumer_portal_service import (
     build_public_consumer_portal_payload,
     public_verify_rate_limiter,
 )
-from app.services.qr_service import resolve_public_qr_token
+from app.services.qr_service import (
+    QrServiceError,
+    get_public_demo_product_image_file,
+    get_public_demo_qr_image_file,
+    get_public_demo_qr_showcase,
+    resolve_public_qr_token,
+)
 
 main_bp = Blueprint("main", __name__)
 
@@ -44,7 +50,40 @@ def verify_product():
     submitted = (request.args.get("token") or "").strip()
     if submitted:
         return redirect(url_for("main.verify_qr_token", qr_token=submitted))
-    return render_template("verify.html")
+    demo_showcase = None
+    try:
+        demo_showcase = get_public_demo_qr_showcase()
+    except DatabaseError:
+        demo_showcase = None
+    return render_template("verify.html", demo_showcase=demo_showcase)
+
+
+@main_bp.route("/verify/demo/qr-image", methods=["GET"])
+def verify_demo_qr_image():
+    """Serve the existing active scannable QR PNG for the retained demonstration product."""
+    _enforce_public_verify_limit()
+    try:
+        path_obj, mimetype = get_public_demo_qr_image_file()
+    except (QrServiceError, DatabaseError):
+        abort(404)
+    resp = make_response(send_file(path_obj, mimetype=mimetype, max_age=0))
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@main_bp.route("/verify/demo/product-image", methods=["GET"])
+def verify_demo_product_image():
+    """Serve the existing sanitized product photograph for the retained demonstration product."""
+    _enforce_public_verify_limit()
+    try:
+        path_obj, mimetype = get_public_demo_product_image_file()
+    except (QrServiceError, DatabaseError):
+        abort(404)
+    resp = make_response(send_file(path_obj, mimetype=mimetype, max_age=0))
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @main_bp.route("/verify/qr/<qr_token>", methods=["GET"])

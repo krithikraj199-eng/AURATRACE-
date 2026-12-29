@@ -5,23 +5,25 @@
       <div class="d-flex d-lg-none align-items-center justify-content-between w-100">
         <a class="aura-brand-center text-start align-items-start" href="{{ url_for('main.index') }}">
           <span class="aura-brand-lockup">
-            <img src="{{ url_for('static', filename='images/logo-mark.svg') }}" alt="" width="28" height="28" class="aura-leaf-sway">
+            <img src="{{ url_for('static', filename='images/logo-emblem.webp') }}" alt="" width="34" height="34" class="aura-nav-emblem" decoding="async">
             <span class="aura-brand-name fs-5">AURA TRACE</span>
           </span>
           <span class="aura-brand-tagline">Roots to Remedies</span>
         </a>
 
-        <button
-          class="navbar-toggler border-0"
-          type="button"
-          data-bs-toggle="collapse"
-          data-bs-target="#auraMainNav"
-          aria-controls="auraMainNav"
-          aria-expanded="false"
-          aria-label="Toggle navigation menu"
-        >
-          <i data-lucide="menu" width="24" height="24" class="text-dark" aria-hidden="true"></i>
-        </button>
+        <div class="d-flex d-lg-none align-items-center gap-1">
+          <button
+            class="navbar-toggler border-0"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#auraMainNav"
+            aria-controls="auraMainNav"
+            aria-expanded="false"
+            aria-label="Toggle navigation menu"
+          >
+            <i data-lucide="menu" width="24" height="24" class="text-dark" aria-hidden="true"></i>
+          </button>
+        </div>
       </div>
 
       <!-- Desktop 3-Zone & Mobile Collapsible Navigation -->
@@ -52,7 +54,7 @@
           <!-- Centre Brand Lockup -->
           <a class="aura-brand-center" href="{{ url_for('main.index') }}">
             <span class="aura-brand-lockup">
-              <img src="{{ url_for('static', filename='images/logo-mark.svg') }}" alt="" width="28" height="28" class="aura-leaf-sway">
+              <img src="{{ url_for('static', filename='images/logo-emblem.webp') }}" alt="" width="36" height="36" class="aura-nav-emblem" decoding="async">
               <span class="aura-brand-name">AURA TRACE</span>
             </span>
             <span class="aura-brand-tagline">From Roots to Remedies &mdash; Every Step, Verified.</span>

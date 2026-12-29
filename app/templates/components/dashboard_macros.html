@@ -47,7 +47,12 @@
 {% endmacro %}
 
 {% macro batch_status_pill(status_val) %}
-  {% set label = status_val.replace('_', ' ').title() if status_val else 'Unknown' %}
+  {% set label_map = {
+    'qa_passed': 'QA Passed',
+    'qa_failed': 'QA Failed',
+    'qa_pending': 'QA Pending'
+  } %}
+  {% set label = label_map.get(status_val) or (status_val.replace('_', ' ').title() if status_val else 'Unknown') %}
   {% if status_val in ('qa_passed', 'manufactured', 'received', 'passed', 'released', 'approved') %}
     <span class="aura-status aura-status-success">{{ label }}</span>
   {% elif status_val in ('qa_failed', 'disputed', 'failed', 'recalled', 'rejected') %}

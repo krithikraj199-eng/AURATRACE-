@@ -775,6 +775,7 @@ def get_manufacturer_dashboard_data(user_id: int) -> dict[str, Any]:
             p.product_status,
             (SELECT COUNT(*) FROM product_ingredients pi WHERE pi.product_id = p.product_id) AS ingredient_count,
             (SELECT qr.qr_token FROM qr_codes qr WHERE qr.product_id = p.product_id AND qr.is_active = 1 ORDER BY qr.qr_id DESC LIMIT 1) AS qr_token,
+            (SELECT COUNT(*) FROM qr_codes qr WHERE qr.product_id = p.product_id) AS qr_total_count,
             bt.tx_status AS blockchain_status,
             bt.tx_hash,
             bt.block_number

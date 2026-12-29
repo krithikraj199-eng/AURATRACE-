@@ -1,102 +1,72 @@
 {% extends "base.html" %}
-{% from "components/macros.html" import page_header, status_badge %}
 
 {% block title %}How It Works — AURA TRACE{% endblock %}
 
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/how_it_works_tree.css') }}">
+{% endblock %}
+
 {% block content %}
-{{ page_header(
-  'Workflow & Architecture',
-  'How AURA TRACE Works',
-  'An eight-step lifecycle connecting field collection, geo-tagging, supply-chain custody, quality verification, and consumer QR scanning.'
-) }}
-
-<section class="aura-section">
-  <div class="container">
-    <div class="row g-4 mb-5">
-      {% set steps = [
-        ('1', 'sprout', 'Herb Collection & Batch Registration', 'Authorized farmers or wild collectors log botanical species, harvest quantity, unit, and a unique batch identifier in MySQL, initializing stock bounds.'),
-        ('2', 'map-pin', 'GPS Geo-Tagging', 'Collection coordinates (latitude, longitude, accuracy in meters) and region are captured and tagged as either GPS-reported or manual entry.'),
-        ('3', 'truck', 'Custody Transfer', 'Each handover between collector, transporter, processor, inspector, and manufacturer is appended without deleting prior custody history.'),
-        ('4', 'settings', 'Processing', 'Cleaning, drying, grading, and powdering events track input versus output yields and post-processing moisture levels.'),
-        ('5', 'flask-conical', 'Quality Inspection', 'Quality inspectors record moisture, ash, heavy metals, and microbial checks. Rejected batches are locked from manufacturing on-chain.'),
-        ('6', 'package-check', 'Manufacturing', 'Manufacturers link one or more quality-approved herb batches into a finished Ayurvedic product batch with manufacture and expiry dates.'),
-        ('7', 'shield-check', 'Blockchain Integrity Verification', 'Canonical UTF-8 JSON payloads are hashed with SHA-256 and committed as bytes32 fingerprints in AuraTraceRegistry.sol.'),
-        ('8', 'qr-code', 'QR-Based Consumer Access', 'Each manufactured product receives a unique QR verification URL so consumers can inspect provenance without creating an account.')
-      ] %}
-
-      {% for num, icon, title, desc in steps %}
-      <div class="col-md-6 col-lg-3">
-        <article class="aura-card aura-card-interactive p-4 h-100">
-          <div class="d-flex align-items-center justify-content-between mb-3">
-            <span class="aura-step-num">{{ num }}</span>
-            <span class="aura-icon-badge" aria-hidden="true">
-              <i data-lucide="{{ icon }}" width="20" height="20"></i>
-            </span>
-          </div>
-          <h2 class="h6 fw-bold mb-2">{{ title }}</h2>
-          <p class="small text-muted mb-0">{{ desc }}</p>
-        </article>
+<div
+  id="journey"
+  class="aura-hiw-journey"
+  data-tree-art="{{ url_for('static', filename='images/how_it_works/golden-tree.webp') }}"
+  data-holo-atlas="{{ url_for('static', filename='images/how_it_works/holo-atlas.webp') }}"
+>
+  <div class="aura-hiw-shell" id="shell">
+    <div class="aura-hiw-heading">
+      <div>
+        <span class="aura-hiw-kicker">How AURA TRACE Works &bull; Workflow &amp; Architecture</span>
+        <h1>The Tree of Provenance</h1>
+        <p>Touch a golden branch or scroll to reveal its hologram.</p>
       </div>
-      {% endfor %}
+      <button type="button" class="aura-hiw-overview-btn" id="overview">Whole tree</button>
     </div>
 
-    <!-- Illustrative Herb Journey -->
-    <div class="aura-card p-4 p-lg-5">
-      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-        <div>
-          <h2 class="h4 fw-bold mb-1">Illustrative Herb Journey: Ashwagandha Root</h2>
-          <p class="small text-muted mb-0">
-            <em>Withania somnifera</em> &mdash; Conceptual demonstration sequence showing how data flows across off-chain and on-chain layers.
-          </p>
-        </div>
-        {{ status_badge('Illustrative Sample Data Only', 'warning') }}
+    <section class="aura-hiw-stage" aria-label="Interactive provenance tree stage">
+      <div class="aura-hiw-scene" id="scene">
+        <canvas id="tree" class="aura-hiw-canvas" aria-hidden="true"></canvas>
+        <div id="nodeLayer" class="aura-hiw-node-layer" aria-label="Interactive tree branches"></div>
+        <div class="aura-hiw-scene-hint">Scroll &darr; or touch any glowing branch</div>
       </div>
 
-      <div class="table-responsive">
-        <table class="table align-middle mb-0 small">
-          <thead class="table-light">
-            <tr>
-              <th scope="col">Stage</th>
-              <th scope="col">Actor Role</th>
-              <th scope="col">MySQL Record</th>
-              <th scope="col">On-Chain Anchor</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>1. Harvest</strong></td>
-              <td>Farmer / Collector</td>
-              <td>Batch ID, 50.000 kg, GPS coordinates (off-chain)</td>
-              <td><code>registerHerbBatch</code> + SHA-256 hash</td>
-            </tr>
-            <tr>
-              <td><strong>2. Transit</strong></td>
-              <td>Transporter</td>
-              <td>Custody transfer checkpoint &amp; dispatch time</td>
-              <td><code>recordCustodyTransfer</code> custody update</td>
-            </tr>
-            <tr>
-              <td><strong>3. Drying</strong></td>
-              <td>Processor</td>
-              <td>Input 50.000 kg &rarr; Output 38.500 kg dried root</td>
-              <td><code>recordProcessing</code> state transition</td>
-            </tr>
-            <tr>
-              <td><strong>4. Lab QA</strong></td>
-              <td>Quality Inspector</td>
-              <td>Moisture 8.2%, heavy metals pass verdict</td>
-              <td><code>recordQualityInspection(..., approved=true)</code></td>
-            </tr>
-            <tr>
-              <td><strong>5. Formulation</strong></td>
-              <td>Manufacturer</td>
-              <td>Links approved batches + generates QR token</td>
-              <td><code>registerProduct</code> (blocks unapproved batches)</td>
-            </tr>
-          </tbody>
-        </table>
+      <aside id="stepPanel" class="aura-hiw-panel" aria-label="Stage information">
+        <div class="aura-hiw-panel-body" id="panelBody" aria-live="polite">
+          <div class="aura-hiw-panel-kicker" id="kicker">The living journey</div>
+          <h2 id="title">One herb. Eight connected stages.</h2>
+          <p id="desc">Follow the golden branches from botanical collection to consumer verification. Each stage adds a record to the herb's traceable history.</p>
+          <div class="aura-hiw-record">
+            <h3 id="recordLabel">Explore the tree</h3>
+            <div class="aura-hiw-chips" id="fields">
+              <span>Click a branch</span>
+              <span>Scroll down</span>
+              <span>Reverse to return</span>
+            </div>
+          </div>
+          <div class="aura-hiw-panel-note">Illustrative process diagram, not live product verification.</div>
+        </div>
+      </aside>
+    </section>
+
+    <nav class="aura-hiw-timeline" aria-label="All eight stages">
+      <div id="rail" class="aura-hiw-rail" aria-hidden="true">
+        <div id="railFill" class="aura-hiw-rail-fill"></div>
       </div>
+      <div id="steps" class="aura-hiw-steps"></div>
+    </nav>
+
+    <div class="aura-hiw-footer">
+      <div class="aura-hiw-controls">
+        <button type="button" class="aura-hiw-nav-btn" id="prev" disabled>&larr; Previous</button>
+        <button type="button" class="aura-hiw-nav-btn next" id="next">Explore roots &rarr;</button>
+      </div>
+      <span id="counter" class="aura-hiw-counter">Overview &middot; 8 stages</span>
+      <span class="aura-hiw-disclaimer">Select stages in any order, or scroll in sequence.</span>
     </div>
   </div>
-</section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/how_it_works_tree.js') }}"></script>
 {% endblock %}

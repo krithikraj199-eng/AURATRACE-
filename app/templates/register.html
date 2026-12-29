@@ -29,7 +29,7 @@
 
             <div class="row g-3">
               <div class="col-md-6">
-                <label for="regFullName" class="form-label aura-form-label">Full Name</label>
+                <label for="regFullName" class="form-label aura-form-label">Full Name <span class="text-danger" aria-hidden="true">*</span></label>
                 <input
                   type="text"
                   class="form-control aura-input"
@@ -43,7 +43,7 @@
               </div>
 
               <div class="col-md-6">
-                <label for="regEmail" class="form-label aura-form-label">Email Address</label>
+                <label for="regEmail" class="form-label aura-form-label">Email Address <span class="text-danger" aria-hidden="true">*</span></label>
                 <input
                   type="email"
                   class="form-control aura-input"
@@ -57,7 +57,7 @@
               </div>
 
               <div class="col-md-6">
-                <label for="regRole" class="form-label aura-form-label">Stakeholder Role</label>
+                <label for="regRole" class="form-label aura-form-label">Stakeholder Role <span class="text-danger" aria-hidden="true">*</span></label>
                 <select class="form-select aura-input" id="regRole" name="role" required>
                   <option value="" {% if not form_data or not form_data.role %}selected{% endif %} disabled>Select your supply-chain role</option>
                   {% for r_key in allowed_roles %}
@@ -82,14 +82,14 @@
               </div>
 
               <div class="col-md-6">
-                <label for="regPassword" class="form-label aura-form-label">Password</label>
+                <label for="regPassword" class="form-label aura-form-label">Password <span class="text-danger" aria-hidden="true">*</span></label>
                 <div class="input-group">
                   <input
                     type="password"
                     class="form-control aura-input"
                     id="regPassword"
                     name="password"
-                    placeholder="Min 8 chars, mixed case + symbol"
+                    placeholder="8+ chars (Aa1!)"
                     autocomplete="new-password"
                     required
                   >
@@ -100,7 +100,7 @@
               </div>
 
               <div class="col-md-6">
-                <label for="regConfirmPassword" class="form-label aura-form-label">Confirm Password</label>
+                <label for="regConfirmPassword" class="form-label aura-form-label">Confirm Password <span class="text-danger" aria-hidden="true">*</span></label>
                 <div class="input-group">
                   <input
                     type="password"

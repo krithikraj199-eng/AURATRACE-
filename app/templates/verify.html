@@ -15,9 +15,9 @@
     <div class="row g-4">
       <div class="col-lg-6">
         <div class="aura-card p-4 p-sm-5 h-100">
-          <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h2 class="h4 fw-bold mb-0">Product QR Token Lookup</h2>
-            {{ status_badge('Public Consumer Portal', 'success') }}
+            <span class="text-nowrap flex-shrink-0">{{ status_badge('Public Consumer Portal', 'success') }}</span>
           </div>
 
           <p class="small text-muted mb-4">
@@ -83,6 +83,83 @@
         </div>
       </div>
     </div>
+
+    {% if demo_showcase %}
+    <div class="aura-card p-4 p-sm-5 mt-4" aria-labelledby="demoShowcaseHeading">
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-8">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+            <span class="badge text-bg-info">Synthetic Demonstration Product</span>
+            <span class="aura-status aura-status-{{ demo_showcase.blockchain.badge }}">
+              {{ demo_showcase.blockchain.headline }}
+            </span>
+          </div>
+
+          <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-3 mb-3">
+            {% if demo_showcase.has_product_image %}
+            <img
+              src="{{ url_for('main.verify_demo_product_image') }}"
+              alt="{{ demo_showcase.product_name }} sample product image"
+              class="rounded-3 border flex-shrink-0"
+              style="width: 112px; height: 84px; object-fit: cover;"
+              width="112"
+              height="84"
+              decoding="async"
+            >
+            {% endif %}
+            <div>
+              <h2 id="demoShowcaseHeading" class="h4 fw-bold mb-1">{{ demo_showcase.product_name }}</h2>
+              <div class="small text-muted">
+                Product Code: <code>{{ demo_showcase.product_code }}</code> &bull;
+                {{ demo_showcase.formulation_type }}
+                {% if demo_showcase.output_quantity %}
+                  &bull; {{ demo_showcase.output_quantity }} {{ demo_showcase.output_unit }}
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <p class="small text-muted mb-3">
+            Scan the active QR code with a phone camera or select <strong>View Product History</strong> to open the public consumer verification portal with live botanical provenance, laboratory QA summaries, and real-time blockchain integrity results.
+          </p>
+
+          <p class="small text-muted mb-3">
+            <strong>Live Integrity Check:</strong> {{ demo_showcase.blockchain.explanation }}
+          </p>
+
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <a
+              href="{{ url_for('main.verify_qr_token', qr_token=demo_showcase.qr_token) }}"
+              class="btn btn-aura-primary d-inline-flex align-items-center gap-2"
+            >
+              <i data-lucide="history" width="18" height="18" aria-hidden="true"></i>
+              View Product History
+            </a>
+          </div>
+        </div>
+
+        <div class="col-lg-4 text-center">
+          <div class="aura-consumer-hero p-4 d-inline-flex flex-column align-items-center">
+            <a
+              href="{{ url_for('main.verify_qr_token', qr_token=demo_showcase.qr_token) }}"
+              class="bg-white p-2 rounded-3 border d-inline-block mb-2"
+              aria-label="Open consumer verification portal for {{ demo_showcase.product_name }}"
+            >
+              <img
+                src="{{ url_for('main.verify_demo_qr_image') }}"
+                alt="Scannable QR code for {{ demo_showcase.product_name }}"
+                width="168"
+                height="168"
+                decoding="async"
+              >
+            </a>
+            <span class="small fw-semibold text-dark">Scan QR to Verify</span>
+            <span class="text-muted" style="font-size: 0.76rem;">Opens Public Verification Portal</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}

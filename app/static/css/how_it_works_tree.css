@@ -1,0 +1,635 @@
+/* ==========================================================================
+   AURA TRACE — Cinematic Tree of Provenance (How It Works Exclusive)
+   Scoped strictly to #journey / .aura-hiw-* so navbar, page loader, and
+   other pages remain untouched.
+   ========================================================================== */
+
+.aura-hiw-journey {
+  --hiw-gold: #d8b777;
+  --hiw-cream: #f7f5df;
+  --hiw-muted: #b5c4b6;
+  --hiw-line: #c9b77c32;
+  --hiw-bg: #091611;
+  --hiw-top: 78px;
+  --hiw-step: 480px;
+  --hiw-view: calc(100svh - var(--hiw-top));
+  height: calc(var(--hiw-view) + 8 * var(--hiw-step));
+  position: relative;
+  background: var(--hiw-bg);
+  color: var(--hiw-cream);
+}
+
+.aura-hiw-shell {
+  position: sticky;
+  top: var(--hiw-top);
+  height: var(--hiw-view);
+  max-width: 1740px;
+  margin: auto;
+  padding: clamp(10px, 1.9vh, 22px) clamp(14px, 3vw, 48px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(8px, 1.4vh, 18px);
+  background: radial-gradient(ellipse at 35% -15%, #1c3425 0%, #0c1c14 50%, #091611 85%);
+  overflow: hidden;
+}
+
+.aura-hiw-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex: none;
+}
+
+.aura-hiw-kicker {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #c1cdbe;
+  margin-bottom: 4px;
+}
+
+.aura-hiw-heading h1 {
+  font-family: Georgia, "Playfair Display", serif;
+  font-weight: 500;
+  font-size: clamp(24px, 3.2vw, 44px);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  color: var(--hiw-cream);
+  margin: 0;
+}
+
+.aura-hiw-heading p {
+  margin: 4px 0 0;
+  font-size: clamp(11px, 1.15vw, 14px);
+  color: var(--hiw-muted);
+}
+
+.aura-hiw-overview-btn {
+  white-space: nowrap;
+  color: var(--hiw-gold);
+  background: #162a20;
+  border: 1px solid var(--hiw-line);
+  padding: 9px 15px;
+  border-radius: 30px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.aura-hiw-overview-btn:hover {
+  border-color: var(--hiw-gold);
+  background: #1c3529;
+}
+
+.aura-hiw-overview-btn:focus-visible,
+.aura-hiw-journey button:focus-visible {
+  outline: 2px solid #fff1c9;
+  outline-offset: 3px;
+}
+
+.aura-hiw-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 2.25fr) minmax(260px, 1fr);
+  min-height: 0;
+  flex: 1;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid #ceb77d43;
+  box-shadow: 0 18px 60px #0006;
+  background: #0b1913;
+}
+
+.aura-hiw-scene {
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  background: #0b150f;
+  touch-action: pan-y;
+}
+
+.aura-hiw-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+
+.aura-hiw-node-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.aura-hiw-branch-node {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 20px;
+  background: #0b1d14e0;
+  color: #f7e6bb;
+  padding: 4px 9px 4px 4px;
+  white-space: nowrap;
+  pointer-events: auto;
+  font-size: 10px;
+  transform: translate(-50%, -50%);
+  border: 1px solid #c9ac615e;
+  box-shadow: 0 4px 16px #0007;
+  backdrop-filter: blur(5px);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, opacity 0.25s, visibility 0.25s;
+  z-index: 1;
+}
+
+.aura-hiw-branch-node b {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #2b3724;
+  border: 1px solid #e3c57b80;
+  color: #f6df9c;
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.aura-hiw-branch-node:hover,
+.aura-hiw-branch-node.active {
+  border-color: #f8d993;
+  background: #243b22;
+  box-shadow: 0 0 20px #e6c16670;
+  z-index: 3;
+}
+
+.aura-hiw-branch-node.active b {
+  background: #e0ba6f;
+  color: #152218;
+  border-color: #ffe3a4;
+}
+
+.aura-hiw-branch-node.dim {
+  opacity: 0.5;
+}
+
+.aura-hiw-branch-node.out {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.aura-hiw-branch-node.holo-occluded {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.aura-hiw-scene-hint {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 7px 11px;
+  font-size: 10px;
+  color: #e4d0a0;
+  border: 1px solid #dbc07838;
+  background: #071610c9;
+  border-radius: 30px;
+  pointer-events: none;
+}
+
+.aura-hiw-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(14px, 2.4vw, 34px);
+  border-left: 1px solid var(--hiw-line);
+  background: radial-gradient(ellipse at 20% 0%, #203a28, #10251b 45%, #0c1d15 90%);
+  position: relative;
+  overflow: hidden;
+}
+
+.aura-hiw-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(7px, 1.3vh, 14px);
+}
+
+.aura-hiw-panel-kicker {
+  color: var(--hiw-gold);
+  font-size: 10px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.aura-hiw-panel-kicker::before {
+  content: "";
+  width: 25px;
+  height: 1px;
+  background: var(--hiw-gold);
+}
+
+.aura-hiw-panel-body h2 {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-weight: 600;
+  font-size: clamp(20px, 2.4vw, 35px);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  color: var(--hiw-cream);
+  margin: 0;
+}
+
+.aura-hiw-panel-body p {
+  font-size: clamp(12px, 1.1vw, 15px);
+  line-height: 1.58;
+  margin: 0;
+  color: #d0ddce;
+}
+
+.aura-hiw-record {
+  border-top: 1px solid var(--hiw-line);
+  padding-top: 11px;
+  margin-top: 2px;
+}
+
+.aura-hiw-record h3 {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--hiw-gold);
+  font-weight: 650;
+  margin: 0 0 8px;
+}
+
+.aura-hiw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aura-hiw-chips span {
+  background: #f5ead30a;
+  color: #e8dfc8;
+  border: 1px solid #d8be7630;
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.aura-hiw-panel-note {
+  color: #acbaab;
+  font-size: 10px;
+  margin: 2px 0 0;
+  line-height: 1.4;
+}
+
+.aura-hiw-timeline {
+  position: relative;
+  flex: none;
+}
+
+.aura-hiw-rail {
+  position: absolute;
+  left: 6.25%;
+  right: 6.25%;
+  height: 2px;
+  top: 15px;
+  background: #b1be9e33;
+}
+
+.aura-hiw-rail-fill {
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #8f7541, #f7d98d);
+  box-shadow: 0 0 10px #dfbc62aa;
+  transition: width 0.5s;
+}
+
+.aura-hiw-steps {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+  position: relative;
+}
+
+.aura-hiw-rail-step {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 6px;
+  border: none;
+  background: none;
+  color: #a9bca9;
+  padding: 0 2px 2px;
+  text-align: center;
+  line-height: 1.15;
+  font-size: clamp(9px, 1vw, 12px);
+  cursor: pointer;
+}
+
+.aura-hiw-rail-step i {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #cbd2bd;
+  border: 1px solid #acba8b52;
+  background: #14291d;
+  font-style: normal;
+  font-size: 11px;
+  transition: all 0.3s;
+}
+
+.aura-hiw-rail-step.seen i {
+  background: #654e2c;
+  color: #f7dc98;
+  border-color: #957941;
+}
+
+.aura-hiw-rail-step.active {
+  color: #f2d594;
+  font-weight: 650;
+}
+
+.aura-hiw-rail-step.active i {
+  background: #e1c07e;
+  color: #15271b;
+  border-color: #ffe1a8;
+  box-shadow: 0 0 0 4px #dab96920, 0 0 23px #dab96964;
+  transform: scale(1.08);
+}
+
+.aura-hiw-rail-step:hover i {
+  border-color: var(--hiw-gold);
+}
+
+.aura-hiw-footer {
+  border-top: 1px solid var(--hiw-line);
+  padding-top: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.aura-hiw-controls {
+  display: flex;
+  gap: 8px;
+}
+
+.aura-hiw-nav-btn {
+  background: transparent;
+  border: 1px solid #bac8a641;
+  color: var(--hiw-cream);
+  border-radius: 26px;
+  padding: 8px 13px;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.aura-hiw-nav-btn.next {
+  background: #dfc17e;
+  color: #132319;
+  border-color: #e6cd96;
+  font-weight: 650;
+}
+
+.aura-hiw-nav-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.aura-hiw-nav-btn:hover:not(:disabled) {
+  border-color: #fff1bd;
+}
+
+.aura-hiw-counter {
+  font-size: 12px;
+  color: #c7d1c0;
+  font-variant-numeric: tabular-nums;
+}
+
+.aura-hiw-disclaimer {
+  font-size: 10px;
+  color: #aab8a8;
+  text-align: right;
+}
+
+@media (max-width: 880px) {
+  .aura-hiw-stage {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+
+  .aura-hiw-panel {
+    border-left: 0;
+    border-top: 1px solid var(--hiw-line);
+    padding: 12px 16px;
+  }
+
+  .aura-hiw-panel-body {
+    gap: 6px;
+  }
+
+  .aura-hiw-panel-body h2 {
+    font-size: 22px;
+  }
+
+  .aura-hiw-panel-body p {
+    font-size: 12px;
+  }
+
+  .aura-hiw-scene-hint {
+    font-size: 9px;
+  }
+
+  .aura-hiw-record {
+    padding-top: 8px;
+  }
+
+  .aura-hiw-panel-note {
+    display: none;
+  }
+
+  .aura-hiw-chips span {
+    font-size: 10px;
+    padding: 4px 6px;
+  }
+}
+
+@media (max-width: 540px) {
+  .aura-hiw-shell {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .aura-hiw-heading h1 {
+    font-size: 23px;
+  }
+
+  .aura-hiw-heading p {
+    font-size: 10px;
+  }
+
+  .aura-hiw-overview-btn {
+    font-size: 10px;
+    padding: 7px 10px;
+  }
+
+  .aura-hiw-branch-node {
+    gap: 0;
+    padding: 3px;
+    border-radius: 50%;
+  }
+
+  .aura-hiw-branch-node .node-name {
+    display: none;
+  }
+
+  .aura-hiw-branch-node b {
+    width: 22px;
+    height: 22px;
+  }
+
+  .aura-hiw-stage {
+    border-radius: 14px;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 0.95fr);
+  }
+
+  .aura-hiw-panel-body h2 {
+    font-size: 19px;
+  }
+
+  .aura-hiw-panel-body p {
+    font-size: 11px;
+    line-height: 1.42;
+  }
+
+  .aura-hiw-timeline {
+    padding: 1px 0;
+  }
+
+  .aura-hiw-steps {
+    grid-template-columns: repeat(4, 1fr);
+    row-gap: 7px;
+  }
+
+  .aura-hiw-rail {
+    display: none;
+  }
+
+  .aura-hiw-rail-step {
+    gap: 3px;
+    font-size: 9px;
+  }
+
+  .aura-hiw-rail-step i {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+
+  .aura-hiw-footer {
+    padding-top: 5px;
+  }
+
+  .aura-hiw-disclaimer {
+    display: none;
+  }
+
+  .aura-hiw-nav-btn {
+    font-size: 10px;
+    padding: 6px 9px;
+  }
+
+  .aura-hiw-scene-hint {
+    top: 8px;
+    left: 50%;
+    bottom: auto;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    padding: 4px 9px;
+    font-size: 8.5px;
+  }
+
+  .aura-hiw-panel-kicker {
+    font-size: 9px;
+  }
+
+  .aura-hiw-chips span {
+    font-size: 9px;
+  }
+
+  .aura-hiw-record h3 {
+    margin-bottom: 5px;
+  }
+}
+
+@media (max-height: 700px) and (min-width: 881px) {
+  .aura-hiw-heading h1 {
+    font-size: 28px;
+  }
+
+  .aura-hiw-heading p {
+    font-size: 11px;
+  }
+
+  .aura-hiw-shell {
+    gap: 7px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+
+  .aura-hiw-panel {
+    padding: 12px 22px;
+  }
+
+  .aura-hiw-panel-body {
+    gap: 6px;
+  }
+
+  .aura-hiw-panel-body h2 {
+    font-size: 23px;
+  }
+
+  .aura-hiw-panel-body p {
+    font-size: 12px;
+  }
+
+  .aura-hiw-record {
+    padding-top: 7px;
+  }
+
+  .aura-hiw-chips span {
+    font-size: 10px;
+  }
+
+  .aura-hiw-panel-note {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-hiw-journey *,
+  .aura-hiw-journey *::before,
+  .aura-hiw-journey *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

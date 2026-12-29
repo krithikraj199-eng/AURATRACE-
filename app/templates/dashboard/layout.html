@@ -28,9 +28,28 @@
     </div>
 
     <div class="row g-4">
-      <!-- Sidebar Profile & Workflow Rail -->
+      <!-- Sidebar Profile & Workflow Rail (Collapsible on Mobile, Always Open on Desktop) -->
       <aside class="col-lg-3" aria-label="Workspace Profile and Navigation">
-        <div class="aura-dash-panel p-3 mb-4">
+        <div class="d-lg-none mb-3">
+          <button
+            class="btn btn-aura-outline-dark w-100 d-flex align-items-center justify-content-between"
+            type="button"
+            id="auraDashSidebarToggle"
+            data-bs-toggle="collapse"
+            data-bs-target="#auraDashSidebarCollapse"
+            aria-expanded="false"
+            aria-controls="auraDashSidebarCollapse"
+          >
+            <span class="d-inline-flex align-items-center gap-2 fw-semibold">
+              <i data-lucide="panel-left" width="16" height="16" aria-hidden="true"></i>
+              Workspace Profile &amp; Workflows
+            </span>
+            <span class="small text-muted" aria-hidden="true">Menu</span>
+          </button>
+        </div>
+
+        <div id="auraDashSidebarCollapse" class="collapse d-lg-block">
+          <div class="aura-dash-panel p-3 mb-4">
           <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
             <i data-lucide="id-card" width="16" height="16" class="text-success" aria-hidden="true"></i>
             Stakeholder Profile
@@ -81,13 +100,14 @@
           </div>
         </div>
 
-        <div class="aura-dash-panel p-3">
-          <h2 class="h6 fw-bold mb-2">Workspace Workflows</h2>
-          <p class="small text-muted mb-3">
-            Direct operational actions and monitoring views for your role:
-          </p>
-          <div class="d-grid gap-2 small">
-            {% block dashboard_upcoming %}{% endblock %}
+          <div class="aura-dash-panel p-3">
+            <h2 class="h6 fw-bold mb-2">Workspace Workflows</h2>
+            <p class="small text-muted mb-3">
+              Direct operational actions and monitoring views for your role:
+            </p>
+            <div class="d-grid gap-2 small">
+              {% block dashboard_upcoming %}{% endblock %}
+            </div>
           </div>
         </div>
       </aside>

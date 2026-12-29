@@ -2,23 +2,95 @@
 {% from "components/macros.html" import status_badge %}
 
 {% block title %}AURA TRACE — Nature. Verified.{% endblock %}
+{% block body_class %}aura-home-page{% endblock %}
 
 {% block content %}
+<div
+  class="aura-home-deck"
+  data-home-deck
+  role="region"
+  aria-roledescription="carousel"
+  aria-label="AURA TRACE Homepage 3D Story Deck"
+>
+  <div class="container-xxl">
+    <div class="aura-deck-controls" data-deck-controls>
+      <div class="aura-deck-meta">
+        <span class="aura-deck-counter" data-deck-counter>01 / 06</span>
+        <span class="aura-deck-title" data-deck-title aria-live="polite">Nature. Verified.</span>
+      </div>
+
+      <div class="aura-deck-progress-group">
+        <div class="aura-deck-dots" role="tablist" aria-label="Homepage sections">
+          {% set slide_labels = [
+            'Nature. Verified.',
+            'The Journey of a Herb',
+            'Technology Meets Tradition',
+            'Botanical Collection',
+            'Verify Before You Trust',
+            'Why AURA TRACE?'
+          ] %}
+          {% for label in slide_labels %}
+          <button
+            type="button"
+            class="aura-deck-dot{% if loop.index0 == 0 %} is-active{% endif %}"
+            data-deck-dot="{{ loop.index0 }}"
+            role="tab"
+            aria-selected="{{ 'true' if loop.index0 == 0 else 'false' }}"
+            aria-label="Slide {{ loop.index }} of {{ slide_labels|length }}: {{ label }}"
+            title="{{ loop.index }}. {{ label }}"
+          >
+            <span class="aura-deck-dot-pill"></span>
+          </button>
+          {% endfor %}
+        </div>
+        <div class="aura-deck-progress-track" aria-hidden="true">
+          <div class="aura-deck-progress-fill" data-deck-progress></div>
+        </div>
+      </div>
+
+      <div class="aura-deck-arrows">
+        <button
+          type="button"
+          class="aura-deck-arrow-btn"
+          data-deck-prev
+          aria-label="Previous slide"
+          disabled
+        >
+          <i data-lucide="arrow-left" width="18" height="18" aria-hidden="true"></i>
+        </button>
+        <button
+          type="button"
+          class="aura-deck-arrow-btn"
+          data-deck-next
+          aria-label="Next slide"
+        >
+          <i data-lucide="arrow-right" width="18" height="18" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="aura-home-deck-stage">
+    <div class="container-xxl">
+      <div class="aura-home-deck-viewport" data-deck-viewport>
+        <!-- Slide 1: Hero — Nature. Verified. -->
+        <div class="aura-home-slide is-active" data-home-slide="0" data-slide-title="Nature. Verified." aria-hidden="false">
 <!-- Cinematic Rounded Hero Showcase -->
 <section class="aura-hero-shell">
   <div class="container-xxl">
     <div class="aura-hero-frame">
-      <!-- Layered Botanical Capsule & Herbal Hills Backdrop -->
+      <!-- Clean Botanical Hills & Sunbeams Landscape Backdrop -->
       <div class="aura-hero-backdrop" data-parallax>
         <img
-          src="{{ url_for('static', filename='images/hero-capsule.jpg') }}"
-          alt="Dark green herbal capsule opening diagonally in sunlight, releasing Ashwagandha roots, Tulsi leaves, Turmeric, Amla, and Neem above green herbal hills"
-          width="1376"
-          height="768"
+          src="{{ url_for('static', filename='images/hero/hero-landscape.webp') }}"
+          alt="Deep sunlit forest-emerald landscape with warm morning rays and lush botanical herbs along the hills"
+          width="1344"
+          height="756"
           fetchpriority="high"
           decoding="async"
         >
       </div>
+      <div class="aura-hero-sunbeam" aria-hidden="true"></div>
       <div class="aura-hero-scrim" aria-hidden="true"></div>
 
       <!-- Subtle Digital Network Mesh Overlay -->
@@ -66,18 +138,300 @@
         </div>
 
         <div class="aura-hero-capsule-spacer">
-          <div class="aura-hero-mobile-visual mb-2">
-            <img
-              src="{{ url_for('static', filename='images/hero-capsule.jpg') }}"
-              alt="Matte dark green herbal capsule opening to release Ashwagandha, Tulsi, Turmeric, Amla, and Neem"
-              width="1376"
-              height="768"
-              decoding="async"
-            >
+          <div
+            class="aura-hero-composition"
+            data-hero-composition
+            aria-label="Interactive botanical capsule showcase releasing Ashwagandha, Tulsi, Neem, Turmeric, and Amla"
+          >
+            <!-- Soft Environmental Golden Glow at Capsule Opening -->
+            <div class="aura-hero-layer aura-capsule-aura" data-depth="0.25" aria-hidden="true"></div>
+
+            <!-- Golden Herbal Powder Mist & Botanical Dust Particles -->
+            <div class="aura-hero-layer aura-layer-dust" data-depth="0.42" aria-hidden="true">
+              <div class="aura-herb-float aura-anim-dust">
+                <img
+                  src="{{ url_for('static', filename='images/hero/herbal-dust.webp') }}"
+                  alt=""
+                  width="580"
+                  height="462"
+                  decoding="async"
+                >
+              </div>
+            </div>
+
+            <div class="aura-hero-layer aura-dust-motes" data-depth="0.88" aria-hidden="true">
+              <span class="aura-mote aura-mote-1"></span>
+              <span class="aura-mote aura-mote-2"></span>
+              <span class="aura-mote aura-mote-3"></span>
+              <span class="aura-mote aura-mote-4"></span>
+              <span class="aura-mote aura-mote-5"></span>
+              <span class="aura-mote aura-mote-6"></span>
+              <span class="aura-mote aura-mote-7"></span>
+              <span class="aura-mote aura-mote-8"></span>
+              <span class="aura-mote aura-mote-9"></span>
+              <span class="aura-mote aura-mote-10"></span>
+              <span class="aura-mote aura-mote-11"></span>
+              <span class="aura-mote aura-mote-12"></span>
+            </div>
+
+            <!-- Deep Background Botanical Layer: Neem Leaves & Upper Amla -->
+            <div class="aura-hero-layer aura-layer-neem" data-depth="0.48">
+              <div class="aura-herb-float aura-anim-neem">
+                <button
+                  type="button"
+                  class="aura-herb-btn"
+                  data-herb-item
+                  data-herb-name="Neem"
+                  data-botanical-name="Azadirachta indica"
+                  data-herb-part="Serrated Leaves • Purifying Botanical"
+                  aria-label="Inspect Neem (Azadirachta indica)"
+                >
+                  <img
+                    src="{{ url_for('static', filename='images/hero/neem-leaves.webp') }}"
+                    alt="Fresh serrated Neem leaves"
+                    width="360"
+                    height="314"
+                    decoding="async"
+                  >
+                </button>
+              </div>
+            </div>
+
+            <div class="aura-hero-layer aura-layer-amla-top" data-depth="0.58">
+              <div class="aura-herb-float aura-anim-amla-a">
+                <button
+                  type="button"
+                  class="aura-herb-btn"
+                  data-herb-item
+                  data-herb-name="Amla"
+                  data-botanical-name="Phyllanthus emblica"
+                  data-herb-part="Whole Fruit • Antioxidant Gooseberry"
+                  aria-label="Inspect Amla (Phyllanthus emblica)"
+                >
+                  <img
+                    src="{{ url_for('static', filename='images/hero/amla-fruit-a.webp') }}"
+                    alt="Glossy green Amla fruit"
+                    width="203"
+                    height="201"
+                    decoding="async"
+                  >
+                </button>
+              </div>
+            </div>
+
+            <!-- Midground Opening Matte Forest-Green Capsule Halves -->
+            <div class="aura-hero-layer aura-layer-capsule-left" data-depth="0.72" aria-hidden="true">
+              <div class="aura-herb-float aura-anim-cap-left">
+                <img
+                  src="{{ url_for('static', filename='images/hero/capsule-left.webp') }}"
+                  alt=""
+                  width="429"
+                  height="419"
+                  decoding="async"
+                >
+              </div>
+            </div>
+
+            <div class="aura-hero-layer aura-layer-capsule-right" data-depth="0.76" aria-hidden="true">
+              <div class="aura-herb-float aura-anim-cap-right">
+                <img
+                  src="{{ url_for('static', filename='images/hero/capsule-right.webp') }}"
+                  alt=""
+                  width="429"
+                  height="420"
+                  decoding="async"
+                >
+              </div>
+            </div>
+
+            <!-- Foreground Botanical Layer: Ashwagandha, Tulsi, Turmeric & Lower Amla -->
+            <div class="aura-hero-layer aura-layer-ashwagandha" data-depth="1.05">
+              <div class="aura-herb-float aura-anim-ashwa">
+                <button
+                  type="button"
+                  class="aura-herb-btn"
+                  data-herb-item
+                  data-herb-name="Ashwagandha"
+                  data-botanical-name="Withania somnifera"
+                  data-herb-part="Dried Roots • Adaptogenic Core"
+                  aria-label="Inspect Ashwagandha (Withania somnifera)"
+                >
+                  <img
+                    src="{{ url_for('static', filename='images/hero/ashwagandha-roots.webp') }}"
+                    alt="Dried Ashwagandha roots"
+                    width="360"
+                    height="304"
+                    decoding="async"
+                  >
+                </button>
+              </div>
+            </div>
+
+            <div class="aura-hero-layer aura-layer-tulsi" data-depth="1.15">
+              <div class="aura-herb-float aura-anim-tulsi">
+                <button
+                  type="button"
+                  class="aura-herb-btn"
+                  data-herb-name="Tulsi"
+                  data-herb-item
+                  data-botanical-name="Ocimum tenuiflorum"
+                  data-herb-part="Fresh Leaves • Sacred Immunity Herb"
+                  aria-label="Inspect Tulsi (Ocimum tenuiflorum)"
+                >
+                  <img
+                    src="{{ url_for('static', filename='images/hero/tulsi-leaves.webp') }}"
+                    alt="Fresh green Tulsi leaves"
+                    width="360"
+                    height="315"
+                    decoding="async"
+                  >
+                </button>
+              </div>
+            </div>
+
+            <div class="aura-hero-layer aura-layer-turmeric" data-depth="1.20">
+              <div class="aura-herb-float aura-anim-turmeric">
+                <button
+                  type="button"
+                  class="aura-herb-btn"
+                  data-herb-item
+                  data-herb-name="Turmeric"
+                  data-botanical-name="Curcuma longa"
+                  data-herb-part="Rhizome Slices • Golden Curcuminoids"
+                  aria-label="Inspect Turmeric (Curcuma longa)"
+                >
+                  <img
+                    src="{{ url_for('static', filename='images/hero/turmeric-slices.webp') }}"
+                    alt="Vibrant golden Turmeric rhizome slices"
+                    width="340"
+                    height="261"
+                    decoding="async"
+                  >
+                </button>
+              </div>
+            </div>
+
+            <div class="aura-hero-layer aura-layer-amla-bottom" data-depth="1.25">
+              <div class="aura-herb-float aura-anim-amla-b">
+                <button
+                  type="button"
+                  class="aura-herb-btn"
+                  id="auraHerbAmlaBottom"
+                  data-herb-item
+                  data-herb-name="Amla"
+                  data-botanical-name="Phyllanthus emblica"
+                  data-herb-part="Fresh Berry • Vitamin-C Botanical"
+                  aria-label="Inspect Amla (Phyllanthus emblica)"
+                >
+                  <img
+                    src="{{ url_for('static', filename='images/hero/amla-fruit-b.webp') }}"
+                    alt="Fresh Amla gooseberry"
+                    width="198"
+                    height="198"
+                    decoding="async"
+                  >
+                </button>
+              </div>
+            </div>
+
+            <!-- Interactive Botanical Constellation Traceability Lines -->
+            <svg class="aura-constellation-lines" viewBox="0 0 106 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+              <g class="aura-constellation-trace" data-trace-herb="Ashwagandha">
+                <path vector-effect="non-scaling-stroke" d="M 18 35 L 36 34" />
+                <circle cx="18" cy="35" r="0.85" />
+                <circle cx="36" cy="34" r="0.95" />
+              </g>
+              <g class="aura-constellation-trace" data-trace-herb="Tulsi">
+                <path vector-effect="non-scaling-stroke" d="M 15 58 L 29 53" />
+                <circle cx="15" cy="58" r="0.85" />
+                <circle cx="29" cy="53" r="0.95" />
+              </g>
+              <g class="aura-constellation-trace" data-trace-herb="Amla">
+                <path vector-effect="non-scaling-stroke" d="M 21 77 L 35 72" />
+                <circle cx="21" cy="77" r="0.85" />
+                <circle cx="35" cy="72" r="0.95" />
+              </g>
+              <g class="aura-constellation-trace" data-trace-herb="Turmeric">
+                <path vector-effect="non-scaling-stroke" d="M 88 36 L 70 35 L 59 47" />
+                <circle cx="88" cy="36" r="0.85" />
+                <circle cx="59" cy="47" r="0.95" />
+              </g>
+              <g class="aura-constellation-trace" data-trace-herb="Neem">
+                <path vector-effect="non-scaling-stroke" d="M 89 68 L 74 67" />
+                <circle cx="89" cy="68" r="0.85" />
+                <circle cx="74" cy="67" r="0.95" />
+              </g>
+            </svg>
+
+            <!-- Interactive Botanical Constellation Labels -->
+            <div class="aura-constellation-nodes" aria-label="Interactive botanical constellation">
+              <button
+                type="button"
+                class="aura-constellation-node aura-cnode-ashwagandha"
+                data-constellation-node
+                data-herb-target="Ashwagandha"
+                aria-label="Inspect Ashwagandha (Withania somnifera)"
+              >
+                <span class="aura-cnode-dot" aria-hidden="true"></span>
+                <span>Ashwagandha</span>
+              </button>
+              <button
+                type="button"
+                class="aura-constellation-node aura-cnode-tulsi"
+                data-constellation-node
+                data-herb-target="Tulsi"
+                aria-label="Inspect Tulsi (Ocimum tenuiflorum)"
+              >
+                <span class="aura-cnode-dot" aria-hidden="true"></span>
+                <span>Tulsi</span>
+              </button>
+              <button
+                type="button"
+                class="aura-constellation-node aura-cnode-amla"
+                data-constellation-node
+                data-herb-target="Amla"
+                data-herb-target-id="auraHerbAmlaBottom"
+                aria-label="Inspect Amla (Phyllanthus emblica)"
+              >
+                <span class="aura-cnode-dot" aria-hidden="true"></span>
+                <span>Amla</span>
+              </button>
+              <button
+                type="button"
+                class="aura-constellation-node aura-cnode-turmeric"
+                data-constellation-node
+                data-herb-target="Turmeric"
+                aria-label="Inspect Turmeric (Curcuma longa)"
+              >
+                <span class="aura-cnode-dot" aria-hidden="true"></span>
+                <span>Turmeric</span>
+              </button>
+              <button
+                type="button"
+                class="aura-constellation-node aura-cnode-neem"
+                data-constellation-node
+                data-herb-target="Neem"
+                aria-label="Inspect Neem (Azadirachta indica)"
+              >
+                <span class="aura-cnode-dot" aria-hidden="true"></span>
+                <span>Neem</span>
+              </button>
+            </div>
+
+            <!-- Interactive Herb Identification Pill (hover on desktop, tap on mobile) -->
+            <div class="aura-herb-tooltip" id="auraHeroHerbTooltip" role="status" aria-live="polite" hidden>
+              <span class="aura-herb-tooltip-dot" aria-hidden="true"></span>
+              <span class="aura-herb-tooltip-text">
+                <strong data-tooltip-common></strong>
+                <em data-tooltip-botanical></em>
+                <span class="aura-herb-tooltip-part" data-tooltip-part></span>
+              </span>
+            </div>
           </div>
-          <span class="aura-geo-pin aura-float-slow mt-lg-auto align-self-start align-self-lg-center">
+
+          <span class="aura-geo-pin aura-float-slow mt-2 mt-lg-auto align-self-center">
             <i data-lucide="leaf" width="13" height="13" class="text-warning" aria-hidden="true"></i>
-            Ashwagandha &bull; Tulsi &bull; Neem &bull; Turmeric &bull; Amla
+            Hover or tap herbs: Ashwagandha &bull; Tulsi &bull; Neem &bull; Turmeric &bull; Amla
           </span>
         </div>
 
@@ -134,7 +488,10 @@
     </div>
   </div>
 </section>
+        </div>
 
+        <!-- Slide 2: The Journey of a Herb -->
+        <div class="aura-home-slide" data-home-slide="1" data-slide-title="The Journey of a Herb" aria-hidden="true">
 <!-- Section 1: The Journey of a Herb -->
 <section class="aura-section aura-reveal">
   <div class="container-xxl">
@@ -173,23 +530,197 @@
     </div>
   </div>
 </section>
+        </div>
 
+        <!-- Slide 3: Technology Meets Tradition -->
+        <div class="aura-home-slide aura-home-slide--sage" data-home-slide="2" data-slide-title="Technology Meets Tradition" aria-hidden="true">
 <!-- Section 2: Technology Meets Tradition -->
 <section class="aura-section aura-section-sage aura-reveal">
   <div class="container-xxl">
     <div class="row align-items-center g-4 g-lg-5">
       <div class="col-lg-6">
         <div class="aura-card overflow-hidden">
-          <img
-            src="{{ url_for('static', filename='images/about-herbs.jpg') }}"
-            alt="Ayurvedic medicinal roots, Tulsi leaves, and glass laboratory vials representing technology meeting tradition"
-            class="w-100 d-block"
-            width="960"
-            height="644"
-            loading="lazy"
-            decoding="async"
-            style="aspect-ratio: 4 / 3; object-fit: cover;"
+          <div
+            class="aura-carousel-stage"
+            data-botanical-carousel
+            role="region"
+            aria-label="Interactive 3D Ayurvedic botanical specimen showcase"
           >
+            <!-- Clean Creamy Limestone Studio Surface (zero static duplicate objects) -->
+            <div class="aura-carousel-bg" data-carousel-bg aria-hidden="true">
+              <img
+                src="{{ url_for('static', filename='images/carousel/carousel-backdrop.webp') }}"
+                alt=""
+                width="960"
+                height="644"
+                loading="lazy"
+                decoding="async"
+              >
+            </div>
+            <div class="aura-carousel-vignette" aria-hidden="true"></div>
+            <div class="aura-carousel-light" aria-hidden="true"></div>
+
+            <!-- 3D Curved Perspective Viewport -->
+            <div class="aura-carousel-3d" data-carousel-3d>
+              <!-- Far Depth Plane (Slower ambient parallax silhouettes) -->
+              <div class="aura-c-item aura-c-far" data-c-layer="far" data-c-index="0" data-c-phase="0.10" data-c-bob="0.8" aria-hidden="true">
+                <img src="{{ url_for('static', filename='images/hero/neem-leaves.webp') }}" alt="" width="360" height="314" loading="lazy" decoding="async">
+              </div>
+              <div class="aura-c-item aura-c-far" data-c-layer="far" data-c-index="1" data-c-phase="0.46" data-c-bob="1.9" aria-hidden="true">
+                <img src="{{ url_for('static', filename='images/hero/amla-fruit-a.webp') }}" alt="" width="203" height="201" loading="lazy" decoding="async">
+              </div>
+              <div class="aura-c-item aura-c-far" data-c-layer="far" data-c-index="2" data-c-phase="0.82" data-c-bob="3.1" aria-hidden="true">
+                <img src="{{ url_for('static', filename='images/hero/tulsi-leaves.webp') }}" alt="" width="360" height="315" loading="lazy" decoding="async">
+              </div>
+              <div class="aura-c-item aura-c-far" data-c-layer="far" data-c-index="3" data-c-phase="1.16" data-c-bob="4.4" aria-hidden="true">
+                <img src="{{ url_for('static', filename='images/hero/ashwagandha-roots.webp') }}" alt="" width="360" height="304" loading="lazy" decoding="async">
+              </div>
+
+              <!-- Primary 3D Curved Carousel Track (Left -> Right seamless modular orbit) -->
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-bottle"
+                data-c-layer="main"
+                data-c-phase="0.00"
+                data-c-bob="0.4"
+                data-c-tilt="-3"
+                data-c-depth-bias="18"
+                data-herb-name="Ashwagandha Specimen Vial"
+                data-botanical-name="Withania somnifera"
+                data-herb-note="Cork-sealed glass vial • Sun-dried whole roots"
+                aria-label="Inspect Ashwagandha Specimen Vial (Withania somnifera)"
+              >
+                <img src="{{ url_for('static', filename='images/carousel/bottle-ashwagandha.webp') }}" alt="Cork-lidded glass apothecary bottle filled with Ashwagandha roots" width="120" height="320" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-leaf"
+                data-c-layer="main"
+                data-c-phase="0.18"
+                data-c-bob="1.3"
+                data-c-tilt="5"
+                data-c-depth-bias="-10"
+                data-herb-name="Tulsi"
+                data-botanical-name="Ocimum tenuiflorum"
+                data-herb-note="Fresh Sacred Leaf • Harvest batch aromatic grade"
+                aria-label="Inspect Tulsi leaves (Ocimum tenuiflorum)"
+              >
+                <img src="{{ url_for('static', filename='images/hero/tulsi-leaves.webp') }}" alt="Fresh green Tulsi leaves" width="360" height="315" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-root"
+                data-c-layer="main"
+                data-c-phase="0.36"
+                data-c-bob="2.4"
+                data-c-tilt="-4"
+                data-c-depth-bias="24"
+                data-herb-name="Turmeric Root"
+                data-botanical-name="Curcuma longa"
+                data-herb-note="Fresh Rhizome • Deep golden curcumin flesh"
+                aria-label="Inspect Turmeric Root (Curcuma longa)"
+              >
+                <img src="{{ url_for('static', filename='images/carousel/turmeric-root.webp') }}" alt="Fresh knobby Turmeric root rhizome with golden cut edge" width="320" height="161" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-bottle"
+                data-c-layer="main"
+                data-c-phase="0.54"
+                data-c-bob="3.2"
+                data-c-tilt="3"
+                data-c-depth-bias="14"
+                data-herb-name="Botanical Extract Vial"
+                data-botanical-name="Herbal Leaf Archive"
+                data-herb-note="Cork-sealed glass vial • Crushed botanical fraction"
+                aria-label="Inspect Botanical Extract Vial"
+              >
+                <img src="{{ url_for('static', filename='images/carousel/bottle-herbs.webp') }}" alt="Cork-lidded glass apothecary bottle filled with crushed botanical herbs" width="120" height="320" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-berry"
+                data-c-layer="main"
+                data-c-phase="0.72"
+                data-c-bob="4.0"
+                data-c-tilt="-6"
+                data-c-depth-bias="8"
+                data-herb-name="Amla"
+                data-botanical-name="Phyllanthus emblica"
+                data-herb-note="Whole Gooseberry • Cold-chain quality inspected"
+                aria-label="Inspect Amla fruit (Phyllanthus emblica)"
+              >
+                <img src="{{ url_for('static', filename='images/hero/amla-fruit-a.webp') }}" alt="Glossy green Amla fruit" width="203" height="201" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-root"
+                data-c-layer="main"
+                data-c-phase="0.90"
+                data-c-bob="5.1"
+                data-c-tilt="4"
+                data-c-depth-bias="20"
+                data-herb-name="Ashwagandha Roots"
+                data-botanical-name="Withania somnifera"
+                data-herb-note="Dried Taproots • Raw harvest lot sample"
+                aria-label="Inspect Ashwagandha roots (Withania somnifera)"
+              >
+                <img src="{{ url_for('static', filename='images/hero/ashwagandha-roots.webp') }}" alt="Cluster of dried Ashwagandha roots" width="360" height="304" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-bottle"
+                data-c-layer="main"
+                data-c-phase="1.08"
+                data-c-bob="1.7"
+                data-c-tilt="-2"
+                data-c-depth-bias="16"
+                data-herb-name="Curcumin Specimen Vial"
+                data-botanical-name="Curcuma longa"
+                data-herb-note="Cork-sealed glass vial • Granulated turmeric extract"
+                aria-label="Inspect Curcumin Specimen Vial (Curcuma longa)"
+              >
+                <img src="{{ url_for('static', filename='images/carousel/bottle-turmeric.webp') }}" alt="Cork-lidded glass apothecary bottle filled with turmeric root granules" width="120" height="320" decoding="async">
+              </button>
+
+              <button
+                type="button"
+                class="aura-c-item aura-c-main aura-c-leaf"
+                data-c-layer="main"
+                data-c-phase="1.26"
+                data-c-bob="2.9"
+                data-c-tilt="-5"
+                data-c-depth-bias="-6"
+                data-herb-name="Neem"
+                data-botanical-name="Azadirachta indica"
+                data-herb-note="Serrated Compound Leaf • Botanical purity check"
+                aria-label="Inspect Neem leaves (Azadirachta indica)"
+              >
+                <img src="{{ url_for('static', filename='images/hero/neem-leaves.webp') }}" alt="Fresh serrated Neem leaf sprig" width="360" height="314" decoding="async">
+              </button>
+            </div>
+
+            <!-- Top-left Subtle Depth Tag + Interactive Specimen Caption -->
+            <span class="aura-carousel-badge">
+              <span class="aura-geo-pin-dot" aria-hidden="true"></span>
+              3D Botanical Archive &bull; Hover or Tap Specimens
+            </span>
+
+            <div class="aura-carousel-tooltip" id="auraCarouselTooltip" role="status" aria-live="polite" hidden>
+              <span class="aura-herb-tooltip-dot" aria-hidden="true"></span>
+              <span class="aura-herb-tooltip-text">
+                <strong data-c-tip-common></strong>
+                <em data-c-tip-botanical></em>
+                <span class="aura-herb-tooltip-part" data-c-tip-note></span>
+              </span>
+            </div>
+          </div>
           <div class="p-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div>
               <strong class="d-block text-dark">Dual-Layer Architecture</strong>
@@ -223,7 +754,7 @@
               <span class="aura-icon-badge flex-shrink-0" aria-hidden="true"><i data-lucide="map-pin" width="18" height="18"></i></span>
               <div>
                 <h3 class="h6 fw-bold mb-1">GPS Geo-Tagging &amp; MySQL 8.4</h3>
-                <p class="small text-muted mb-0">A normalized 12-table InnoDB schema stores GPS vs. manual coordinates, stock balances, processing yields, and lab reports cleanly off-chain.</p>
+                <p class="small text-muted mb-0">A normalized 16-table InnoDB schema stores GPS vs. manual coordinates, stock balances, processing yields, and lab reports cleanly off-chain.</p>
               </div>
             </div>
           </div>
@@ -242,7 +773,10 @@
     </div>
   </div>
 </section>
+        </div>
 
+        <!-- Slide 4: Botanical Collection -->
+        <div class="aura-home-slide" data-home-slide="3" data-slide-title="Botanical Collection" aria-hidden="true">
 <!-- Section 3: Botanical Collection (Illustrative Catalog) -->
 <section class="aura-section aura-reveal">
   <div class="container-xxl">
@@ -257,38 +791,43 @@
       {{ status_badge('Illustrative Catalog Only — Not Live Batch Records', 'warning') }}
     </div>
 
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-5 g-4">
-      {% set herbs = [
-        ('Ashwagandha', 'Withania somnifera', 'Dried Root', 'images/herb-ashwagandha.jpg', 'Adaptogenic root catalog entry tracked from harvest to powdering.'),
-        ('Tulsi', 'Ocimum tenuiflorum', 'Leaf & Flowering Top', 'images/herb-tulsi.jpg', 'Sacred aromatic leaf tracked with moisture-controlled drying records.'),
-        ('Neem', 'Azadirachta indica', 'Leaf & Bark', 'images/herb-neem.jpg', 'Classical botanical leaf logged with collection region and custody history.'),
-        ('Turmeric', 'Curcuma longa', 'Rhizome', 'images/herb-turmeric.jpg', 'Golden rhizome tracked across curing, grading, and lab contaminant gates.'),
-        ('Amla', 'Phyllanthus emblica', 'Fruit', 'images/herb-amla.jpg', 'Fresh orchard or wild-collected fruit linked into multi-herb formulations.')
-      ] %}
-      {% for name, botanical, part, img_path, desc in herbs %}
-      <div class="col">
-        <article class="aura-card aura-card-interactive aura-herb-card overflow-hidden h-100 d-flex flex-column">
-          <img
-            src="{{ url_for('static', filename=img_path) }}"
-            alt="{{ name }} ({{ botanical }}) botanical catalog specimen"
-            width="640"
-            height="640"
-            loading="lazy"
-            decoding="async"
-          >
-          <div class="p-3 d-flex flex-column flex-grow-1">
-            <span class="small fw-semibold text-success mb-1">{{ part }}</span>
-            <h3 class="h5 fw-bold mb-0">{{ name }}</h3>
-            <p class="small fst-italic text-muted mb-2">{{ botanical }}</p>
-            <p class="small text-muted mb-0 mt-auto">{{ desc }}</p>
-          </div>
-        </article>
+    <div class="aura-collection-viewport">
+      <div class="aura-collection-ring">
+        {% set herbs = [
+          ('Ashwagandha', 'Withania somnifera', 'Dried Root', 'images/herb-ashwagandha.jpg', 'Adaptogenic root catalog entry tracked from harvest to powdering.'),
+          ('Tulsi', 'Ocimum tenuiflorum', 'Leaf & Flowering Top', 'images/herb-tulsi.jpg', 'Sacred aromatic leaf tracked with moisture-controlled drying records.'),
+          ('Neem', 'Azadirachta indica', 'Leaf & Bark', 'images/herb-neem.jpg', 'Classical botanical leaf logged with collection region and custody history.'),
+          ('Turmeric', 'Curcuma longa', 'Rhizome', 'images/herb-turmeric.jpg', 'Golden rhizome tracked across curing, grading, and lab contaminant gates.'),
+          ('Amla', 'Phyllanthus emblica', 'Fruit', 'images/herb-amla.jpg', 'Fresh orchard or wild-collected fruit linked into multi-herb formulations.')
+        ] %}
+        {% for name, botanical, part, img_path, desc in herbs %}
+        <div class="aura-collection-slot">
+          <article class="aura-card aura-card-interactive aura-herb-card overflow-hidden h-100 d-flex flex-column">
+            <img
+              src="{{ url_for('static', filename=img_path) }}"
+              alt="{{ name }} ({{ botanical }}) botanical catalog specimen"
+              width="640"
+              height="640"
+              loading="lazy"
+              decoding="async"
+            >
+            <div class="p-3 d-flex flex-column flex-grow-1">
+              <span class="small fw-semibold text-success mb-1">{{ part }}</span>
+              <h3 class="h5 fw-bold mb-0">{{ name }}</h3>
+              <p class="small fst-italic text-muted mb-2">{{ botanical }}</p>
+              <p class="small text-muted mb-0 mt-auto">{{ desc }}</p>
+            </div>
+          </article>
+        </div>
+        {% endfor %}
       </div>
-      {% endfor %}
     </div>
   </div>
 </section>
+        </div>
 
+        <!-- Slide 5: Verify Before You Trust -->
+        <div class="aura-home-slide" data-home-slide="4" data-slide-title="Verify Before You Trust" aria-hidden="true">
 <!-- Section 4: Verify Before You Trust -->
 <section class="aura-section pt-0 aura-reveal">
   <div class="container-xxl">
@@ -309,7 +848,7 @@
                 name="token"
                 class="form-control border-0 rounded-pill ps-4 shadow-none"
                 id="homeBatchLookup"
-                placeholder="Enter QR Token (e.g. ATQR-A1B2C3...)"
+                placeholder="Enter QR Token"
                 required
               >
               <button class="btn-aura-pill px-4" type="submit">
@@ -369,7 +908,10 @@
     </div>
   </div>
 </section>
+        </div>
 
+        <!-- Slide 6: Why AURA TRACE? -->
+        <div class="aura-home-slide" data-home-slide="5" data-slide-title="Why AURA TRACE?" aria-hidden="true">
 <!-- Section 5: Why AURA TRACE? -->
 <section class="aura-section pt-2 aura-reveal">
   <div class="container-xxl">
@@ -404,4 +946,9 @@
     </div>
   </div>
 </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 {% endblock %}

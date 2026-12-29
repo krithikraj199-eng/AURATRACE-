@@ -36,7 +36,7 @@
     {{ kpi_card('package-check', 'Products Manufactured', data.kpis.total_products, 'Allocated: ' ~ data.kpis.allocated_summary) }}
   </div>
   <div class="col-sm-6 col-xl-3">
-    {{ kpi_card('shield-check', 'Pending Product Anchors', data.kpis.pending_product_btx, 'Awaiting Days 15–16 wallet signing') }}
+    {{ kpi_card('shield-check', 'Pending Product Anchors', data.kpis.pending_product_btx, 'Awaiting manufacturer wallet signature') }}
   </div>
 </div>
 
@@ -114,7 +114,10 @@
             <td>{{ p.output_quantity if p.output_quantity is not none else p.batch_size }} {{ p.output_unit or p.batch_unit }}</td>
             <td>
               {% if p.qr_token %}
-                <code>{{ p.qr_token }}</code>
+                <span class="aura-status aura-status-success mb-1">Active</span>
+                <code class="d-block">{{ p.qr_token }}</code>
+              {% elif (p.qr_total_count or 0) > 0 %}
+                <span class="aura-status aura-status-danger">Revoked</span>
               {% else %}
                 <span class="small text-muted">Not Generated</span>
               {% endif %}

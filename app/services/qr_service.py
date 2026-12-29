@@ -22,12 +22,13 @@ import qrcode.util
 from app.db import DatabaseError, db_transaction, fetch_all, fetch_one
 from app.services.integrity_service import INTEGRITY_STATUS_META, verify_product_integrity
 from app.services.manufacturing_service import get_product_detail_for_viewer
-from app.services.upload_security import UPLOADS_ROOT, get_uploads_root
+from app.services.upload_security import UPLOADS_ROOT, get_uploads_root, resolve_safe_photo_path
 
 QR_SUBDIR = "qrcodes"
 QR_ROOT = (UPLOADS_ROOT / QR_SUBDIR).resolve()
 QR_TOKEN_RE = re.compile(r"^ATQR-[A-F0-9]{24}$")
 SAFE_QR_PATH_RE = re.compile(r"^qrcodes/[a-f0-9]{32}\.(?:png|svg)$")
+PUBLIC_DEMO_PRODUCT_CODE = "AT-PD-20261220-4C7170"
 _ALPHANUM = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:"
 
 
@@ -958,3 +959,113 @@ def resolve_public_qr_token(
     if include_integrity_report:
         out["_integrity_report"] = integrity
     return out
+
+
+def _resolve_verified_demo_product() -> dict[str, Any] | None:
+    """Return strictly allowlisted public-safe metadata for the retained demonstration product."""
+    prod = fetch_one(
+        """
+        SELECT product_id, product_code, product_name, formulation_type,
+               output_quantity, output_unit, batch_size, batch_unit,
+               product_status, photo_path, photo_sha256
+        FROM products
+        WHERE product_code = %s
+        LIMIT 1
+        """,
+        (PUBLIC_DEMO_PRODUCT_CODE,),
+    )
+    if not prod:
+        return None
+    if (prod.get("product_status") or "").lower() in ("rejected", "recalled"):
+        return None
+    return prod
+
+
+def _resolve_verified_demo_qr_path(active_qr: dict[str, Any] | None) -> Path | None:
+    """Validate active demo QR PNG file existence and SHA-256 without regenerating files."""
+    if not active_qr or int(active_qr.get("is_active") or 0) != 1:
+        return None
+    path_obj = resolve_safe_qr_path(active_qr.get("qr_image_path"))
+    if path_obj is None or not path_obj.is_file():
+        return None
+    expected_sha = (active_qr.get("image_sha256") or "").strip().lower()
+    if expected_sha and hashlib.sha256(path_obj.read_bytes()).hexdigest() != expected_sha:
+        return None
+    return path_obj
+
+
+def _resolve_verified_demo_photo_path(prod: dict[str, Any] | None) -> tuple[Path, str] | None:
+    """Validate optional demo product photograph path and SHA-256 without exposing private paths."""
+    if not prod:
+        return None
+    photo_rel = prod.get("photo_path")
+    path_obj = resolve_safe_photo_path(photo_rel)
+    if path_obj is None or not path_obj.is_file():
+        return None
+    data = path_obj.read_bytes()
+    expected_sha = (prod.get("photo_sha256") or "").strip().lower()
+    if expected_sha and hashlib.sha256(data).hexdigest() != expected_sha:
+        return None
+    ext = path_obj.suffix.lower()
+    mimetype = "image/png" if ext == ".png" else "image/jpeg"
+    return path_obj, mimetype
+
+
+def get_public_demo_qr_showcase() -> dict[str, Any] | None:
+    """Fetch public-safe showcase metadata, active QR token, and live integrity status for the retained demo product."""
+    prod = _resolve_verified_demo_product()
+    if not prod:
+        return None
+
+    qr_data = get_product_qr_management_data(PUBLIC_DEMO_PRODUCT_CODE)
+    active_qr = qr_data.get("active_qr")
+    if not active_qr or int(active_qr.get("is_active") or 0) != 1:
+        return None
+
+    qr_path = _resolve_verified_demo_qr_path(active_qr)
+    if qr_path is None:
+        return None
+
+    photo_info = _resolve_verified_demo_photo_path(prod)
+    integrity = verify_product_integrity(PUBLIC_DEMO_PRODUCT_CODE)
+    chain_summary = _truthful_blockchain_badge(integrity)
+
+    out_qty = prod.get("output_quantity") if prod.get("output_quantity") is not None else prod.get("batch_size")
+    out_unit = prod.get("output_unit") or prod.get("batch_unit")
+
+    return {
+        "product_code": prod["product_code"],
+        "product_name": prod["product_name"],
+        "formulation_type": prod["formulation_type"],
+        "output_quantity": str(out_qty) if out_qty is not None else None,
+        "output_unit": out_unit,
+        "has_product_image": photo_info is not None,
+        "qr_token": active_qr["qr_token"],
+        "blockchain": chain_summary,
+    }
+
+
+def get_public_demo_qr_image_file() -> tuple[Path, str]:
+    """Return verified existing active PNG QR file for the retained demonstration product."""
+    prod = _resolve_verified_demo_product()
+    if not prod:
+        raise QrServiceError("Demonstration product not available.", 404)
+    qr_data = get_product_qr_management_data(PUBLIC_DEMO_PRODUCT_CODE)
+    path_obj = _resolve_verified_demo_qr_path(qr_data.get("active_qr"))
+    if path_obj is None:
+        raise QrServiceError("Active demonstration QR image not available.", 404)
+    return path_obj, "image/png"
+
+
+def get_public_demo_product_image_file() -> tuple[Path, str]:
+    """Return verified product photograph for the retained demonstration product if available."""
+    prod = _resolve_verified_demo_product()
+    if not prod:
+        raise QrServiceError("Demonstration product not available.", 404)
+    qr_data = get_product_qr_management_data(PUBLIC_DEMO_PRODUCT_CODE)
+    if not qr_data.get("active_qr"):
+        raise QrServiceError("Demonstration product showcase not active.", 404)
+    photo_info = _resolve_verified_demo_photo_path(prod)
+    if photo_info is None:
+        raise QrServiceError("Demonstration product image not available.", 404)
+    return photo_info
