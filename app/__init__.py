@@ -14,6 +14,7 @@ from app.auth.validators import is_valid_email, normalize_email, validate_passwo
 from app.blockchain import close_request_web3_sessions
 from app.config import Config
 from app.db import close_request_db_connection, init_database_schema
+from app.proxy import configure_proxy_middleware
 from app.models import count_administrators, create_user, get_user_by_email, get_user_by_id
 from app.routes.admin import admin_bp
 from app.routes.auth import auth_bp
@@ -84,14 +85,30 @@ def _validate_non_dev_configuration(app: Flask) -> None:
     if app.debug or app.testing:
         return
     secret = str(app.config.get("SECRET_KEY") or "")
-    if secret == "dev-placeholder-change-in-env" or len(secret) < 32:
+    secret_lower = secret.strip().lower()
+    if (
+        secret_lower in {
+            "dev-placeholder-change-in-env",
+            "replace-with-random-secret-key",
+            "changeme",
+            "secret",
+        }
+        or "replace-with" in secret_lower
+        or len(secret) < 32
+    ):
         raise RuntimeError(
             "Unsafe SECRET_KEY in non-development mode: set a >=32-character FLASK_SECRET_KEY."
         )
     if not app.config.get("WTF_CSRF_ENABLED", True):
         raise RuntimeError("WTF_CSRF_ENABLED must remain enabled in non-development mode.")
-    if not str(app.config.get("MYSQL_PASSWORD") or ""):
-        raise RuntimeError("MYSQL_PASSWORD must be configured in non-development mode.")
+    mysql_pw = str(app.config.get("MYSQL_PASSWORD") or "")
+    if not mysql_pw or mysql_pw.strip().lower() in {
+        "replace-with-strong-password",
+        "replace-with-strong-test-password",
+        "changeme",
+        "password",
+    }:
+        raise RuntimeError("MYSQL_PASSWORD must be configured with a non-placeholder password in non-development mode.")
 
 
 def create_app(config_class=Config):
@@ -101,6 +118,7 @@ def create_app(config_class=Config):
     if app.config.get("SEND_FILE_MAX_AGE_DEFAULT") is None:
         app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 3600
     _validate_non_dev_configuration(app)
+    configure_proxy_middleware(app)
 
     csrf.init_app(app)
 
@@ -127,7 +145,7 @@ def create_app(config_class=Config):
         if req_host not in allowed_hosts:
             abort(400)
 
-        if not app.config.get("TRUST_PROXY_HEADERS", False):
+        if not app.config.get("TRUST_PROXY_HEADERS", False) or int(app.config.get("PROXY_FIX_X_HOST") or 0) == 0:
             xf_host = request.headers.get("X-Forwarded-Host")
             if xf_host is not None:
                 parsed_xf = _extract_hostname(xf_host)
@@ -223,10 +241,25 @@ def create_app(config_class=Config):
         return _render_error_response("errors/500.html", 500, "Unexpected internal server error.")
 
     @app.cli.command("init-db")
-    def init_db_command():
-        """Safely initialize the MySQL 8.4 auratrace schema without destroying data."""
-        tables = init_database_schema()
-        click.echo(f"Initialized auratrace schema ({len(tables)} tables): {', '.join(tables)}")
+    @click.option(
+        "--target-database",
+        required=True,
+        help="Explicitly confirm the configured MySQL 8.4 database name to initialize/migrate.",
+    )
+    @click.option(
+        "--allow-primary-local",
+        is_flag=True,
+        default=False,
+        help="Explicitly authorize migration on the primary local auratrace (127.0.0.1:3307) database.",
+    )
+    def init_db_command(target_database: str, allow_primary_local: bool):
+        """Safely initialize or migrate the configured MySQL 8.4 schema without destroying data."""
+        tables = init_database_schema(
+            authorize_production_migration=True,
+            expected_database=target_database.strip(),
+            allow_primary_local=allow_primary_local,
+        )
+        click.echo(f"Initialized {target_database.strip()} schema ({len(tables)} tables): {', '.join(tables)}")
 
     @app.cli.command("seed-herbs")
     def seed_herbs_command():
